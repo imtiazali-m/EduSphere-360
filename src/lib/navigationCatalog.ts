@@ -93,7 +93,7 @@ const sourceCategory:Record<string,string> = {
 
 const roleItemAllow:Record<string,Partial<Record<WorkspaceRole,string[]>>> = {
   'people-hr':{
-    teacher:['Students'],
+    teacher:['Students','Teachers','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records'],
     student:['Students'],
     parent:['Students','Parents & Guardians'],
     accountant:['Payroll & Salary Records'],
@@ -123,8 +123,8 @@ const roleItemAllow:Record<string,Partial<Record<WorkspaceRole,string[]>>> = {
   },
   attendance:{
     teacher:['Student Attendance','Attendance History','Leave Applications','Leave Balances','Leave Reports','Attendance Reports','Student Attendance Reports'],
-    student:['Student Attendance','Attendance History','Leave Applications'],
-    parent:['Student Attendance','Attendance History','Leave Applications','Student Counselling & Wellbeing'],
+    student:['Student Attendance','Leave Applications','Attendance History'],
+    parent:['Student Attendance','Leave Applications','Attendance History','Student Counselling & Wellbeing'],
   },
   behaviour:{
     teacher:['Behaviour Dashboard','Behaviour Records','Positive Behaviour','Disciplinary Incidents','Warnings','Rewards and Recognition','Student Skills','Co-curricular Activities','Competency Tracking','Student Progress History','Behaviour Analytics','Downloadable Behaviour Reports'],
@@ -171,6 +171,7 @@ const roleItemAllow:Record<string,Partial<Record<WorkspaceRole,string[]>>> = {
   transport:{
     student:['Transport Dashboard','Student Transport Allocation','Transport History'],
     parent:['Transport Dashboard','Student Transport Allocation','Transport Fees','Transport History'],
+    teacher:['Transport Dashboard','Transport Routes','Route Stops','Transport Attendance','Transport History'],
     accountant:['Transport Dashboard','Transport Fees','Transport Reports'],
   },
   inventory:{
