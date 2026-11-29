@@ -252,6 +252,7 @@ check('Integrated frontend, authentication, modules and deployment files exist',
 const dashboardNavigationSource = read('src/components/Dashboard.tsx')
 check('Sidebar highlights only the exact selected submenu', () => {
   assert.ok(dashboardNavigationSource.includes('const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey'))
+  assert.ok(dashboardNavigationSource.includes('getNavigationRoute(group.sourceGroupKey, item.sourceLabel, user!.role)'), 'Sidebar route lookup must use canonical source menu keys')
   assert.ok(!dashboardNavigationSource.includes('const isActive = activeTab.route === route ||'))
 })
 
@@ -431,25 +432,43 @@ check('The full institutional menu maps every submenu to a working destination',
 })
 
 
-check('Sidebar workspaces follow the approved parent-section sequence for every role', () => {
-  const expectedGroupOrder = ["dashboard","administration","academic-management","people-hr","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
+check('Sidebar uses Dashboard plus the accepted fourteen functional categories and organizes every nested catalogue', () => {
+  const expectedSectionKeys = ['dashboard','administration','students','people','academic','attendance','examinations','finance','communication','library','campus','certificates','reports','ai','data']
   const completeCatalogOrder = ["dashboard","administration","institution-config","academic-sessions","classes-sections","subjects","people-hr","academic-management","curriculum","timetable","teaching","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
-  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), ['main'], 'The sidebar must use one continuous, unlabelled navigation list')
-  assert.deepEqual(navigationSectionDefinitions.flatMap(section => section.groupKeys), expectedGroupOrder)
-  assert.deepEqual(navigationCatalog.map(group => group.key), expectedGroupOrder)
-  assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Nested administration and academic destinations remain in the full route catalogue')
+  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), expectedSectionKeys, 'Sidebar must contain Dashboard and the fourteen approved functional parent categories')
+  assert.equal(navigationSectionDefinitions.filter(section => section.key !== 'dashboard').length, 14)
+  assert.deepEqual([...new Set(navigationSectionDefinitions.flatMap(section => section.groupKeys))].sort(), [...completeCatalogOrder].sort(), 'Every original main and nested catalogue must be assigned to a functional parent')
+  assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Original submenu catalogue keys must remain stable')
+  assert.equal(navigationCatalog.length, 25, 'The legacy source navigation index must still preserve the original 25 visible menu groups')
+  const ownerSections = roleNavigationSections('owner')
+  const ownerItems = ownerSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => group.sourceGroupKey + ':' + item.key)))
+  const expectedItems = institutionalMenu.flatMap(group => group.items.map(item => group.key + ':' + item.key))
+  assert.deepEqual(ownerItems.slice().sort(), expectedItems.slice().sort(), 'All original submenu entries must appear exactly once in the reorganized owner menu')
+  assert.equal(ownerSections.filter(section => section.key !== 'dashboard').length, 14, 'Owner must see all fourteen functional parent groups')
   for (const role of roles) {
-    const groups = roleNavigationGroups(role)
     const sections = roleNavigationSections(role)
-    assert.ok(sections.length > 0, `${role} has no visible navigation sections`)
+    assert.ok(sections.length > 0, `${role} has no visible functional navigation`)
     assert.ok(sections.every(section => section.groups.length > 0), `${role} has an empty navigation heading`)
-    assert.deepEqual(
-      sections.flatMap(section => section.groups.map(group => group.key)),
-      groups.map(group => group.key),
-      `${role} hierarchy must preserve every permitted group exactly once`,
-    )
-    assert.ok(!groups.some(group => ['institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), `${role} must access nested setup/academic work through parent workspaces`)
+    assert.ok(sections.some(section => section.key === 'dashboard' && section.groups.some(group => group.key === 'dashboard')), `${role} has no direct Dashboard link`)
+    for (const section of sections) {
+      for (const group of section.groups) {
+        assert.ok(group.sourceGroupKey && institutionalMenu.some(source => source.key === group.sourceGroupKey), `${role} has a child group without a canonical source catalogue`)
+        for (const item of group.items) {
+          assert.ok(item.key && item.sourceLabel && getNavigationRoute(group.sourceGroupKey, item.sourceLabel, role), `${role} has an un-routed submenu ${group.sourceGroupKey}/${item.sourceLabel}`)
+        }
+      }
+    }
   }
+  const studentSections = roleNavigationSections('student')
+  const parentSections = roleNavigationSections('parent')
+  const studentItems = studentSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => item.sourceLabel)))
+  const parentItems = parentSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => item.sourceLabel)))
+  assert.ok(!studentItems.includes('Question Builder') && !studentItems.includes('Question Paper Designer') && !parentItems.includes('Question Builder'), 'Students and parents must not see question-authoring tools')
+  assert.ok(!studentItems.includes('Marks Entry') && !parentItems.includes('Marks Entry'), 'Students and parents must not see staff marks-entry controls')
+  const studentGroup = studentSections.find(section => section.key === 'students')?.groups[0]
+  assert.deepEqual(studentGroup?.items.map(item => item.sourceLabel), ['Admissions & Enrollment','Students','Parents & Guardians'], 'Students & Admissions must be separated from employee management')
+  assert.ok(!studentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Students must not see employee HR records')
+  assert.ok(!parentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Parents must not see employee HR records')
 })
 
 const roleCounts = {}
@@ -468,7 +487,7 @@ check('All seven roles receive focused, permission-aware workspaces', () => {
   assert.ok(roleNavigationGroups('student').some(group => group.key === 'academic-management'), 'Students must receive the Stage 8 academic workspace')
   assert.ok(roleNavigationGroups('parent').some(group => group.key === 'academic-management'), 'Parents must receive the Stage 8 academic workspace')
   assert.ok(!roleNavigationGroups('teacher').some(group => ['administration','institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), 'Legacy academic groups must be consolidated, not duplicated')
-  assert.ok(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items.includes('Employee Contracts & Documents'))
+  assert.ok(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items.includes('HR & Recruitment'))
   assert.ok(!roleNavigationGroups('student').some(group => ['administration','institution-config','employees','accounts-finance','payroll'].includes(group.key)))
   assert.ok(!roleNavigationGroups('parent').some(group => ['administration','institution-config','employees','accounts-finance','payroll'].includes(group.key)))
   assert.ok(!roleNavigationGroups('accountant').some(group => ['employees','students','question-bank','examinations'].includes(group.key)))
@@ -618,7 +637,7 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
-  assert.ok(dashboardSource.includes("getNavigationRoute(group.key, item, user!.role)"), 'Sidebar destinations must use their exact group and active role')
+  assert.ok(dashboardSource.includes("getNavigationRoute(group.sourceGroupKey, item.sourceLabel, user!.role)"), 'Sidebar destinations must use their canonical source group, original submenu label and active role')
   assert.ok(!dashboardSource.includes("group.key === 'dashboard' ? 'overview' : getNavigationRoute"), 'Dashboard submenu items must not all collapse to overview')
   assert.ok(!dashboardSource.includes('closeWorkspaceTab'), 'The visible close-window workflow must remain removed with the window bar')
   assert.ok(dashboardSource.includes('ed360-topbar-institution') && dashboardSource.includes('ed360-topbar-notice'), 'Approved institution topbar is missing')
@@ -876,7 +895,7 @@ check('PeopleHRWorkspace exposes recruitment, contracts, performance and alumni 
   const qualifications = read('src/components/EmployeeQualificationsPanel.tsx')
   assert.ok(qualifications.includes('employee_qualifications'), 'Qualifications must use institution-scoped employee qualification records')
   assert.ok(read('src/components/Dashboard.tsx').includes('<PeopleHRWorkspace '), 'PeopleHRWorkspace must be connected to the signed-in dashboard')
-  assert.deepEqual(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items, ['Students','Teachers','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records'])
+  assert.deepEqual(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items, ['Teachers','Faculty & Staff','HR & Recruitment'])
   assert.deepEqual(roleNavigationGroups('student').find(group => group.key === 'people-hr')?.items, ['Students'])
   assert.deepEqual(roleNavigationGroups('parent').find(group => group.key === 'people-hr')?.items, ['Students','Parents & Guardians'])
   assert.deepEqual(roleNavigationGroups('accountant').find(group => group.key === 'people-hr')?.items, ['Payroll & Salary Records'])
