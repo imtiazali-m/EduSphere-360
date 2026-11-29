@@ -548,9 +548,6 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     }
     return curriculumRoutes[itemKey] ?? 'unavailable:curriculum:' + itemKey
   }
-  if (groupKey === 'timetable' && ['teacher-availability','substitution-management','timetable-publishing','class-coverage','engaged-classes'].includes(itemKey)) {
-    return 'unavailable:timetable:' + itemKey
-  }
   if (nestedSourceGroups.has(groupKey) && directDedicated) return directDedicated
   if (directDedicated && (earlyDedicatedPrefixes.some(prefix=>directDedicated.startsWith(prefix)) || linkedInstitutionalGroup)) return directDedicated
   if (groupKey === 'communication' && itemKey === 'internet-calling') return 'voice:native'
@@ -652,7 +649,6 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   }
   if (groupKey === 'backup' && itemKey === 'integration-status') return 'integration:overview'
   if (groupKey === 'backup') return 'data-management:' + itemKey
-  if (groupKey === 'timetable' && ['teacher-availability','substitution-management','timetable-publishing','class-coverage','engaged-classes'].includes(itemKey)) return 'unavailable:timetable:'+itemKey
   if (groupKey === 'students' && itemKey === 'student-data-export' && role && !['owner','admin'].includes(role)) {
     return 'unavailable:students:student-data-export'
   }
@@ -782,7 +778,7 @@ export function getNavigationRoute(groupKey: string, itemLabel: string, role?: s
   const route = resolveNavigationRoute(groupKey,itemLabel,role)
   if (!route.startsWith('unavailable:')) return route
   const explicitlyUnavailable = new Set([
-    'attendance:attendance-alerts','timetable:substitution-management','timetable:timetable-publishing',
+    'attendance:attendance-alerts',
     'examinations:automatic-checking','examinations:invigilation-management','transport:transport-attendance',
   ])
   if (explicitlyUnavailable.has(groupKey + ':' + slug(itemLabel))) return route
