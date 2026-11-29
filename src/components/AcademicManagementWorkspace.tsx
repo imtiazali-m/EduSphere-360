@@ -413,7 +413,7 @@ academicSections.push(
       writeRoles: [],
       fields: [f('teacher_id','Teacher','select',false,'teachers')],
       columns: [
-        c('teacher_id','Teacher','teachers'),c('weekday','Day'),c('period_label','Period'),
+        c('teacher_name','Teacher'),c('weekday','Day'),c('period_label','Period'),
         c('start_time','Starts'),c('end_time','Ends'),c('class_name','Class'),
         c('subject','Subject'),c('room','Room'),c('status','Publication'),
       ],
@@ -462,9 +462,9 @@ academicSections.push(
         f('teacher_id','Teacher','select',false,'teachers'),
       ],
       columns: [
-        c('class_id','Class','classes'),c('weekday','Day'),c('period_label','Period'),
+        c('class_name','Class'),c('weekday','Day'),c('period_label','Period'),
         c('start_time','Starts'),c('end_time','Ends'),c('subject','Subject'),
-        c('teacher_id','Teacher','teachers'),c('room','Room'),c('status','Publication'),
+        c('teacher_name','Teacher'),c('room','Room'),c('status','Publication'),
       ],
     }],
   },
@@ -483,7 +483,7 @@ const sourceTables: Record<OptionSource, string> = {
   courseUnits: 'learning_course_units', curriculum: 'curriculum_units', programs: 'programs', activities: 'classroom_activities', coverageEntries: 'timetable_entries',
 }
 const displayName = (row: RowData): string => {
-  const name = row.name ?? row.session_name ?? row.title ?? row.full_name ?? row.term_name ?? row.subject_code ?? row.employee_no ?? row.code ?? row.id
+  const name = row.name ?? row.session_name ?? row.title ?? row.full_name ?? row.term_name ?? row.subject_code ?? row.employee_no ?? row.code ?? row.class_name ?? row.id
   const tail = row.section ? ' · ' + row.section : ''
   const extra = row.admission_no ? ' · ' + row.admission_no : row.employee_no ? ' · ' + row.employee_no : ''
   const schedule = row.weekday ? ' · ' + row.weekday + (row.period_label ? ' / ' + row.period_label : '') : ''
