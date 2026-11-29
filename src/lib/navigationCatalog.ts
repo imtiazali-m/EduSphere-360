@@ -36,7 +36,7 @@ const roleItemAllow:Record<string,Partial<Record<string,string[]>>>={
     parent:['Certificate Dashboard','Letters & Applications','Form Submissions','Certificate Verification','Document Verification','Certificate History'],
   },
   'people-hr':{
-    teacher:['Students','Teachers','Faculty & Staff','HR & Recruitment'],
+    teacher:['Students','Teachers'],
     student:['Students'],
     parent:['Students','Parents & Guardians'],
     accountant:['Payroll & Salary Records'],
