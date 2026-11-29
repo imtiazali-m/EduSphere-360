@@ -87,6 +87,8 @@ assert.equal(getNavigationRoute('timetable','Substitution Management','owner'),'
 assert.equal(getNavigationRoute('timetable','Timetable Publishing','owner'),'timetable-ops:publishing','Timetable Publishing must resolve to the publishing controls')
 assert.equal(getNavigationRoute('timetable','Class Coverage','teacher'),'timetable-ops:coverage','Class Coverage must resolve to the teacher-scoped coverage register')
 assert.equal(getNavigationRoute('timetable','Engaged Classes','teacher'),'timetable-ops:engaged','Engaged Classes must resolve to the teacher-scoped engagement summary')
+assert.equal(getNavigationRoute('attendance','Attendance Alerts','owner'),'attendance-alerts:board','Attendance Alerts must resolve to the saved attendance exception board')
+assert.equal(getNavigationRoute('attendance','Attendance Alerts','teacher'),'unavailable:attendance:attendance-alerts','Attendance Alerts must remain institution-admin-only')
 
 const visibleRoleMenus={}
 for(const role of roles){
