@@ -241,7 +241,7 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
     {googleError&&<div className="ed360-integration-alert"><AlertCircle size={16}/>{googleError}</div>}
     {canManageGoogle?<div className="ed360-google-actions">
      {!googleConnection?<button type="button" className="button button-primary" disabled={googleBusy!==''||googleChecking} onClick={()=>void connectGoogle()}>{googleBusy==='connect'?'Opening Google…':<>Connect Google account <ExternalLink size={15}/></>}</button>:<>
-      <button type="button" className="button button-primary" disabled={googleBusy!==''} onClick={()=>void testGoogle()}>{googleBusy==='test'?'Testing Classroom…':'Test live connection <span />'}</button>
+      <button type="button" className="button button-primary" disabled={googleBusy!==''} onClick={()=>void testGoogle()}>{googleBusy==='test'?'Testing Classroom…':<>Test live connection <RefreshCw size={14}/></>}</button>
       <button type="button" className="button button-outline" disabled={googleBusy!==''} onClick={()=>void disconnectGoogle()}><Unplug size={15}/>{googleBusy==='disconnect'?'Disconnecting…':'Disconnect'}</button>
      </>}
      <small>Only an active institution owner or administrator can manage this connection.</small>
