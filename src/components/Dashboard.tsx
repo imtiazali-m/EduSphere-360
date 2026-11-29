@@ -10,7 +10,7 @@ import {
   Sun, Moon, Type,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { roleNavigationGroups, roleNavigationSections } from '../lib/navigationAccess'
+import { roleNavigationSections } from '../lib/navigationAccess'
 import { getNavigationRoute } from '../lib/navigationRoutes'
 import { useAuth } from '../context/AuthContext'
 import { modulesForRole, roleLabels } from '../lib/modules'
@@ -214,7 +214,7 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
   const [sessionScope, setSessionScope] = useState('')
   const [classScope, setClassScope] = useState('')
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
-  const visibleGroups = useMemo(() => roleNavigationGroups(user!.role,careAreas), [user?.role,careAreas])
+  const visibleFunctionalSections = useMemo(() => roleNavigationSections(user!.role,careAreas).filter(section => section.key !== 'dashboard'), [user?.role,careAreas])
 
   useEffect(() => {
     let live = true
@@ -527,7 +527,7 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
       <section className="ed360-panel ed360-module-panel">
         <div className="ed360-panel-heading"><div><span className="ed360-panel-icon"><PieChart size={18}/></span><div><h2>Module Overview</h2><p>Records across your permitted workspaces.</p></div></div></div>
         <div className="ed360-module-content">
-          <div className="ed360-donut" style={{ background: donutBackground }}><div className="ed360-donut-center"><strong>{visibleGroups.length}</strong><span>Modules</span></div></div>
+          <div className="ed360-donut" style={{ background: donutBackground }}><div className="ed360-donut-center"><strong>{visibleFunctionalSections.length}</strong><span>Functional areas</span></div></div>
           <div className="ed360-module-legend">
             {moduleBreakdown.map(item => <div key={item.label}><i style={{ background: item.color }}/><span>{item.label}</span><strong>{loading ? '—' : modulePercent(item.count) + '%'}</strong></div>)}
           </div>
