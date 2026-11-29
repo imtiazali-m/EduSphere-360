@@ -359,5 +359,6 @@ for (const [role, roleLabel] of roles) {
 }
 const targetOutput = path.join(root, 'docs/ROLE_MENU_REORGANIZATION_TARGET.md')
 fs.writeFileSync(targetOutput, target.join('\n'), 'utf8')
-console.log('Generated ' + path.relative(root, targetOutput) + ': exact parent/child/submenu tree for all seven roles.')console.log(`Generated ${path.relative(root, output)}: ${totals.destinations} role-aware route evaluations; ${totals.unavailable} unavailable; ${totals.linked} linked; ${totals.root} bare roots; ${totals.unexpected} unexpected; ${totals.unmapped} unmapped dispatchers.`)
+console.log('Generated ' + path.relative(root, targetOutput) + ': exact parent/child/submenu tree for all seven roles.')
+console.log(`Generated ${path.relative(root, output)}: ${totals.destinations} role-aware route evaluations; ${totals.unavailable} unavailable; ${totals.linked} linked; ${totals.root} bare roots; ${totals.unexpected} unexpected; ${totals.unmapped} unmapped dispatchers.`)
 if (totals.unexpected > 0 || totals.unmapped > 0) process.exitCode = 1
