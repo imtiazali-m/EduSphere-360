@@ -29,6 +29,12 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Verify the reorganized functional menus and seven-role boundaries
+        run: npm run test:navigation-reorganization
+
+      - name: Generate the complete seven-role functional submenu report
+        run: npm run audit:functional-role-menus
+
       - name: Verify routes, workspaces and security guards
         run: |
           npm run audit:navigation
@@ -75,6 +81,14 @@ jobs:
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/edusphere-playwright/node_modules/playwright
         run: npm run test:responsive:public
+
+      - name: Upload seven-role functional menu audit
+        uses: actions/upload-artifact@v7
+        with:
+          name: gidcbadin-functional-role-menu-audit
+          path: docs/PHASE_1_FUNCTIONAL_ROLE_MENU_AUDIT.md
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload verified GIDC preview assets
         uses: actions/upload-artifact@v7
