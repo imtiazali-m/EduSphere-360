@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Bus, Download, RefreshCw, Search } from 'lucide-react'
+import { Bus, Download, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 
@@ -117,6 +117,21 @@ export function TransportAttendanceWorkspace({ onToast }: {
     finally{setSaving(false)}
   }
 
+  async function deleteManualEvent(row:Row){
+    if(!supabase||!user||!['owner','admin'].includes(user.role)||row.source!=='manual')return
+    if(!window.confirm('Delete this mistaken manual transport event? Device-generated events and other history remain untouched.'))return
+    setSaving(true)
+    try{
+      const {data,error:deleteError}=await supabase.from('transport_attendance_events').delete()
+        .eq('id',row.id).eq('institution_id',user.institutionId).eq('source','manual').select('id').maybeSingle()
+      if(deleteError)throw deleteError
+      if(!data){onToast('The event was not deleted under your transport permissions.',true);return}
+      setEvents(current=>current.filter(item=>item.id!==row.id))
+      onToast('The selected manual event was deleted. Device-generated attendance remains unchanged.')
+    }catch(cause){onToast(cause instanceof Error?cause.message:'Transport event could not be deleted.',true)}
+    finally{setSaving(false)}
+  }
+
   function exportEvents(){
     const columns=['Occurred at','Student','Admission number','Class','Route','Event','Source','Notes']
     const rows=visibleEvents.map(row=>{
@@ -139,7 +154,7 @@ export function TransportAttendanceWorkspace({ onToast }: {
       <div className="ed360-workspace-hero-copy">
         <span>TRANSPORT MANAGEMENT / LIVE BOARDING REGISTER</span>
         <h1>Transport Attendance</h1>
-        <p>Record student boarding, alighting and absence events against active transport allocations. Entries are append-only and institution-scoped.</p>
+        <p>Record student boarding, alighting and absence events against active transport allocations. Entries are institution-scoped. Device-generated events are protected; administrators can remove erroneous manual entries.</p>
       </div>
       <button type="button" className="button button-outline" onClick={()=>void load()} disabled={loading}><RefreshCw size={15}/> Refresh</button>
     </header>
@@ -152,7 +167,7 @@ export function TransportAttendanceWorkspace({ onToast }: {
         <article><span>Active allocations</span><strong>{activeAllocations.length}</strong><small>Students assigned to transport</small></article>
       </section>
       <section className="table-card">
-        <div className="table-toolbar"><div><h2>Record boarding event</h2><p>Manual events are stored as immutable evidence. Existing events cannot be edited or deleted from the browser.</p></div></div>
+        <div className="table-toolbar"><div><h2>Record boarding event</h2><p>New manual events are stored with the recording user and timestamp. Only mistaken manual entries can be removed by an owner or administrator; device events remain protected.</p></div></div>
         <form className="ed360-context-form-grid" onSubmit={save}>
           <label>Active student allocation *
             <select required value={allocationId} onChange={e=>setAllocationId(e.target.value)}>
@@ -187,11 +202,11 @@ export function TransportAttendanceWorkspace({ onToast }: {
           <button type="button" className="button button-quiet" onClick={()=>{setDateFilter('');setSearch('')}}>Clear filters</button>
         </div>
         {loading?<p>Loading transport attendance…</p>:error?<p role="alert">{error}</p>:visibleEvents.length===0?<div className="ed360-empty-state"><Bus size={24}/><strong>No transport events found</strong><span>Adjust the date/search filters or record a boarding event above.</span></div>:
-        <div className="table-scroll"><table><thead><tr><th>Occurred</th><th>Student</th><th>Admission</th><th>Class</th><th>Route</th><th>Event</th><th>Source</th><th>Notes</th></tr></thead><tbody>
+        <div className="table-scroll"><table><thead><tr><th>Occurred</th><th>Student</th><th>Admission</th><th>Class</th><th>Route</th><th>Event</th><th>Source</th><th>Notes</th><th>Action</th></tr></thead><tbody>
           {visibleEvents.map(row=>{
             const allocation=allocationMap.get(String(row.allocation_id)),student=allocation?studentMap.get(String(allocation.student_id)):undefined,route=allocation?routeMap.get(String(allocation.route_record_id)):undefined
             const type=String(row.event_type) as EventType
-            return <tr key={row.id}><td>{row.occurred_at?new Date(row.occurred_at).toLocaleString():'—'}</td><td>{student?.full_name??'Student'}</td><td>{student?.admission_no??'—'}</td><td>{student?.class_name??'—'}</td><td>{route?.title??'—'}</td><td><span className="status-pill">{eventLabel[type]??row.event_type}</span></td><td>{row.source??'manual'}</td><td>{row.notes??'—'}</td></tr>
+            return <tr key={row.id}><td>{row.occurred_at?new Date(row.occurred_at).toLocaleString():'—'}</td><td>{student?.full_name??'Student'}</td><td>{student?.admission_no??'—'}</td><td>{student?.class_name??'—'}</td><td>{route?.title??'—'}</td><td><span className="status-pill">{eventLabel[type]??row.event_type}</span></td><td>{row.source??'manual'}</td><td>{row.notes??'—'}</td><td>{['owner','admin'].includes(user?.role??'')&&row.source==='manual'?<button type="button" className="button button-outline danger" disabled={saving} title="Delete mistaken manual event" onClick={()=>void deleteManualEvent(row)}><Trash2 size={14}/> Delete</button>:'—'}</td></tr>
           })}
         </tbody></table></div>}
       </section>
