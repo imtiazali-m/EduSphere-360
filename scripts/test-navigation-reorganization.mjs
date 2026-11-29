@@ -82,6 +82,11 @@ assert.equal(has('exam_officer','fees','fee-structure'),false,'Examination offic
 assert.equal(has('exam_officer','people-hr','payroll-salary-records'),false,'Examination officers must not see payroll')
 assert.equal(getFunctionalGroupKey('people-hr','students'),'students','Student-facing people links belong in Students & Admissions')
 assert.equal(getFunctionalGroupKey('people-hr','teachers'),'people-hr','Staff-facing people links belong in People & HR')
+assert.equal(getNavigationRoute('timetable','Teacher Availability','teacher'),'timetable-ops:availability','Teacher Availability must resolve to the dedicated timetable operations workspace')
+assert.equal(getNavigationRoute('timetable','Substitution Management','owner'),'timetable-ops:substitutions','Substitution Management must resolve to the dedicated substitution desk')
+assert.equal(getNavigationRoute('timetable','Timetable Publishing','owner'),'timetable-ops:publishing','Timetable Publishing must resolve to the publishing controls')
+assert.equal(getNavigationRoute('timetable','Class Coverage','teacher'),'timetable-ops:coverage','Class Coverage must resolve to the teacher-scoped coverage register')
+assert.equal(getNavigationRoute('timetable','Engaged Classes','teacher'),'timetable-ops:engaged','Engaged Classes must resolve to the teacher-scoped engagement summary')
 
 const visibleRoleMenus={}
 for(const role of roles){
