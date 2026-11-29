@@ -557,7 +557,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     if (classTestViews[itemKey]) return 'institutional:examinations:' + classTestViews[itemKey]
   }
   const transportAttendanceRoutePrefix = 'transport-attendance:'
-  if (groupKey === 'transport' && itemKey === 'transport-attendance') return ['owner','admin','teacher'].includes(actorRole) ? transportAttendanceRoutePrefix + 'transport-attendance' : 'unavailable:transport:transport-attendance'
+  if (groupKey === 'transport' && itemKey === 'transport-attendance') return ['owner','admin','teacher'].includes(actorRole) ? transportAttendanceRoutePrefix + 'register' : 'unavailable:transport:transport-attendance'
   if (groupKey === 'integrations') {
     const views:Record<string,string> = {
       'integration-overview':'overview',
@@ -707,6 +707,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   // Preserve the actual requested timetable window before any legacy
   // module-root override can collapse class/teacher/room views into "week".
   if (groupKey === 'timetable') {
+    if (itemKey === 'substitution-management') return 'academic:class-coverage'
     if (itemKey === 'class-timetable') return 'timetable:classes'
     if (itemKey === 'teacher-timetable') return 'timetable:teachers'
     if (itemKey === 'room-timetable') return 'timetable:rooms'
