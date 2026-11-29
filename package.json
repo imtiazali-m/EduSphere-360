@@ -25,7 +25,8 @@
     "test:online-session-security": "node scripts/test-online-session-security.mjs",
     "test:ai-free-provider": "node scripts/test-ai-free-provider.mjs",
     "test:navigation-reorganization": "node scripts/test-navigation-reorganization.mjs",
-    "audit:functional-role-menus": "node scripts/generate-functional-role-menu-audit.mjs"
+    "audit:functional-role-menus": "node scripts/generate-functional-role-menu-audit.mjs",
+    "test:timetable-operations-security": "node scripts/test-timetable-operations-security.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.58.0",
