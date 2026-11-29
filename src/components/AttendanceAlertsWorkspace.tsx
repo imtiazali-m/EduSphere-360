@@ -35,15 +35,24 @@ export function AttendanceAlertsWorkspace({onToast}:Props){
   if(!authorised){setLoading(false);setRows([]);setError('Attendance alert review is restricted to the institution owner and administrator.');return}
   setLoading(true);setError('')
   try{
-   const {data,error:queryError}=await (supabase as any).from('attendance')
-    .select('id,student_id,student_name,class_name,attendance_date,status,notes,created_at')
-    .eq('institution_id',user.institutionId)
-    .gte('attendance_date',daysAgo(7))
-    .lte('attendance_date',today())
-    .order('attendance_date',{ascending:false})
-    .limit(1500)
-   if(queryError)throw queryError
-   setRows((data??[]) as AttendanceAlertRow[])
+   const collected:AttendanceAlertRow[]=[]
+   let offset=0
+   while(true){
+    const {data,error:queryError}=await (supabase as any).from('attendance')
+     .select('id,student_id,student_name,class_name,attendance_date,status,notes,created_at')
+     .eq('institution_id',user.institutionId)
+     .gte('attendance_date',daysAgo(7))
+     .lte('attendance_date',today())
+     .order('attendance_date',{ascending:false})
+     .order('id',{ascending:false})
+     .range(offset,offset+999)
+    if(queryError)throw queryError
+    const batch=(data??[]) as AttendanceAlertRow[]
+    collected.push(...batch)
+    if(batch.length<1000)break
+    offset+=batch.length
+   }
+   setRows(collected)
    setLastUpdated(new Date().toLocaleTimeString())
   }catch(e){
    const message=e instanceof Error?e.message:'Attendance alerts could not be loaded.'
