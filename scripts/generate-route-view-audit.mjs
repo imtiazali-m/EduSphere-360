@@ -347,7 +347,7 @@ function checkView(role, route, dispatcher) {
 }
 
 const rows = []
-const totals = { roles: roles.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
+const totals = { roles: roles.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0, acceptancePending: 0 }
 const roleSummary = {}
 for (const [role, label] of roles) {
   const groups = roleNavigationSections(role).flatMap(section=>section.groups)
