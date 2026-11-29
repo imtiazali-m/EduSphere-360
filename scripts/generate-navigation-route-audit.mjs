@@ -58,6 +58,8 @@ const classify = (route) => {
     'duplicate-detection',
     'certificate-forms',
     'transport-attendance',
+    'timetable-ops',
+    'attendance-alerts',
   ])
   if (!known.has(workspace)) return 'Unexpected route family · investigate'
   if (rootRoute && !intentionalRootRoutes.has(route)) return 'Bare module root · confirm the intended default window'
@@ -129,6 +131,7 @@ for (const token of [
   '<DuplicateDetectionWorkspace ',
   '<CertificateFormsWorkspace ',
   '<TransportAttendanceWorkspace ',
+  '<TimetableOperationsWorkspace ', '<AttendanceAlertsWorkspace ',
   '<BackupDataWorkspace ', '<IntegrationManagementWorkspace ', '<BehaviourSkillsWorkspace ', '<AssessmentWorkspace ', '<AcademicManagementWorkspace ', '<NativeCallingWorkspace ', '<FacultyWorkspace ', '<RecordModule ',
 ]) {
   if (!dashboardSource.includes(token)) throw new Error('Dashboard dispatcher no longer contains ' + token)
@@ -156,6 +159,8 @@ const resolveDispatcher = (route) => {
   if (route.startsWith('duplicate-detection:')) return 'DuplicateDetectionWorkspace'
   if (route.startsWith('certificate-forms:')) return 'CertificateFormsWorkspace'
   if (route.startsWith('transport-attendance:')) return 'TransportAttendanceWorkspace'
+  if (route.startsWith('timetable-ops:')) return 'TimetableOperationsWorkspace'
+  if (route.startsWith('attendance-alerts:')) return 'AttendanceAlertsWorkspace'
   if (route.startsWith('frontoffice:')) return 'FrontOfficeWorkspace'
   if (route.startsWith('assistant:')) return 'AIAssistantWorkspace'
   if (route === 'assistant') return 'AIAssistantWorkspace'
