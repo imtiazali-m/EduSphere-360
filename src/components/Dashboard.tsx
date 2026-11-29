@@ -663,7 +663,6 @@ export function Dashboard({ onToast }: Props) {
   }, [activeNavigationTab.groupKey])
 
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
-  const visibleGroups = useMemo(() => roleNavigationGroups(user!.role), [user?.role])
   const visibleSections = useMemo(() => {
     const sections = roleNavigationSections(user!.role,stage7CareAreas)
     if (!user?.customAccessConfigured || user.role === 'owner') return sections
