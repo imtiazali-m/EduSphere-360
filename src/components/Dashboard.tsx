@@ -62,6 +62,7 @@ import { ProcurementWorkspace } from './ProcurementWorkspace'
 import { ReceiptWorkspace } from './ReceiptWorkspace'
 import { ScheduledReportsWorkspace } from './ScheduledReportsWorkspace'
 import { AcademicManagementWorkspace } from './AcademicManagementWorkspace'
+import { TimetableOperationsWorkspace } from './TimetableOperationsWorkspace'
 import { CollegeWebsiteManager } from './CollegeWebsiteManager'
 import { supabase } from '../lib/supabase'
 import { readDisplayPreferences, writeDisplayPreferences, type DashboardDisplayPreferences, type DashboardFontSize } from '../lib/displayPreferences'
@@ -737,6 +738,7 @@ export function Dashboard({ onToast }: Props) {
   }, [user?.id, user?.institutionId, active, mode])
 
   function navigate(key: string, options: { parentId?: string; title?: string; groupKey?: string; itemKey?: string } = {}) {
+    const timetableOperationsWindowRoute = key.startsWith('timetable-ops:')
     const academicWindowRoute = key.startsWith('academic:')
     const studentWindowRoute = key.startsWith('students:')
     const attendanceWindowRoute = key.startsWith('attendance:')
@@ -774,7 +776,8 @@ export function Dashboard({ onToast }: Props) {
     const voiceWindowRoute = key.startsWith('voice:')
     const routeParts = key.split(':')
     const moduleWindowRoute = routeParts.length === 2 && ['fees', 'exams', 'exam_results', 'assignments', 'assignment_submissions', 'timetable', 'announcements', 'work_tasks'].includes(routeParts[0])
-    const targetKey = academicWindowRoute ? 'academic'
+    const targetKey = timetableOperationsWindowRoute ? 'timetable-operations'
+      : academicWindowRoute ? 'academic'
       : studentWindowRoute ? 'students'
       : attendanceWindowRoute ? 'attendance'
       : careWindowRoute ? 'care'
@@ -811,7 +814,8 @@ export function Dashboard({ onToast }: Props) {
       : voiceWindowRoute ? 'voice'
       : moduleWindowRoute ? routeParts[0]
       : key
-    const targetWindow = academicWindowRoute ? key.slice('academic:'.length)
+    const targetWindow = timetableOperationsWindowRoute ? key.slice('timetable-ops:'.length)
+      : academicWindowRoute ? key.slice('academic:'.length)
       : studentWindowRoute ? key.slice('students:'.length)
       : attendanceWindowRoute ? key.slice('attendance:'.length)
       : careWindowRoute ? key.slice('care:'.length)
@@ -853,6 +857,7 @@ export function Dashboard({ onToast }: Props) {
     if (!options.title) {
       if (targetKey === 'overview') title = 'Dashboard'
       else if (targetKey === 'notifications') title = 'Notification Centre'
+      else if (targetKey === 'timetable-operations') title = 'Timetable & Scheduling'
       else if (targetKey === 'institutional') title = 'Institutional Workspace'
       else if (targetKey === 'unavailable') title = 'Workspace not connected'
       else if (targetKey === 'attendance') title = 'Attendance Management'
@@ -1115,6 +1120,7 @@ export function Dashboard({ onToast }: Props) {
                 tab.targetKey === 'unavailable' && getWorkspaceGroup(tab.targetWindow.split(':')[0])?.roles.includes(user!.role) ? <InstitutionalWorkspace workspaceKey={tab.targetWindow} onToast={onToast}/> :
                 tab.targetKey === 'unavailable' ? <WorkspaceUnavailable groupKey={tab.targetWindow.split(':')[0]} itemKey={tab.targetWindow.split(':').slice(1).join(':')} onNavigate={navigate}/> :
                 tab.targetKey === 'attendance' ? <AttendanceWorkspace initialWindow={tab.targetWindow || 'students'} onToast={onToast}/> :
+                tab.targetKey === 'timetable-operations' ? <TimetableOperationsWorkspace initialWindow={tab.targetWindow} onToast={onToast}/> :
                 tab.targetKey === 'academic' && tab.targetWindow === 'live-online-classes' ? <NativeCallingWorkspace onToast={onToast} initialView="classes"/> :
                 tab.targetKey === 'academic' ? <AcademicManagementWorkspace initialWindow={tab.targetWindow} onToast={onToast}/> :
                 tab.targetKey === 'care' ? <Stage7CareWorkspace initialWindow={tab.targetWindow} onToast={onToast}/> :
