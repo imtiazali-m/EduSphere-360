@@ -477,7 +477,13 @@ check('All seven roles receive focused, permission-aware workspaces', () => {
     const groups = roleNavigationGroups(role)
     assert.ok(groups.some(group => group.key === 'dashboard'), `${role} has no Dashboard entry`)
     assert.equal(new Set(groups.map(group => group.key)).size, groups.length, `${role} has duplicate groups`)
-    roleCounts[role] = { groups: groups.length, destinations: groups.reduce((n, group) => n + group.items.length, 0) }
+    const targetSections = roleNavigationSections(role)
+    const targetGroups = targetSections.flatMap(section => section.groups)
+    roleCounts[role] = {
+      groups: targetSections.filter(section => section.key !== 'dashboard').length,
+      catalogues: new Set(targetGroups.map(group => group.sourceGroupKey)).size,
+      destinations: targetGroups.reduce((n, group) => n + group.items.length, 0),
+    }
     for (const group of groups) {
       for (const page of group.items) assert.ok(navigationRoutes[page], `${role} can see an un-routed page: ${page}`)
     }
@@ -1702,7 +1708,7 @@ check('Admission transitions are enforced by the database and reviewed with trus
 })
 
 console.log('\nRole workspace counts:')
-for (const [role, count] of Object.entries(roleCounts)) console.log(`  ${role.padEnd(13)} ${String(count.groups).padStart(2)} menu groups / ${String(count.destinations).padStart(2)} destinations`)
+for (const [role, count] of Object.entries(roleCounts)) console.log(`  ${role.padEnd(13)} ${String(count.groups).padStart(2)} functional groups / ${String(count.catalogues).padStart(2)} child catalogues / ${String(count.destinations).padStart(3)} destinations`)
 console.log(`\nConfigured data modules: ${modules.length}`)
 if (process.exitCode) process.exit(process.exitCode)
 console.log('\nProject verification passed. This checks source and configuration; it is not a live end-to-end Supabase test.')
