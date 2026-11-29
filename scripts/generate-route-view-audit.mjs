@@ -220,7 +220,7 @@ function checkView(role, route, dispatcher) {
   }
   if (targetKey === 'academic') {
     const nativeOnline = targetWindow === 'live-online-classes'
-    const supported = new Set(['academic-sessions','classes-sections','subjects-courses','curriculum','lesson-planning','timetable','homework-assignments','study-materials','online-learning','classroom-activities','academic-calendar','learning-progress'])
+    const supported = new Set(['academic-sessions','classes-sections','subjects-courses','curriculum','lesson-planning','timetable','homework-assignments','study-materials','online-learning','classroom-activities','academic-calendar','learning-progress','chapter-wise-learning-resources','teaching-resources','resource-downloads','learning-progress-tracking','teacher-availability','class-coverage','engaged-classes'])
     return { component:nativeOnline ? 'NativeCallingWorkspace' : 'AcademicManagementWorkspace', view:targetWindow, status:nativeOnline || supported.has(targetWindow) ? 'Supported' : 'Unsupported academic workspace' }
   }
   if (targetKey === 'data-management') return { component:'DataManagementWorkspace', view:targetWindow, status:new Set(["backup-dashboard","create-backup","scheduled-cloud-backups","backup-history","restore-data","data-recovery","import-data","export-data","bulk-data-import","data-validation","import-history","export-history","data-integrity-reports","integration-status"]).has(targetWindow)?'Supported':'Unsupported data-management view' }
