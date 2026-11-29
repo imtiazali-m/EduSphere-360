@@ -20,7 +20,8 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { getNavigationRoute } = require(path.join(root, 'src/lib/navigationRoutes.ts'))
-const { roleNavigationGroups } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
+const { roleNavigationSections, navigationSectionDefinitions } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
+const { institutionalMenu } = require(path.join(root, 'src/lib/institutionalCatalog.ts'))
 
 const roles = [
   ['owner', 'Owner'],
@@ -191,19 +192,44 @@ const resolveDispatcher = (route) => {
 }
 const rows = []
 const summaries = {}
-const totals = { groups: 0, destinations: 0, unavailable: 0, linked: 0, workspace: 0, root: 0, unexpected: 0, unmapped: 0 }
+const totals = { categories: 0, groups: 0, destinations: 0, unavailable: 0, linked: 0, workspace: 0, root: 0, unexpected: 0, unmapped: 0 }
 const groupTotals = new Map()
+const categoryTotals = new Set()
+
+const functionalSections = navigationSectionDefinitions.filter(section => section.key !== 'dashboard')
+if (functionalSections.length !== 14) {
+  throw new Error(`Expected Dashboard plus 14 functional categories; found ${functionalSections.length + 1} sections.`)
+}
+const allAssignedSourceKeys = functionalSections.flatMap(section => section.groupKeys)
+const allCatalogSourceKeys = institutionalMenu.filter(group => group.key !== 'dashboard').map(group => group.key)
+const missingCatalogues = allCatalogSourceKeys.filter(key => !allAssignedSourceKeys.includes(key))
+if (missingCatalogues.length) throw new Error('Functional menu has unassigned catalogues: ' + missingCatalogues.join(', '))
+
+// Owner sees the full source catalogue. Verify that every original submenu is
+// placed exactly once across the reorganized hierarchy, including nested groups.
+const ownerItems = roleNavigationSections('owner').flatMap(section => section.groups.flatMap(group =>
+  group.items.map(item => group.sourceGroupKey + ':' + item.key)
+))
+const expectedOwnerItems = institutionalMenu.flatMap(group => group.items.map(item => group.key + ':' + item.key))
+const ownerItemCounts = ownerItems.reduce((map, key) => map.set(key, (map.get(key) ?? 0) + 1), new Map())
+const missingOwnerItems = expectedOwnerItems.filter(key => !ownerItemCounts.has(key))
+const duplicatedOwnerItems = [...ownerItemCounts.entries()].filter(([,count]) => count !== 1).map(([key]) => key)
+if (missingOwnerItems.length || duplicatedOwnerItems.length) {
+  throw new Error('Menu inventory mapping failed. Missing: ' + missingOwnerItems.join(', ') + '; duplicated: ' + duplicatedOwnerItems.join(', '))
+}
 
 for (const [role, roleLabel] of roles) {
-  const groups = roleNavigationGroups(role)
-  const summary = { groups: groups.length, destinations: 0, unavailable: 0, linked: 0, workspace: 0, root: 0, unexpected: 0 }
+  const sections = roleNavigationSections(role)
+  const groups = sections.flatMap(section => section.groups.map(group => ({ section, group })))
+  const summary = { categories: sections.filter(section => section.key !== 'dashboard').length, groups: groups.length, destinations: 0, unavailable: 0, linked: 0, workspace: 0, root: 0, unexpected: 0 }
   summaries[role] = summary
-  for (const group of groups) {
+  for (const { section, group } of groups) {
+    if (section.key !== 'dashboard') categoryTotals.add(section.key)
     groupTotals.set(group.key, group.label)
-    for (const label of group.items) {
-      const route = getNavigationRoute(group.key, label, role)
+    for (const item of group.items) {
+      const route = getNavigationRoute(group.sourceGroupKey, item.sourceLabel, role)
       if (typeof route !== 'string' || !route.trim()) {
-        throw new Error(`Empty route for ${role}/${group.key}/${label}`)
+        throw new Error(`Empty route for ${role}/${group.sourceGroupKey}/${item.sourceLabel}`)
       }
       const status = classify(route)
       const family = route.split(':')[0]
@@ -216,35 +242,48 @@ for (const [role, roleLabel] of roles) {
       else if (status.startsWith('Bare module root')) { summary.root += 1; totals.root += 1 }
       else { summary.workspace += 1; totals.workspace += 1 }
       if (dispatcher === 'Unmapped') totals.unmapped += 1
-      rows.push({ role, roleLabel, group: group.key, groupLabel: group.label, label, route, family, dispatcher, status })
+      rows.push({
+        role, roleLabel,
+        section: section.label || 'Dashboard',
+        sectionKey: section.key,
+        group: group.sourceGroupKey,
+        groupKey: group.key,
+        groupLabel: group.label,
+        sourceLabel: item.sourceLabel,
+        label: item.label,
+        itemKey: item.key,
+        route, family, dispatcher, status,
+      })
     }
   }
-  totals.groups = Math.max(totals.groups, groups.length)
 }
+totals.categories = categoryTotals.size
+totals.groups = groupTotals.size
+if (totals.categories !== 14) throw new Error('Expected exactly fourteen populated functional categories, found ' + totals.categories)
 
 const md = []
 md.push('# Phase 1 — Exact role-aware route resolution audit')
 md.push('')
 md.push('**Generated:** by the repository source verifier during GitHub Actions  ')
 md.push('**Resolver:** `src/lib/navigationRoutes.ts#getNavigationRoute`  ')
-md.push('**Role filter:** `src/lib/navigationCatalog.ts#roleNavigationGroups`  ')
+md.push('**Role filter:** `src/lib/navigationCatalog.ts#roleNavigationSections`  ')
 md.push('')
 md.push('## Evidence boundary')
 md.push('')
-md.push('Every row below is the exact route string returned by the current TypeScript resolver when called with the visible menu group, item label and role. This verifies source-level route resolution only. It does not verify the rendered destination, database authorization, RLS, persistence, external integrations or a successful user journey.')
+md.push('Every row below is the exact route string returned by the current TypeScript resolver when called with the reorganized functional category, child catalogue, source submenu label and role. The source audit also verifies that all fourteen categories are populated, all original catalogues are assigned, and every original submenu is represented exactly once for the owner role. This is source-level route verification only; it does not verify rendered destinations, database authorization, RLS, persistence, external integrations or complete user journeys.')
 md.push('')
 md.push('A route beginning with `unavailable:` is explicitly unavailable. A linked institutional route is mapped to an existing linked workspace but still needs functional acceptance. Bare routes such as `overview`, `notifications` and `files` are treated as intentional roots; other bare module roots are flagged for confirmation of their default sub-view. All remaining workspace routes still require module-level testing.')
 md.push('')
 md.push('## Resolver totals')
 md.push('')
-md.push('| Role | Visible groups | Destinations | Explicitly unavailable | Linked institutional | Workspace routes | Bare roots to review | Unexpected |')
-md.push('|---|---:|---:|---:|---:|---:|---:|---:|')
+md.push('| Role | Functional categories | Child groups | Destinations | Explicitly unavailable | Linked institutional | Workspace routes | Bare roots to review | Unexpected |')
+md.push('|---:|---:|---:|---:|---:|---:|---:|---:|---:|')
 for (const [role, label] of roles) {
   const s = summaries[role]
-  md.push(`| ${label} | ${s.groups} | ${s.destinations} | ${s.unavailable} | ${s.linked} | ${s.workspace} | ${s.root} | ${s.unexpected} |`)
+  md.push(`| ${label} | ${s.categories} | ${s.groups} | ${s.destinations} | ${s.unavailable} | ${s.linked} | ${s.workspace} | ${s.root} | ${s.unexpected} |`)
 }
 md.push('')
-md.push(`**Total resolver evaluations:** ${totals.destinations}.  **Groups:** ${groupTotals.size}.  **Bare module roots to review:** ${totals.root}.  **Unexpected route families:** ${totals.unexpected}.  **Unmapped dispatchers:** ${totals.unmapped}.`)
+md.push(`**Functional categories:** ${totals.categories}.  **Source catalogues represented:** ${groupTotals.size}.  **Total resolver evaluations:** ${totals.destinations}.  **Owner inventory entries:** ${expectedOwnerItems.length} (all represented exactly once).  **Bare module roots to review:** ${totals.root}.  **Unexpected route families:** ${totals.unexpected}.  **Unmapped dispatchers:** ${totals.unmapped}.`)
 md.push('')
 md.push('## Dispatcher coverage')
 md.push('')
@@ -260,10 +299,10 @@ for (const [role, roleLabel] of roles) {
   md.push('')
   md.push(`### ${roleLabel} (${role})`)
   md.push('')
-  md.push('| Menu group | Submenu destination | Exact resolver output | Dashboard dispatcher | Source status |')
-  md.push('|---|---|---|---|---|')
+  md.push('| Functional category | Child workspace | Submenu destination | Exact resolver output | Dashboard dispatcher | Source status |')
+  md.push('|---|---|---|---|---|---|')
   for (const row of rows.filter(item => item.role === role)) {
-    md.push(`| ${row.groupLabel} (${row.group}) | ${row.label.replaceAll('|', '\\|')} | \`${row.route}\` | ${row.dispatcher} | ${row.status} |`)
+    md.push(`| ${row.section} | ${row.groupLabel} (${row.group}) | ${row.label.replaceAll('|', '\\|')} | \`${row.route}\` | ${row.dispatcher} | ${row.status} |`)
   }
 }
 md.push('')
