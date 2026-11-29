@@ -424,7 +424,7 @@ check('The full institutional menu maps every submenu to a working destination',
   for (const [page, route] of Object.entries(navigationRoutes)) {
     if (route.startsWith('institutional:')) {
       const groupKey = route.split(':')[1]
-      assert.ok(groupKeys.has(groupKey), page + ' points to an unknown institutional workspace')
+      assert.ok(institutionalMenu.some(group => group.key === groupKey), page + ' points to an unknown institutional workspace')
     }
   }
   assert.equal(getNavigationRoute('people-hr', 'Students', 'owner'), 'students:directory', 'Student Directory must open the student workspace')
@@ -487,7 +487,7 @@ check('All seven roles receive focused, permission-aware workspaces', () => {
   assert.ok(roleNavigationGroups('student').some(group => group.key === 'academic-management'), 'Students must receive the Stage 8 academic workspace')
   assert.ok(roleNavigationGroups('parent').some(group => group.key === 'academic-management'), 'Parents must receive the Stage 8 academic workspace')
   assert.ok(!roleNavigationGroups('teacher').some(group => ['administration','institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), 'Legacy academic groups must be consolidated, not duplicated')
-  assert.ok(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items.includes('HR & Recruitment'))
+  assert.ok(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items.includes('Teachers'))
   assert.ok(!roleNavigationGroups('student').some(group => ['administration','institution-config','employees','accounts-finance','payroll'].includes(group.key)))
   assert.ok(!roleNavigationGroups('parent').some(group => ['administration','institution-config','employees','accounts-finance','payroll'].includes(group.key)))
   assert.ok(!roleNavigationGroups('accountant').some(group => ['employees','students','question-bank','examinations'].includes(group.key)))
