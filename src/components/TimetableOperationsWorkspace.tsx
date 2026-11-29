@@ -95,41 +95,64 @@ export function TimetableOperationsWorkspace({initialWindow='timetable-dashboard
     if(!supabase||!user){setLoading(false);setError('Sign in with an active institution account to view timetable records.');return}
     setLoading(true);setError('')
     const db=supabase as any
+    const emptyId='00000000-0000-0000-0000-000000000000'
     try{
-      const schedulePromise=db.from('timetable_entries').select('*').eq('institution_id',user.institutionId).order('weekday').order('start_time')
-      const teacherPromise=(isAdmin||isTeacher)
-        ? db.from('teachers').select('id,full_name,employee_no,user_id,employment_status').eq('institution_id',user.institutionId).eq('employment_status','active').order('full_name')
-        : Promise.resolve({data:[],error:null})
-      const coveragePromise=(isAdmin||isTeacher)
-        ? db.from('class_coverage_assignments').select('*').eq('institution_id',user.institutionId).order('coverage_date',{ascending:false})
-        : Promise.resolve({data:[],error:null})
-      const leavePromise=(isAdmin||isTeacher)
-        ? db.from('employee_leave_requests').select('id,teacher_id,start_date,end_date,status,leave_type').eq('institution_id',user.institutionId).eq('status','approved')
-        : Promise.resolve({data:[],error:null})
-      const [scheduleResult,teacherResult,coverageResult,leaveResult]=await Promise.all([schedulePromise,teacherPromise,coveragePromise,leavePromise])
-      if(scheduleResult.error)throw scheduleResult.error
-      if(teacherResult.error && (isAdmin||isTeacher))throw teacherResult.error
-      if(coverageResult.error && (isAdmin||isTeacher))throw coverageResult.error
-      if(leaveResult.error && (isAdmin||isTeacher))throw leaveResult.error
-      const teacherRows=(teacherResult.data??[]) as TeacherRow[]
+      let teacherRows:TeacherRow[]=[]
+      let ownTeacherId=''
+      if(isAdmin||isTeacher){
+        let teacherQuery=db.from('teachers').select('id,full_name,employee_no,user_id,employment_status').eq('institution_id',user.institutionId).eq('employment_status','active').order('full_name')
+        if(isTeacher)teacherQuery=teacherQuery.eq('user_id',user.id)
+        const {data,error:teacherError}=await teacherQuery
+        if(teacherError)throw teacherError
+        teacherRows=(data??[]) as TeacherRow[]
+        if(isTeacher)ownTeacherId=teacherRows.find(row=>row.user_id===user.id)?.id??''
+      }
+
+      let linkedClassId=''
+      let linkedClassName=''
+      if(isStudent&&user.linkedStudentId){
+        const {data:student,error:studentError}=await db.from('students').select('class_name,section_name').eq('institution_id',user.institutionId).eq('id',user.linkedStudentId).maybeSingle()
+        if(studentError)throw studentError
+        linkedClassName=String(student?.class_name??'')
+        const sectionName=String(student?.section_name??'')
+        if(linkedClassName&&sectionName){
+          const {data:classRow,error:classError}=await db.from('classes').select('id').eq('institution_id',user.institutionId).eq('name',linkedClassName).eq('section',sectionName).maybeSingle()
+          if(classError)throw classError
+          linkedClassId=String(classRow?.id??'')
+        }
+      }
+      setSelfTeacherId(ownTeacherId)
+      setStudentClass(linkedClassName)
       setTeachers(teacherRows)
+
+      let scheduleQuery=db.from('timetable_entries').select('*').eq('institution_id',user.institutionId).order('weekday').order('start_time')
+      if(isTeacher)scheduleQuery=scheduleQuery.eq('teacher_id',ownTeacherId||emptyId)
+      if(isStudent)scheduleQuery=scheduleQuery.eq('class_id',linkedClassId||emptyId)
+
+      let coverageQuery=db.from('class_coverage_assignments').select('*').eq('institution_id',user.institutionId).order('coverage_date',{ascending:false})
+      let leaveQuery=db.from('employee_leave_requests').select('id,teacher_id,start_date,end_date,status,leave_type').eq('institution_id',user.institutionId).eq('status','approved')
+      if(isTeacher){
+        coverageQuery=coverageQuery.or('original_teacher_id.eq.'+(ownTeacherId||emptyId)+',substitute_teacher_id.eq.'+(ownTeacherId||emptyId))
+        leaveQuery=leaveQuery.eq('teacher_id',ownTeacherId||emptyId)
+      }
+      const [scheduleResult,coverageResult,leaveResult]=await Promise.all([
+        scheduleQuery,
+        (isAdmin||isTeacher)?coverageQuery:Promise.resolve({data:[],error:null}),
+        (isAdmin||isTeacher)?leaveQuery:Promise.resolve({data:[],error:null}),
+      ])
+      if(scheduleResult.error)throw scheduleResult.error
+      if(coverageResult.error&&(isAdmin||isTeacher))throw coverageResult.error
+      if(leaveResult.error&&(isAdmin||isTeacher))throw leaveResult.error
       setSchedule((scheduleResult.data??[]) as ScheduleRow[])
       setCoverage((coverageResult.data??[]) as CoverageRow[])
       setLeaveRequests((leaveResult.data??[]) as LeaveRow[])
-      if(isTeacher){
-        const own=teacherRows.find(row=>row.user_id===user.id)
-        setSelfTeacherId(own?.id??'')
-      } else setSelfTeacherId('')
-      if(isStudent&&user.linkedStudentId){
-        const studentResult=await db.from('students').select('class_name,section_name').eq('institution_id',user.institutionId).eq('id',user.linkedStudentId).maybeSingle()
-        if(studentResult.error)throw studentResult.error
-        setStudentClass(String(studentResult.data?.class_name??''))
-      } else setStudentClass('')
       setLastUpdated(new Date().toLocaleTimeString())
     }catch(e){
       setError(e instanceof Error?e.message:'Timetable records could not be loaded.')
       setSchedule([]);setCoverage([]);setTeachers([]);setLeaveRequests([])
+      setSelfTeacherId('');setStudentClass('')
     }finally{setLoading(false)}
+  },[user?.id,user?.institutionId,user?.role,user?.linkedStudentId,isAdmin,isTeacher,isStudent])
   },[user?.id,user?.institutionId,user?.role,user?.linkedStudentId,isAdmin,isTeacher,isStudent])
 
   useEffect(()=>{void reload()},[reload])
