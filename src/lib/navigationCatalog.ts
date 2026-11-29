@@ -229,8 +229,6 @@ function allowedItems(group:WorkspaceMenuGroup,role:WorkspaceRole,careAreas:Read
   return filtered
 }
 
-const sourceGroups=(groupKey:string):WorkspaceMenuGroup|undefined=>institutionalMenu.find(group=>group.key===groupKey)
-
 interface FunctionalSourceDefinition { groupKey:string; onlyItemKeys?:string[]; excludeItemKeys?:string[] }
 export interface NavigationSectionDefinition {
   key:string
