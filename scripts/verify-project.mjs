@@ -273,6 +273,18 @@ const { institutionalMenu } = require(path.join(root, 'src/lib/institutionalCata
 const { modules, modulesForRole } = require(path.join(root, 'src/lib/modules.ts'))
 const roles = ['owner', 'admin', 'teacher', 'student', 'parent', 'accountant', 'exam_officer']
 
+check('Academic resource and timetable submenus use their dedicated institution-scoped records', () => {
+  const academic = read('src/components/AcademicManagementWorkspace.tsx')
+  for (const table of ['curriculum_units','study_materials','learning_progress','timetable_entries','class_coverage_assignments']) {
+    assert.ok(academic.includes(table), 'Missing academic data source: ' + table)
+  }
+  for (const page of ['chapter-wise-learning-resources','teaching-resources','resource-downloads','learning-progress-tracking','teacher-availability','class-coverage','engaged-classes']) {
+    assert.ok(academic.includes("key: '" + page + "'") || academic.includes("key: '" + page + "',"), 'Missing purpose-specific academic submenu: ' + page)
+  }
+  assert.ok(academic.includes('duplicateQuery') && academic.includes('teacherConflicts'), 'Class coverage must reject duplicate slots and substitute-teacher conflicts')
+  assert.ok(academic.includes('row.created_by') && academic.includes("activeMode.table === 'curriculum_units'"), 'Teacher delete must be limited to their own curriculum records')
+  assert.ok(academic.includes("section.key)) return rows") === false, 'Teacher timetable views must be scoped before display')
+})
 check('Transport attendance visibility follows staff-only event-table permissions', () => {
   const source = read('src/lib/navigationCatalog.ts')
   const start = source.indexOf('  transport:{')
@@ -469,6 +481,16 @@ check('Sidebar uses Dashboard plus the accepted fourteen functional categories a
   assert.deepEqual(studentGroup?.items.map(item => item.sourceLabel), ['Students'], 'Student accounts must only see their own student workspace in Students & Admissions')
   assert.ok(!studentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Students must not see employee HR records')
   assert.ok(!parentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Parents must not see employee HR records')
+  const examItems = roleNavigationSections('exam_officer').flatMap(section => section.groups.flatMap(group => group.items.map(item => item.sourceLabel)))
+  assert.ok(!examItems.includes('Teacher Availability') && !examItems.includes('Class Coverage') && !examItems.includes('Engaged Classes'), 'Examination officers must not see teacher-only scheduling/coverage pages')
+  assert.equal(getNavigationRoute('curriculum','Chapter-wise Learning Resources','owner'),'academic:chapter-wise-learning-resources')
+  assert.equal(getNavigationRoute('curriculum','Teaching Resources','teacher'),'academic:teaching-resources')
+  assert.equal(getNavigationRoute('curriculum','Learning Materials','student'),'academic:study-materials')
+  assert.equal(getNavigationRoute('curriculum','Resource Downloads','parent'),'academic:resource-downloads')
+  assert.equal(getNavigationRoute('curriculum','Learning Progress Tracking','teacher'),'academic:learning-progress-tracking')
+  assert.equal(getNavigationRoute('timetable','Teacher Availability','teacher'),'academic:teacher-availability')
+  assert.equal(getNavigationRoute('timetable','Class Coverage','teacher'),'academic:class-coverage')
+  assert.equal(getNavigationRoute('timetable','Engaged Classes','owner'),'academic:engaged-classes')
 })
 
 const roleCounts = {}
