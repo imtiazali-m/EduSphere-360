@@ -471,6 +471,9 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
     return `fees:${view}`
   }
   if (groupKey === 'timetable') {
+    if (itemKey === 'teacher-availability') return 'academic:teacher-availability'
+    if (itemKey === 'class-coverage') return 'academic:class-coverage'
+    if (itemKey === 'engaged-classes') return 'academic:engaged-classes'
     if (itemKey === 'class-timetable') return 'timetable:classes'
     if (itemKey === 'teacher-timetable') return 'timetable:teachers'
     if (itemKey === 'room-timetable') return 'timetable:rooms'
@@ -615,7 +618,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   }
   if (groupKey === 'backup' && itemKey === 'integration-status') return 'integration:overview'
   if (groupKey === 'backup') return 'data-management:' + itemKey
-  if (groupKey === 'timetable' && ['teacher-availability','substitution-management','timetable-publishing','class-coverage','engaged-classes'].includes(itemKey)) return 'unavailable:timetable:'+itemKey
+  if (groupKey === 'timetable' && ['substitution-management','timetable-publishing'].includes(itemKey)) return 'unavailable:timetable:'+itemKey
   if (groupKey === 'students' && itemKey === 'student-data-export' && role && !['owner','admin'].includes(role)) {
     return 'unavailable:students:student-data-export'
   }
@@ -643,7 +646,16 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   if (groupKey === 'administration' && itemKey === 'document-access') return 'files'
   if (groupKey === 'question-bank' && itemKey === 'question-bank-import-and-export') return 'operations:question-bank:pool'
   if (groupKey === 'question-bank' && itemKey === 'question-paper-version-history') return 'operations:question-bank:papers'
-  if (groupKey === 'curriculum' && ['teaching-resources','learning-materials','resource-downloads','chapter-wise-learning-resources','learning-progress-tracking'].includes(itemKey)) return 'unavailable:curriculum:'+itemKey
+  if (groupKey === 'curriculum') {
+    const curriculumRoutes: Record<string,string> = {
+      'chapter-wise-learning-resources':'chapter-wise-learning-resources',
+      'teaching-resources':'teaching-resources',
+      'learning-materials':'study-materials',
+      'resource-downloads':'resource-downloads',
+      'learning-progress-tracking':'learning-progress-tracking',
+    }
+    if (curriculumRoutes[itemKey]) return 'academic:' + curriculumRoutes[itemKey]
+  }
   if (groupKey === 'behaviour') {
     const behaviourWindows:Record<string,string>={'behaviour-dashboard':'dashboard','behaviour-records':'register','positive-behaviour':'positive','disciplinary-incidents':'incidents','rewards-and-recognition':'recognition','warnings':'warnings','student-skills':'skills','co-curricular-activities':'activities','competency-tracking':'competencies','student-progress-history':'progress','behaviour-analytics':'analytics','downloadable-behaviour-reports':'downloads'}
     const view=behaviourWindows[itemKey]
