@@ -251,7 +251,7 @@ check('Integrated frontend, authentication, modules and deployment files exist',
 
 const dashboardNavigationSource = read('src/components/Dashboard.tsx')
 check('Sidebar highlights only the exact selected submenu', () => {
-  assert.ok(dashboardNavigationSource.includes('const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey'))
+  assert.ok(dashboardNavigationSource.includes('const isActive = activeNavigationTab.groupKey === source.groupKey && activeNavigationTab.itemKey === source.itemKey'))
   assert.ok(!dashboardNavigationSource.includes('const isActive = activeTab.route === route ||'))
 })
 
@@ -431,24 +431,30 @@ check('The full institutional menu maps every submenu to a working destination',
 })
 
 
-check('Sidebar workspaces follow the approved parent-section sequence for every role', () => {
+check('Sidebar workspaces follow the approved 14 functional-group sequence for every role', () => {
   const expectedGroupOrder = ["dashboard","administration","academic-management","people-hr","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
   const completeCatalogOrder = ["dashboard","administration","institution-config","academic-sessions","classes-sections","subjects","people-hr","academic-management","curriculum","timetable","teaching","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
-  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), ['main'], 'The sidebar must use one continuous, unlabelled navigation list')
-  assert.deepEqual(navigationSectionDefinitions.flatMap(section => section.groupKeys), expectedGroupOrder)
-  assert.deepEqual(navigationCatalog.map(group => group.key), expectedGroupOrder)
-  assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Nested administration and academic destinations remain in the full route catalogue')
+  const expectedFunctionalOrder = ["dashboard","administration","students","people-hr","academics","attendance-care","examinations","finance","communication","library","campus-operations","certificates","reports","ai","data"]
+  assert.deepEqual(navigationSectionDefinitions.map(group=>group.key),expectedFunctionalOrder,'Sidebar must contain Dashboard plus the 14 approved functional groups')
+  assert.equal(navigationSectionDefinitions.filter(group=>group.key!=='dashboard').length,14,'There must be exactly 14 functional parent groups')
+  assert.deepEqual(navigationCatalog.map(group=>group.key),expectedGroupOrder,'The legacy source catalogue must retain its 25 original top-level source groups for routing and audits')
+  assert.deepEqual(institutionalMenu.map(group=>group.key),completeCatalogOrder,'All seven nested catalogues must remain in the source route catalogue')
   for (const role of roles) {
     const groups = roleNavigationGroups(role)
     const sections = roleNavigationSections(role)
-    assert.ok(sections.length > 0, `${role} has no visible navigation sections`)
-    assert.ok(sections.every(section => section.groups.length > 0), `${role} has an empty navigation heading`)
-    assert.deepEqual(
-      sections.flatMap(section => section.groups.map(group => group.key)),
-      groups.map(group => group.key),
-      `${role} hierarchy must preserve every permitted group exactly once`,
-    )
-    assert.ok(!groups.some(group => ['institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), `${role} must access nested setup/academic work through parent workspaces`)
+    assert.equal(sections.length,1,role+' must receive one continuous sidebar list')
+    assert.equal(sections[0].key,'main')
+    assert.equal(sections[0].label,'')
+    const displayGroups=sections.flatMap(section=>section.groups)
+    const expectedForRole=navigationSectionDefinitions
+      .filter(definition=>definition.key==='dashboard'||displayGroups.some(group=>group.key===definition.key))
+      .map(definition=>definition.key)
+    assert.deepEqual(displayGroups.map(group=>group.key),expectedForRole,role+' must follow the approved functional parent order')
+    const sourceItems=displayGroups.flatMap(group=>group.sourceItems??[])
+    assert.equal(new Set(sourceItems.map(item=>item.key)).size,sourceItems.length,role+' must not contain duplicate source destinations')
+    assert.ok(sourceItems.every(item=>item.category&&item.accessModules.length>0),role+' submenu destinations need category labels and permission mappings')
+    assert.ok(!displayGroups.some(group=>completeCatalogOrder.includes(group.key)&&group.key!=='dashboard'&&!expectedFunctionalOrder.includes(group.key)),role+' must not show legacy source groups as parent menus')
+    assert.ok(groups.some(group=>group.key==='dashboard'),role+' has no Dashboard source entry')
   }
 })
 
@@ -618,7 +624,7 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
-  assert.ok(dashboardSource.includes("getNavigationRoute(group.key, item, user!.role)"), 'Sidebar destinations must use their exact group and active role')
+  assert.ok(dashboardSource.includes('getNavigationRoute(source.groupKey,source.sourceLabel,user!.role)'), 'Sidebar destinations must resolve the original source ID under the active role')
   assert.ok(!dashboardSource.includes("group.key === 'dashboard' ? 'overview' : getNavigationRoute"), 'Dashboard submenu items must not all collapse to overview')
   assert.ok(!dashboardSource.includes('closeWorkspaceTab'), 'The visible close-window workflow must remain removed with the window bar')
   assert.ok(dashboardSource.includes('ed360-topbar-institution') && dashboardSource.includes('ed360-topbar-notice'), 'Approved institution topbar is missing')
