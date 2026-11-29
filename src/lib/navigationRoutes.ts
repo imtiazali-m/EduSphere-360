@@ -5,7 +5,7 @@ import {
   getWorkspaceGroup,
   getWorkspaceItem,
 } from './institutionalCatalog'
-import { roleNavigationGroups } from './navigationCatalog'
+import { roleNavigationSections } from './navigationCatalog'
 
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
@@ -753,8 +753,11 @@ export function getNavigationRoute(groupKey: string, itemLabel: string, role?: s
   const item = getWorkspaceItem(groupKey,slug(itemLabel))
   const actorRole = role ?? 'owner'
   if (!group || !item || !group.dataModule || !group.roles.includes(actorRole as typeof group.roles[number])) return route
-  const visibleGroup = roleNavigationGroups(actorRole as Parameters<typeof roleNavigationGroups>[0]).find(candidate=>candidate.key===groupKey)
-  if (!visibleGroup?.items.includes(item.label)) return route
+  const visibleSourceItem = roleNavigationSections(actorRole as Parameters<typeof roleNavigationSections>[0])
+    .flatMap(section=>section.groups)
+    .flatMap(candidate=>candidate.sourceItems ?? [])
+    .some(source=>source.groupKey===groupKey && source.itemKey===item.key)
+  if (!visibleSourceItem) return route
   return institutionalRoute(groupKey,item.key)
 }
 
