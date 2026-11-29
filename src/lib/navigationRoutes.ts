@@ -565,7 +565,6 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     return destinations[itemKey] ?? 'unavailable:people-hr:' + itemKey
   }
   const compositeKey = `${groupKey}:${itemKey}`
-  const actorRole = role ?? 'owner'
   if (groupKey === 'class-tests') {
     const classTestViews:Record<string,string> = {
       'class-test-dashboard':'examination-programs',
