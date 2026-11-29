@@ -97,6 +97,8 @@ const linkedKeys = new Set([
 ])
 
 function shellTarget(route) {
+  const timetableOperations = route.startsWith('timetable-ops:')
+  const attendanceAlerts = route.startsWith('attendance-alerts:')
   const academic = route.startsWith('academic:')
   const student = route.startsWith('students:')
   const attendance = route.startsWith('attendance:')
@@ -134,7 +136,9 @@ function shellTarget(route) {
   const voice = route.startsWith('voice:')
   const parts = route.split(':')
   const moduleWindow = parts.length === 2 && ['fees','exams','exam_results','assignments','assignment_submissions','timetable','announcements','work_tasks'].includes(parts[0])
-  const targetKey = academic ? 'academic'
+  const targetKey = timetableOperations ? 'timetable-operations'
+    : attendanceAlerts ? 'attendance-alerts'
+    : academic ? 'academic'
     : student ? 'students'
     : attendance ? 'attendance'
     : care ? 'care'
@@ -171,7 +175,9 @@ function shellTarget(route) {
     : voice ? 'voice'
     : moduleWindow ? parts[0]
     : route
-  const targetWindow = academic ? route.slice('academic:'.length)
+  const targetWindow = timetableOperations ? route.slice('timetable-ops:'.length)
+    : attendanceAlerts ? route.slice('attendance-alerts:'.length)
+    : academic ? route.slice('academic:'.length)
     : student ? route.slice('students:'.length)
     : attendance ? route.slice('attendance:'.length)
     : care ? route.slice('care:'.length)
@@ -213,6 +219,13 @@ function shellTarget(route) {
 
 function checkView(role, route, dispatcher) {
   const { targetKey, targetWindow, moduleWindow } = shellTarget(route)
+  if (targetKey === 'timetable-operations') {
+    const supported = new Set(['overview','master','classes','teachers','rooms','periods','conflicts','substitutions','publishing','history','availability','coverage','engaged'])
+    return { component:'TimetableOperationsWorkspace', view:targetWindow, status:supported.has(targetWindow) ? 'Supported' : 'Unsupported timetable operations view' }
+  }
+  if (targetKey === 'attendance-alerts') {
+    return { component:'AttendanceAlertsWorkspace', view:targetWindow, status:targetWindow==='board'&&['owner','admin'].includes(role) ? 'Supported' : 'Hidden from role workspace tabs' }
+  }
   if (targetKey === 'unavailable') return { component: 'WorkspaceUnavailable', view: 'n/a', status: 'Expected unavailable state' }
   if (targetKey === 'backup') {
     const supported = new Set(['backup-dashboard','create-backup','scheduled-cloud-backups','backup-history','restore-data','data-recovery','import-data','export-data','bulk-data-import','data-validation','import-history','export-history','data-integrity-reports','duplicate-detection','integration-status'])
