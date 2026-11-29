@@ -50,6 +50,9 @@ jobs:
       - name: Verify reorganized functional menus and role boundaries
         run: npm run test:navigation-reorganization
 
+      - name: Generate complete Dashboard-plus-14 functional menu tree for all seven roles
+        run: npm run audit:functional-role-menus
+
       - name: Generate exact role-aware route audit
         run: npm run audit:navigation
 
@@ -146,6 +149,14 @@ jobs:
         with:
           name: edusphere360-responsive-source-audit
           path: docs/PHASE_2_RESPONSIVE_SOURCE_AUDIT.md
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload complete seven-role functional submenu audit
+        uses: actions/upload-artifact@v7
+        with:
+          name: edusphere360-functional-role-menu-audit
+          path: docs/PHASE_1_FUNCTIONAL_ROLE_MENU_AUDIT.md
           if-no-files-found: error
           retention-days: 14
 
