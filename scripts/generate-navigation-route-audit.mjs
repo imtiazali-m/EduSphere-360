@@ -318,5 +318,46 @@ md.push('')
 
 const output = path.join(root, 'docs/PHASE_1_EXACT_ROUTE_AUDIT.md')
 fs.writeFileSync(output, md.join('\n'), 'utf8')
-console.log(`Generated ${path.relative(root, output)}: ${totals.destinations} role-aware route evaluations; ${totals.unavailable} unavailable; ${totals.linked} linked; ${totals.root} bare roots; ${totals.unexpected} unexpected; ${totals.unmapped} unmapped dispatchers.`)
+
+// Publish the full target information architecture for all seven roles.
+const target = []
+target.push('# Reorganized navigation — exact target menu by role')
+target.push('')
+target.push('**Target:** Dashboard + fourteen functional parent categories.')
+target.push('')
+target.push('**Compatibility:** Original source catalogue keys, submenu keys and resolved routes are retained. This is a role-visible navigation specification, not proof that every workflow is fully lifecycle-tested.')
+target.push('')
+target.push('## Structure summary')
+target.push('')
+target.push('| Role | Functional categories | Child catalogues | Visible submenu entries |')
+target.push('|---|---:|---:|---:|')
+for (const [role, roleLabel] of roles) {
+  const sections = roleNavigationSections(role)
+  const children = sections.flatMap(section => section.groups)
+  target.push('| ' + roleLabel + ' | ' + sections.filter(section => section.key !== 'dashboard').length + ' | ' + new Set(children.map(group => group.sourceGroupKey)).size + ' | ' + children.reduce((sum, group) => sum + group.items.length, 0) + ' |')
+}
+target.push('')
+for (const [role, roleLabel] of roles) {
+  target.push('## ' + roleLabel + ' (' + role + ')')
+  target.push('')
+  for (const section of roleNavigationSections(role)) {
+    target.push('### ' + (section.key === 'dashboard' ? 'Dashboard' : section.label))
+    target.push('')
+    for (const group of section.groups) {
+      if (group.sourceGroupKey === 'dashboard') {
+        target.push('- **Dashboard** — direct landing page')
+        continue
+      }
+      target.push('- **' + group.label + '** (' + group.sourceGroupKey + ')')
+      for (const item of group.items) {
+        const route = getNavigationRoute(group.sourceGroupKey, item.sourceLabel, role)
+        target.push('  - ' + item.label + ' (' + item.key + ') — `' + route + '`')
+      }
+    }
+    target.push('')
+  }
+}
+const targetOutput = path.join(root, 'docs/ROLE_MENU_REORGANIZATION_TARGET.md')
+fs.writeFileSync(targetOutput, target.join('\n'), 'utf8')
+console.log('Generated ' + path.relative(root, targetOutput) + ': exact parent/child/submenu tree for all seven roles.')console.log(`Generated ${path.relative(root, output)}: ${totals.destinations} role-aware route evaluations; ${totals.unavailable} unavailable; ${totals.linked} linked; ${totals.root} bare roots; ${totals.unexpected} unexpected; ${totals.unmapped} unmapped dispatchers.`)
 if (totals.unexpected > 0 || totals.unmapped > 0) process.exitCode = 1
