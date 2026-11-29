@@ -372,7 +372,7 @@ check('The full institutional menu maps every submenu to a working destination',
   assert.equal(getNavigationRoute('attendance', 'Leave Balances'), 'care:leave-balances', 'Leave balances must open their entitlement register')
   assert.equal(getNavigationRoute('attendance', 'Leave Reports'), 'care:leave-reports', 'Leave reports must open period-based analytics')
   assert.equal(getNavigationRoute('attendance', 'Attendance Analytics'), 'reports:attendance', 'Attendance analytics must open the live attendance report')
-  assert.equal(getNavigationRoute('attendance', 'Attendance Alerts'), 'unavailable:attendance:attendance-alerts', 'Attendance alerts require a configured rules/notification workflow')
+  assert.equal(getNavigationRoute('attendance', 'Attendance Alerts', 'owner'), 'attendance-alerts:board', 'Attendance Alerts must open the saved-record exception board')
   assert.equal(getNavigationRoute('timetable', 'Substitution Management', 'owner'), 'timetable-ops:substitutions', 'Substitution Management must open the dedicated coverage assignment workspace')
   assert.equal(getNavigationRoute('timetable', 'Timetable Publishing', 'owner'), 'timetable-ops:publishing', 'Timetable Publishing must open the dedicated publication controls')
   assert.equal(getNavigationRoute('timetable', 'Teacher Availability', 'teacher'), 'timetable-ops:availability', 'Teacher Availability must show the teacher-scoped daily schedule')
