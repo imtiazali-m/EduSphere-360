@@ -414,6 +414,7 @@ totals.categories = categoryKeys.size
 totals.groups = childGroupKeys.size
 if (totals.categories !== 14) throw new Error('Route-view audit expected fourteen functional categories; found ' + totals.categories)
 
+const pendingRows = rows.filter(item => item.status === 'Supported destination; lifecycle pending')
 const md = []
 md.push('# Phase 1 — Role-aware route-to-view compatibility audit')
 md.push('')
@@ -444,7 +445,6 @@ for (const row of rows.filter(item => !['Supported','Expected unavailable state'
   md.push(`| ${row.roleLabel} | ${row.section} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
 }
 md.push('')
-const pendingRows = rows.filter(item => item.status === 'Supported destination; lifecycle pending')
 md.push('## Lifecycle acceptance pending')
 md.push('')
 md.push('These destinations resolve to a dedicated institutional workspace and submenu record, but the current source audit has not verified the complete save/edit/delete or multi-step user journey. They must be tested with role-specific test records before being treated as fully operational.')
