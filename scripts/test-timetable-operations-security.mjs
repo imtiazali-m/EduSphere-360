@@ -56,8 +56,8 @@ check('Attendance Alerts is a read-only owner/admin board with a fixed recent-da
  assert.ok(!/\.from\('attendance'\)\.(insert|update|delete)/.test(alerts))
 })
 check('Backup recovery is owner-only while administrative exports remain available',()=>{
- assert.ok(navigation.includes("role==='admin' && group.key==='backup'"))
- assert.ok(navigation.includes("!['restore-data','data-recovery'].includes(item.key)"))
+ assert.ok(navigation.includes("if (role==='admin')"))
+ assert.ok(navigation.includes("if (group.key==='backup') return group.items.filter(item=>!['restore-data','data-recovery'].includes(item.key))"))
  assert.ok(backup.includes("const owner=user?.role==='owner'"))
  assert.ok(backup.includes("if(!user||user.role!=='owner'||!recoveryRows.length)return"))
  assert.ok(backup.includes("view==='recovery'&&!owner"))
