@@ -279,7 +279,7 @@ export function roleNavigationSections(role:WorkspaceMenuGroup['roles'][number],
       if(sourceGroupKey!=='dashboard'&&selected.length===0)return[]
       return [{
         ...source,
-        key:section.key+':'+sourceGroupKey,
+        key:sourceGroupKey==='dashboard'?'dashboard':section.key+':'+sourceGroupKey,
         sourceGroupKey,
         label:section.groupLabels?.[sourceGroupKey]??source.label,
         items:selected.map(item=>({
