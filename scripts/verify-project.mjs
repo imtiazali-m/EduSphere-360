@@ -273,6 +273,18 @@ const { institutionalMenu } = require(path.join(root, 'src/lib/institutionalCata
 const { modules, modulesForRole } = require(path.join(root, 'src/lib/modules.ts'))
 const roles = ['owner', 'admin', 'teacher', 'student', 'parent', 'accountant', 'exam_officer']
 
+check('Attendance alerts, automatic checking and invigilation use their dedicated workflows', () => {
+  const attendance = read('src/components/AttendanceWorkspace.tsx')
+  assert.ok(attendance.includes("'alerts'") && attendance.includes("'absent','late','leave_pending'"), 'Attendance Alerts must use recorded daily attendance exception statuses')
+  assert.ok(attendance.includes('DAILY FOLLOW-UP QUEUE') && attendance.includes('No absent, late or pending-leave entries were recorded'), 'Attendance Alerts must show a clear, evidence-based empty state')
+  const assessment = read('src/components/AssessmentWorkspace.tsx')
+  assert.ok(assessment.includes("key:'auto-checking'") && assessment.includes("key:'invigilation'"), 'Assessment workspace must include the two examination subviews')
+  assert.ok(assessment.includes('submit_online_assessment_attempt') && assessment.includes('grade_online_assessment_attempt'), 'Automatic checking must use the server-side scoring and manual-review RPCs')
+  assert.ok(assessment.includes('async function assignInvigilator') && assessment.includes('responsible_staff_id:teacher.id'), 'Invigilation assignment must save to the institution examination record')
+  assert.ok(assessment.includes('This teacher is already assigned') && assessment.includes('startAt<otherStart+otherDuration'), 'Invigilation must reject overlapping staff assignments')
+  const transport = read('src/components/TransportAttendanceWorkspace.tsx')
+  assert.ok(transport.includes('transport_attendance_events') && transport.includes('student_transport_allocations'), 'Transport Attendance must use actual allocations and append-only attendance events')
+})
 check('Academic resource and timetable submenus use their dedicated institution-scoped records', () => {
   const academic = read('src/components/AcademicManagementWorkspace.tsx')
   for (const table of ['curriculum_units','study_materials','learning_progress','timetable_entries','class_coverage_assignments']) {
