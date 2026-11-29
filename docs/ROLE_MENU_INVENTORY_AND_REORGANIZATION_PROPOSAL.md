@@ -42,7 +42,7 @@ The accepted target contains **Dashboard plus exactly 14 functional parent group
 13. AI Assistant
 14. Data Management & Integrations
 
-The first implementation preserves all 447 source submenu IDs (25 original top-level catalogues and 7 nested catalogues) while placing each destination under one of these functional parents. The source route keys are retained so a display rename or relocation does not alter its underlying route. The new role allow-lists are verified by CI against student/parent privacy, teacher duties, accountant-only finance controls and examination-officer privileges. A passing source test is not a live, authenticated end-to-end approval of every destination.
+The first implementation preserves all 447 source submenu IDs (25 original top-level catalogues and 7 nested catalogues) while placing each original destination under one of these functional parents and adding the new owner/admin-only Attendance Alerts board (448 target submenu destinations total). The source route keys are retained so a display rename or relocation does not alter its underlying route. The new role allow-lists are verified by CI against student/parent privacy, teacher duties, accountant-only finance controls and examination-officer privileges. A passing source test is not a live, authenticated end-to-end approval of every destination.
 
 ## 2. Original current menu — complete source inventory
 
