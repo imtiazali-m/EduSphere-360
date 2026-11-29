@@ -5,7 +5,7 @@ import {
   getWorkspaceGroup,
   getWorkspaceItem,
 } from './institutionalCatalog'
-import { roleNavigationGroups } from './navigationCatalog'
+import { roleNavigationGroups, roleNavigationSections } from './navigationCatalog'
 
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
@@ -511,9 +511,41 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
  */
 function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: string): string {
   const itemKey = slug(itemLabel)
+  const actorRole = (role ?? 'owner') as Parameters<typeof roleNavigationSections>[0]
+  if (role && groupKey !== 'dashboard') {
+    const visibleSourceItem = roleNavigationSections(actorRole)
+      .flatMap(section=>section.groups)
+      .flatMap(group=>group.sourceItems ?? [])
+      .some(item=>item.groupKey===groupKey && item.itemKey===itemKey)
+    if (!visibleSourceItem) return 'unavailable:' + groupKey + ':' + itemKey
+  }
+
   const directDedicated = dedicatedRoute(groupKey,itemKey)
   const earlyDedicatedPrefixes = ['duplicate-detection:','helpdesk:','scheduled-reports:','asset-lifecycle:','payment-operations:','receipt-operations:','library-reading:','certificate-forms:','procurement:','cafeteria:','hostel:','messaging:','operations:certificates:','operations:visitors:','operations:facilities:']
   const linkedInstitutionalGroup = ['administration','library','inventory','transport','ai'].includes(groupKey) && Boolean(directDedicated?.startsWith('institutional:'))
+  const nestedSourceGroups = new Set(['institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'])
+  if (groupKey === 'curriculum') {
+    const curriculumRoutes:Record<string,string> = {
+      'curriculum-dashboard':'academic:curriculum',
+      'curriculum-map':'academic:curriculum',
+      'syllabus-management':'academic:curriculum',
+      'subject-wise-curriculum':'academic:curriculum',
+      'chapter-wise-learning-resources':'academic:study-materials',
+      'learning-outcomes':'academic:curriculum',
+      'teaching-resources':'academic:study-materials',
+      'learning-materials':'academic:study-materials',
+      'resource-downloads':'academic:study-materials',
+      'lesson-plans':'academic:lesson-planning',
+      'curriculum-coverage':'academic:curriculum',
+      'learning-progress-tracking':'academic:learning-progress',
+      'curriculum-reports':'reports:academics',
+    }
+    return curriculumRoutes[itemKey] ?? 'unavailable:curriculum:' + itemKey
+  }
+  if (groupKey === 'timetable' && ['teacher-availability','substitution-management','timetable-publishing','class-coverage','engaged-classes'].includes(itemKey)) {
+    return 'unavailable:timetable:' + itemKey
+  }
+  if (nestedSourceGroups.has(groupKey) && directDedicated) return directDedicated
   if (directDedicated && (earlyDedicatedPrefixes.some(prefix=>directDedicated.startsWith(prefix)) || linkedInstitutionalGroup)) return directDedicated
   if (groupKey === 'communication' && itemKey === 'internet-calling') return 'voice:native'
   if (groupKey === 'dashboard' && itemKey === 'dashboard') return 'overview'
