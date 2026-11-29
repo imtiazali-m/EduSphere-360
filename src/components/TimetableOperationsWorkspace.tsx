@@ -153,7 +153,6 @@ export function TimetableOperationsWorkspace({initialWindow='timetable-dashboard
       setSelfTeacherId('');setStudentClass('')
     }finally{setLoading(false)}
   },[user?.id,user?.institutionId,user?.role,user?.linkedStudentId,isAdmin,isTeacher,isStudent])
-  },[user?.id,user?.institutionId,user?.role,user?.linkedStudentId,isAdmin,isTeacher,isStudent])
 
   useEffect(()=>{void reload()},[reload])
 
