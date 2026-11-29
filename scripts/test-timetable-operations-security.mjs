@@ -48,6 +48,9 @@ check('Attendance Alerts is a read-only owner/admin board with a fixed recent-da
  assert.ok(alerts.includes(".eq('institution_id',user.institutionId)"))
  assert.ok(alerts.includes(".gte('attendance_date',daysAgo(7))"))
  assert.ok(alerts.includes(".lte('attendance_date',today())"))
+ assert.ok(alerts.includes(".range(offset,offset+999)"),'Attendance Alerts must page through the full seven-day result set instead of truncating high-volume attendance')
+ assert.ok(alerts.includes("let offset=0")&&alerts.includes("while(true)")&&alerts.includes("offset+=batch.length"),'Attendance Alerts must fetch every page until the final short batch')
+ assert.ok(!alerts.includes(".limit(1500)"),'Attendance Alerts must not silently cap the reporting window at 1,500 rows')
  assert.ok(!/\.from\('attendance'\)\.(insert|update|delete)/.test(alerts))
 })
 check('Dashboard mounts the dedicated timetable and attendance alert components',()=>{
