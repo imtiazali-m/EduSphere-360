@@ -11,6 +11,8 @@ const CollegeHomePage = lazy(() => import('./components/CollegeHomePage').then(m
 type RouteState = {screen:'welcome'|'login'|'public'|'google-callback';role?:AppRole;publicPage?:string;googleStatus?:'connected'|'error'}
 
 function readRoute(): RouteState {
+  const oauthStatus=new URLSearchParams(window.location.search).get('gidc_google_oauth')
+  if(oauthStatus)return{screen:'google-callback',googleStatus:oauthStatus==='connected'?'connected':'error'}
   const hash=window.location.hash
   if(!hash || hash==='#/' || hash==='#')return{screen:'public',publicPage:'home'}
   if(hash==='#/welcome')return{screen:'welcome'}
