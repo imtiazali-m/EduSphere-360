@@ -15,7 +15,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { getNavigationRoute } = require(path.join(root, 'src/lib/navigationRoutes.ts'))
-const { roleNavigationGroups } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
+const { roleNavigationSections } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
 const { modulesForRole } = require(path.join(root, 'src/lib/modules.ts'))
 const { operationalWorkspaceConfigs } = require(path.join(root, 'src/lib/operationalWorkspaceViews.ts'))
 const { getWorkspaceGroup, getWorkspaceItem } = require(path.join(root, 'src/lib/institutionalCatalog.ts'))
@@ -334,15 +334,20 @@ function checkView(role, route, dispatcher) {
 }
 
 const rows = []
-const totals = { roles: roles.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
+const totals = { roles: roles.length, categories: 0, groups: 0, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
 const roleSummary = {}
+const categoryKeys = new Set()
+const childGroupKeys = new Set()
 for (const [role, label] of roles) {
-  const groups = roleNavigationGroups(role)
-  const summary = { groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
+  const sections = roleNavigationSections(role)
+  const groups = sections.flatMap(section => section.groups.map(group => ({ section, group })))
+  const summary = { categories: sections.filter(section => section.key !== 'dashboard').length, groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
   roleSummary[role] = summary
-  for (const group of groups) {
-    for (const labelText of group.items) {
-      const route = getNavigationRoute(group.key, labelText, role)
+  for (const { section, group } of groups) {
+    if (section.key !== 'dashboard') categoryKeys.add(section.key)
+    childGroupKeys.add(group.sourceGroupKey)
+    for (const menuItem of group.items) {
+      const route = getNavigationRoute(group.sourceGroupKey, menuItem.sourceLabel, role)
       const dashboard = shellTarget(route)
       const dispatcher = route.startsWith('unavailable:') ? 'WorkspaceUnavailable'
         : route.startsWith('institutional:') ? (dashboard.targetWindow.startsWith('examinations:') ? 'AssessmentWorkspace' : dashboard.targetWindow.startsWith('library:') && !['library:book-issue-and-returns','library:library-reports'].includes(dashboard.targetWindow) ? 'LibraryManagementWorkspace' : dashboard.targetWindow.startsWith('inventory:') && ['inventory-dashboard','item-categories','item-catalogue','items-management'].includes(dashboard.targetWindow.slice('inventory:'.length)) ? 'InventoryManagementWorkspace' : dashboard.targetWindow.startsWith('transport:') && !['transport:student-transport-allocation','transport:transport-reports'].includes(dashboard.targetWindow) ? 'TransportManagementWorkspace' : linkedKeys.has(route.slice('institutional:'.length)) ? 'LinkedOperationsWorkspace' : 'InstitutionalWorkspace')
@@ -393,10 +398,21 @@ for (const [role, label] of roles) {
       else if (status.includes('pending')) { summary.pending += 1; totals.pending += 1 }
       else if (status === 'Supported') { summary.supported += 1; totals.supported += 1 }
       else { summary.issues += 1; totals.issues += 1 }
-      rows.push({ role, roleLabel: label, group: group.key, groupLabel: group.label, item: labelText, route, component: resolved.component, view: resolved.view, status })
+      rows.push({
+        role, roleLabel: label,
+        section: section.label || 'Dashboard',
+        group: group.label,
+        sourceGroup: group.sourceGroupKey,
+        item: menuItem.label,
+        sourceItem: menuItem.sourceLabel,
+        route, component: resolved.component, view: resolved.view, status,
+      })
     }
   }
 }
+totals.categories = categoryKeys.size
+totals.groups = childGroupKeys.size
+if (totals.categories !== 14) throw new Error('Route-view audit expected fourteen functional categories; found ' + totals.categories)
 
 const md = []
 md.push('# Phase 1 — Role-aware route-to-view compatibility audit')
@@ -410,21 +426,21 @@ md.push('This audit runs every menu entry visible to a role through the exact ro
 md.push('')
 md.push('## Summary by role')
 md.push('')
-md.push('| Role | Visible groups | Destinations | Supported sub-views | Explicitly unavailable | Lifecycle pending | Compatibility issues |')
-md.push('|---|---:|---:|---:|---:|---:|---:|')
+md.push('| Role | Functional categories | Child catalogues | Destinations | Supported sub-views | Explicitly unavailable | Lifecycle pending | Compatibility issues |')
+md.push('|---|---:|---:|---:|---:|---:|---:|---:|')
 for (const [role, label] of roles) {
   const s = roleSummary[role]
-  md.push(`| ${label} | ${s.groups} | ${s.destinations} | ${s.supported} | ${s.unavailable} | ${s.pending} | ${s.issues} |`)
+  md.push(`| ${label} | ${s.categories} | ${s.groups} | ${s.destinations} | ${s.supported} | ${s.unavailable} | ${s.pending} | ${s.issues} |`)
 }
 md.push('')
 md.push(`**Total evaluations:** ${totals.destinations}. **Supported views:** ${totals.supported}. **Unavailable destinations:** ${totals.unavailable}. **Lifecycle acceptance pending:** ${totals.pending}. **Compatibility issues:** ${totals.issues}.`)
 md.push('')
 md.push('## Compatibility exceptions')
 md.push('')
-md.push('| Role | Menu group | Menu item | Exact route | Dashboard component | Requested view | Finding |')
-md.push('|---|---|---|---|---|---|---|')
+md.push('| Role | Functional category | Child catalogue | Menu item | Exact route | Dashboard component | Requested view | Finding |')
+md.push('|---|---|---|---|---|---|---|---|')
 for (const row of rows.filter(item => !['Supported','Expected unavailable state','Supported destination; lifecycle pending'].includes(item.status))) {
-  md.push(`| ${row.roleLabel} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
+  md.push(`| ${row.roleLabel} | ${row.section} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
 }
 md.push('')
 md.push('## Per-role view matrix')
@@ -432,10 +448,10 @@ for (const [role, label] of roles) {
   md.push('')
   md.push(`### ${label}`)
   md.push('')
-  md.push('| Menu group | Item | Route | Component | Requested view | Compatibility |')
+  md.push('| Functional category | Child catalogue | Item | Route | Component | Requested view | Compatibility |')
   md.push('|---|---|---|---|---|---|')
   for (const row of rows.filter(item => item.role === role)) {
-    md.push(`| ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
+    md.push(`| ${row.section} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
   }
 }
 md.push('')
