@@ -466,7 +466,7 @@ check('Sidebar uses Dashboard plus the accepted fourteen functional categories a
   assert.ok(!studentItems.includes('Question Builder') && !studentItems.includes('Question Paper Designer') && !parentItems.includes('Question Builder'), 'Students and parents must not see question-authoring tools')
   assert.ok(!studentItems.includes('Marks Entry') && !parentItems.includes('Marks Entry'), 'Students and parents must not see staff marks-entry controls')
   const studentGroup = studentSections.find(section => section.key === 'students')?.groups[0]
-  assert.deepEqual(studentGroup?.items.map(item => item.sourceLabel), ['Admissions & Enrollment','Students','Parents & Guardians'], 'Students & Admissions must be separated from employee management')
+  assert.deepEqual(studentGroup?.items.map(item => item.sourceLabel), ['Students'], 'Student accounts must only see their own student workspace in Students & Admissions')
   assert.ok(!studentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Students must not see employee HR records')
   assert.ok(!parentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Parents must not see employee HR records')
 })
@@ -895,7 +895,7 @@ check('PeopleHRWorkspace exposes recruitment, contracts, performance and alumni 
   const qualifications = read('src/components/EmployeeQualificationsPanel.tsx')
   assert.ok(qualifications.includes('employee_qualifications'), 'Qualifications must use institution-scoped employee qualification records')
   assert.ok(read('src/components/Dashboard.tsx').includes('<PeopleHRWorkspace '), 'PeopleHRWorkspace must be connected to the signed-in dashboard')
-  assert.deepEqual(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items, ['Teachers','Faculty & Staff','HR & Recruitment'])
+  assert.deepEqual(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items, ['Students','Teachers','Faculty & Staff','HR & Recruitment'])
   assert.deepEqual(roleNavigationGroups('student').find(group => group.key === 'people-hr')?.items, ['Students'])
   assert.deepEqual(roleNavigationGroups('parent').find(group => group.key === 'people-hr')?.items, ['Students','Parents & Guardians'])
   assert.deepEqual(roleNavigationGroups('accountant').find(group => group.key === 'people-hr')?.items, ['Payroll & Salary Records'])
