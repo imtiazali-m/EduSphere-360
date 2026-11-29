@@ -48,6 +48,7 @@ jobs:
           npm run test:user-errors
           npm run test:device-signature
           npm run test:device-review
+          npm run test:timetable-operations-security
           npm run test:online-session-security
           npm run test:ai-free-provider
           npm run test:finance
