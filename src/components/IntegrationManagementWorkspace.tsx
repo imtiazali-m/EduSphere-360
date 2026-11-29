@@ -125,7 +125,7 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
   setGoogleChecking(true);setGoogleError('')
   try{
    const {data,error:queryError}=await supabase.from('google_classroom_connections')
-    .select('id,connected_email,connected_name,scopes,connected_at,last_tested_at,last_test_success,last_test_message')
+    .select('connected_email,connected_name,scopes,connected_at,last_tested_at,last_test_success,last_test_message')
     .eq('institution_id',user.institutionId).maybeSingle()
    if(queryError)throw queryError
    setGoogleConnection((data??null) as GoogleConnection|null)
