@@ -351,7 +351,7 @@ const totals = { roles: roles.length, destinations: 0, supported: 0, unavailable
 const roleSummary = {}
 for (const [role, label] of roles) {
   const groups = roleNavigationGroups(role)
-  const summary = { groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
+  const summary = { groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0, acceptancePending: 0 }
   roleSummary[role] = summary
   for (const group of groups) {
     for (const labelText of group.items) {
@@ -402,6 +402,7 @@ for (const [role, label] of roles) {
       const resolved = checkView(role, route, dispatcher)
       const status = resolved.status
       summary.destinations += 1; totals.destinations += 1
+      summary.acceptancePending += 1; totals.acceptancePending += 1
       if (status === 'Expected unavailable state') { summary.unavailable += 1; totals.unavailable += 1 }
       else if (status.includes('pending')) { summary.pending += 1; totals.pending += 1 }
       else if (status === 'Supported') { summary.supported += 1; totals.supported += 1 }
@@ -419,18 +420,18 @@ md.push('**Sources:** route resolver, role menu filter, Dashboard dispatcher, wo
 md.push('')
 md.push('## Evidence boundary')
 md.push('')
-md.push('This audit runs every menu entry visible to a role through the exact route resolver, mirrors the Dashboard shell target and workspace-component dispatch, then checks the requested sub-view against the component view contract and that role’s internal tab visibility. It is source-level compatibility evidence only; it does not prove API/RLS permissions, saved data, or a successful browser workflow.')
+md.push('This audit runs every menu entry visible to a role through the exact route resolver, mirrors the Dashboard shell target and workspace-component dispatch, then checks the requested sub-view against the component view contract and that role’s internal tab visibility. A “Supported” row proves only that the route maps to a component/view. It does not prove API/RLS permissions, persisted CRUD, record-level lifecycle actions, real data or a successful signed-in browser workflow. All role-visible destinations remain subject to end-to-end acceptance.')
 md.push('')
 md.push('## Summary by role')
 md.push('')
-md.push('| Role | Visible groups | Destinations | Supported sub-views | Explicitly unavailable | Lifecycle pending | Compatibility issues |')
+md.push('| Role | Visible groups | Destinations | Component/view mapped | Explicitly unavailable | End-to-end acceptance pending | Compatibility issues |')
 md.push('|---|---:|---:|---:|---:|---:|---:|')
 for (const [role, label] of roles) {
   const s = roleSummary[role]
-  md.push(`| ${label} | ${s.groups} | ${s.destinations} | ${s.supported} | ${s.unavailable} | ${s.pending} | ${s.issues} |`)
+  md.push(`| ${label} | ${s.groups} | ${s.destinations} | ${s.supported} | ${s.unavailable} | ${s.acceptancePending} | ${s.issues} |`)
 }
 md.push('')
-md.push(`**Total evaluations:** ${totals.destinations}. **Supported views:** ${totals.supported}. **Unavailable destinations:** ${totals.unavailable}. **Lifecycle acceptance pending:** ${totals.pending}. **Compatibility issues:** ${totals.issues}.`)
+md.push(`**Total evaluations:** ${totals.destinations}. **Component/view mappings supported:** ${totals.supported}. **Unavailable destinations:** ${totals.unavailable}. **Authenticated end-to-end acceptance pending:** ${totals.acceptancePending}. **Compatibility issues:** ${totals.issues}.`)
 md.push('')
 md.push('## Compatibility exceptions')
 md.push('')
