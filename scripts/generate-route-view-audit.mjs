@@ -237,7 +237,7 @@ function checkView(role, route, dispatcher) {
   if (targetKey === 'helpdesk') return { component:'HelpdeskWorkspace', view:targetWindow, status:new Set(["complaints-helpdesk"]).has(targetWindow)?'Supported':'Unsupported helpdesk view' }
   if (targetKey === 'duplicate-detection') return { component:'DuplicateDetectionWorkspace', view:targetWindow, status:new Set(["duplicate-detection"]).has(targetWindow)?'Supported':'Unsupported duplicate-detection view' }
   if (targetKey === 'certificate-forms') return { component:'CertificateFormsWorkspace', view:targetWindow, status:new Set(["form-builder","form-submissions","letters-applications"]).has(targetWindow)?'Supported':'Unsupported certificate-forms view' }
-  if (targetKey === 'transport-attendance') return { component:'TransportAttendanceWorkspace', view:targetWindow, status:targetWindow==='transport-attendance'?'Supported':'Unsupported transport-attendance view' }
+  if (targetKey === 'transport-attendance') return { component:'TransportAttendanceWorkspace', view:targetWindow, status:targetWindow==='register'?'Supported':'Unsupported transport-attendance view' }
   if (targetKey === 'personal') return { component:'PersonalWorkspace', view:targetWindow, status:new Set(['my-profile','account-settings','notification-settings','my-activity','help-support']).has(targetWindow)?'Supported':'Unsupported personal view' }
   if (targetKey === 'integrations') return { component:'IntegrationManagementWorkspace', view:targetWindow, status:new Set(['overview','ai-providers','biometric']).has(targetWindow)?'Supported':'Unsupported integration view' }
   if (targetKey === 'behaviour') return { component:'BehaviourSkillsWorkspace', view:targetWindow, status:new Set(['dashboard','records','positive','incidents','recognition','warnings','skills','activities','competencies','progress','analytics','downloads']).has(targetWindow)?'Supported':'Unsupported behaviour view' }
@@ -288,7 +288,7 @@ function checkView(role, route, dispatcher) {
   }
   if (targetKey === 'institutional' && targetWindow.startsWith('examinations:')) {
     const view = targetWindow.slice('examinations:'.length)
-    const assessmentViews = new Set(['examination-programs','examination-timetable','question-bank','online-tests-and-quizzes','marks-entry','grades-and-grading-system','results-and-result-approval','report-cards','examination-reports'])
+    const assessmentViews = new Set(['examination-programs','examination-timetable','question-bank','online-tests-and-quizzes','automatic-checking','invigilation-management','marks-entry','grades-and-grading-system','results-and-result-approval','report-cards','examination-reports'])
     return { component: 'AssessmentWorkspace', view, status: assessmentViews.has(view) ? 'Supported' : 'Unsupported assessment view' }
   }
   if (targetKey === 'institutional' && targetWindow.startsWith('inventory:')) {
