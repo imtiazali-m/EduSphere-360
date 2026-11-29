@@ -34,6 +34,7 @@ import { getWorkspaceGroup, institutionalMenu } from '../lib/institutionalCatalo
 import { InstitutionalWorkspace } from './InstitutionalWorkspace'
 import { AssessmentWorkspace } from './AssessmentWorkspace'
 import { AttendanceWorkspace } from './AttendanceWorkspace'
+import { AttendanceAlertsWorkspace } from './AttendanceAlertsWorkspace'
 import { Stage7CareWorkspace } from './Stage7CareWorkspace'
 import { LinkedOperationsWorkspace } from './LinkedOperationsWorkspace'
 import { NotificationCenter } from './NotificationCenter'
@@ -741,6 +742,7 @@ export function Dashboard({ onToast }: Props) {
     const timetableOperationsWindowRoute = key.startsWith('timetable-ops:')
     const academicWindowRoute = key.startsWith('academic:')
     const studentWindowRoute = key.startsWith('students:')
+    const attendanceAlertsWindowRoute = key.startsWith('attendance-alerts:')
     const attendanceWindowRoute = key.startsWith('attendance:')
     const careWindowRoute = key.startsWith('care:')
     const institutionalWindowRoute = key.startsWith('institutional:')
@@ -777,6 +779,7 @@ export function Dashboard({ onToast }: Props) {
     const routeParts = key.split(':')
     const moduleWindowRoute = routeParts.length === 2 && ['fees', 'exams', 'exam_results', 'assignments', 'assignment_submissions', 'timetable', 'announcements', 'work_tasks'].includes(routeParts[0])
     const targetKey = timetableOperationsWindowRoute ? 'timetable-operations'
+      : attendanceAlertsWindowRoute ? 'attendance-alerts'
       : academicWindowRoute ? 'academic'
       : studentWindowRoute ? 'students'
       : attendanceWindowRoute ? 'attendance'
@@ -815,6 +818,7 @@ export function Dashboard({ onToast }: Props) {
       : moduleWindowRoute ? routeParts[0]
       : key
     const targetWindow = timetableOperationsWindowRoute ? key.slice('timetable-ops:'.length)
+      : attendanceAlertsWindowRoute ? key.slice('attendance-alerts:'.length)
       : academicWindowRoute ? key.slice('academic:'.length)
       : studentWindowRoute ? key.slice('students:'.length)
       : attendanceWindowRoute ? key.slice('attendance:'.length)
@@ -858,6 +862,7 @@ export function Dashboard({ onToast }: Props) {
       if (targetKey === 'overview') title = 'Dashboard'
       else if (targetKey === 'notifications') title = 'Notification Centre'
       else if (targetKey === 'timetable-operations') title = 'Timetable & Scheduling'
+      else if (targetKey === 'attendance-alerts') title = 'Attendance Alerts'
       else if (targetKey === 'institutional') title = 'Institutional Workspace'
       else if (targetKey === 'unavailable') title = 'Workspace not connected'
       else if (targetKey === 'attendance') title = 'Attendance Management'
@@ -1119,6 +1124,7 @@ export function Dashboard({ onToast }: Props) {
                 tab.targetKey === 'institutional' ? <InstitutionalWorkspace workspaceKey={tab.targetWindow} onToast={onToast}/> :
                 tab.targetKey === 'unavailable' && getWorkspaceGroup(tab.targetWindow.split(':')[0])?.roles.includes(user!.role) ? <InstitutionalWorkspace workspaceKey={tab.targetWindow} onToast={onToast}/> :
                 tab.targetKey === 'unavailable' ? <WorkspaceUnavailable groupKey={tab.targetWindow.split(':')[0]} itemKey={tab.targetWindow.split(':').slice(1).join(':')} onNavigate={navigate}/> :
+                tab.targetKey === 'attendance-alerts' ? <AttendanceAlertsWorkspace onToast={onToast}/> :
                 tab.targetKey === 'attendance' ? <AttendanceWorkspace initialWindow={tab.targetWindow || 'students'} onToast={onToast}/> :
                 tab.targetKey === 'timetable-operations' ? <TimetableOperationsWorkspace initialWindow={tab.targetWindow} onToast={onToast}/> :
                 tab.targetKey === 'academic' && tab.targetWindow === 'live-online-classes' ? <NativeCallingWorkspace onToast={onToast} initialView="classes"/> :
