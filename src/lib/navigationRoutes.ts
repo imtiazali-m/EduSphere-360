@@ -512,7 +512,7 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
 function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: string): string {
   const itemKey = slug(itemLabel)
   const actorRole = (role ?? 'owner') as Parameters<typeof roleNavigationSections>[0]
-  if (role && groupKey !== 'dashboard') {
+  if (role && groupKey !== 'dashboard' && institutionalMenu.some(group=>group.key===groupKey)) {
     const visibleSourceItem = roleNavigationSections(actorRole)
       .flatMap(section=>section.groups)
       .flatMap(group=>group.sourceItems ?? [])
