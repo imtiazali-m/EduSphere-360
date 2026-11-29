@@ -283,7 +283,7 @@ check('Academic resource and timetable submenus use their dedicated institution-
   }
   assert.ok(academic.includes('duplicateQuery') && academic.includes('teacherConflicts'), 'Class coverage must reject duplicate slots and substitute-teacher conflicts')
   assert.ok(academic.includes('row.created_by') && academic.includes("activeMode.table === 'curriculum_units'"), 'Teacher delete must be limited to their own curriculum records')
-  assert.ok(academic.includes("section.key)) return rows") === false, 'Teacher timetable views must be scoped before display')
+  assert.ok(academic.includes("if (user?.role !== 'teacher' || !['teacher-availability','engaged-classes'].includes(section.key)) return rows"), 'Teacher timetable views must be scoped before display')
 })
 check('Transport attendance visibility follows staff-only event-table permissions', () => {
   const source = read('src/lib/navigationCatalog.ts')
