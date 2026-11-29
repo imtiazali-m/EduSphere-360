@@ -148,7 +148,7 @@ export interface NavigationSectionDefinition {
   groupKeys:string[]
   groupLabels?:Record<string,string>
   itemIncludes?:Record<string,string[]>
-  itemExcludes?:Record<string,string[]>
+  itemExcludes?:Record<string,Partial<Record<WorkspaceMenuGroup['roles'][number],string[]>>>
   itemLabels?:Record<string,Record<string,string>>
 }
 export type RoleNavigationGroup = Omit<WorkspaceMenuGroup,'items'> & { items:string[] }
@@ -183,6 +183,7 @@ export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
   {
     key:'academic', label:'Academic Management',
     groupKeys:['academic-management','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'],
+    itemExcludes:{timetable:{exam_officer:['Teacher Availability','Class Coverage','Engaged Classes']}},
     groupLabels:{
       'academic-management':'Academic Overview & Digital Learning',
       'academic-sessions':'Academic Sessions & Calendar',
@@ -272,7 +273,7 @@ export function roleNavigationSections(role:WorkspaceMenuGroup['roles'][number],
       const source=institutionalMenu.find(group=>group.key===sourceGroupKey)
       if(!source||!source.roles.includes(role))return[]
       const included=section.itemIncludes?.[sourceGroupKey]
-      const excluded=new Set(section.itemExcludes?.[sourceGroupKey]??[])
+      const excluded=new Set(section.itemExcludes?.[sourceGroupKey]?.[role]??[])
       const selected=allowedItems(source,role,careAreas).filter(item=>
         (!included||included.includes(item.label))&&!excluded.has(item.label)
       )
