@@ -21,7 +21,6 @@ const roles=[
  ['exam_officer','Examination officer'],
 ]
 const escapeCell=value=>String(value??'').replaceAll('|','\\|').replaceAll('\n',' ')
-const records=[]
 const report=[]
 const totals={catalogues:institutionalMenu.length,sourceDestinations:institutionalMenu.reduce((n,g)=>n+g.items.length,0),roles:0,groups:0,destinations:0,unavailable:0,linked:0,workspace:0}
 report.push('# Functional navigation and seven-role submenu audit')
@@ -59,7 +58,6 @@ for(const [role,label] of roles){
   if(route.startsWith('unavailable:'))stats.unavailable++
   else if(route.startsWith('institutional:'))stats.linked++
   else stats.workspace++
-  records.push({role,roleLabel:label,groupLabel:navigationSectionDefinitions.find(d=>d.key===item.groupKey)?.label??item.category,item,route})
  }
  roleSections.set(role,{label,groups,stats})
  totals.roles++
