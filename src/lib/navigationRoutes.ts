@@ -709,6 +709,9 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   // Preserve the actual requested timetable window before any legacy
   // module-root override can collapse class/teacher/room views into "week".
   if (groupKey === 'timetable') {
+    if (itemKey === 'teacher-availability') return 'academic:teacher-availability'
+    if (itemKey === 'class-coverage') return 'academic:class-coverage'
+    if (itemKey === 'engaged-classes') return 'academic:engaged-classes'
     if (itemKey === 'substitution-management') return 'academic:class-coverage'
     if (itemKey === 'class-timetable') return 'timetable:classes'
     if (itemKey === 'teacher-timetable') return 'timetable:teachers'
