@@ -670,7 +670,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     if(stage7Routes[itemKey])return stage7Routes[itemKey]
   }
   if (groupKey === 'attendance' && itemKey === 'attendance-analytics') return 'reports:attendance'
-  if (groupKey === 'attendance' && itemKey === 'attendance-alerts') return 'unavailable:attendance:attendance-alerts'
+  if (groupKey === 'attendance' && itemKey === 'attendance-alerts') return 'attendance-alerts:board'
   if (groupKey === 'certificates' && itemKey === 'form-builder') return 'reports:forms'
   if (groupKey === 'certificates' && itemKey === 'form-submissions') return 'reports:forms'
   if (groupKey === 'administration' && itemKey === 'document-access') return 'files'
@@ -778,7 +778,6 @@ export function getNavigationRoute(groupKey: string, itemLabel: string, role?: s
   const route = resolveNavigationRoute(groupKey,itemLabel,role)
   if (!route.startsWith('unavailable:')) return route
   const explicitlyUnavailable = new Set([
-    'attendance:attendance-alerts',
     'examinations:automatic-checking','examinations:invigilation-management','transport:transport-attendance',
   ])
   if (explicitlyUnavailable.has(groupKey + ':' + slug(itemLabel))) return route
