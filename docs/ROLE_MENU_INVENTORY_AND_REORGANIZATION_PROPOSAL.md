@@ -3,7 +3,7 @@
 **Prepared:** 29 November 2026  
 **Repository:** `imtiazali-m/EduSphere-360`  
 **Source baseline:** `40c33fb20f2fe427887b18dd28e27802de559675` (`main`)  
-**Status:** Documentation/design proposal only. No application source, database schema, permissions, production records or Cloudflare deployment were changed by this document.
+**Status:** Original inventory plus approved implementation specification. The Dashboard-plus-14 functional navigation implementation is now in draft [PR #97](https://github.com/imtiazali-m/EduSphere-360/pull/97) on branch `menu-reorganization-audit-20261129`; it is not merged or deployed. This document remains the exact original-main baseline and design record.
 
 ## 1. Executive summary
 
@@ -22,6 +22,27 @@ The source role filter currently produces these visible menus:
 | Examination Officer | 8 | 69 |
 
 These counts describe what the current source menu filter makes visible. They do not certify that each destination's complete workflow has passed authenticated end-to-end testing.
+
+### Approved target structure
+
+The accepted target contains **Dashboard plus exactly 14 functional parent groups**:
+
+1. Administration
+2. Students & Admissions
+3. People & HR
+4. Academic Management
+5. Attendance & Student Care
+6. Examinations & Assessment
+7. Finance & Payments
+8. Communication & Engagement
+9. Library & Learning Resources
+10. Campus Operations
+11. Certificates & Documents
+12. Reports & Analytics
+13. AI Assistant
+14. Data Management & Integrations
+
+The first implementation preserves all 447 source submenu IDs (25 original top-level catalogues and 7 nested catalogues) while placing each destination under one of these functional parents. The source route keys are retained so a display rename or relocation does not alter its underlying route. The new role allow-lists are verified by CI against student/parent privacy, teacher duties, accountant-only finance controls and examination-officer privileges. A passing source test is not a live, authenticated end-to-end approval of every destination.
 
 ## 2. Original current menu — complete source inventory
 
