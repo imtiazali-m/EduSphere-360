@@ -29,7 +29,7 @@ function GoogleOAuthResultScreen({status}:{status:'connected'|'error'}) {
       <div className="connection-required-mark">GIDC</div>
       <h1>{connected?'Google account connected':'Google authorization not completed'}</h1>
       <p>{connected?'Google returned the authorization to GIDC. The encrypted connection is saved; open Integrations to review the live Classroom API test.':'Google did not complete the authorization. No new Google connection was confirmed. Return to Integrations and check the setup details before trying again.'}</p>
-      <button type="button" onClick={()=>{window.history.replaceState({},'',window.location.pathname+'#/');window.location.reload()}}>Continue to GIDC portal</button>
+      <button type="button" onClick={()=>{window.history.replaceState({},'',window.location.pathname+'#/login/admin');window.location.reload()}}>Continue to GIDC portal</button>
     </section>
   </main>
 }
