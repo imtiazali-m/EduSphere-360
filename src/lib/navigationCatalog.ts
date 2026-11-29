@@ -258,7 +258,7 @@ export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
 ]
 
 export function getFunctionalGroupKey(groupKey:string,itemKey?:string):string {
-  if (groupKey==='people-hr' && itemKey && ['admissions-enrollment','students','parents-guardians'].includes(itemKey)) return 'students'
+  if (groupKey==='people-hr') return itemKey && ['admissions-enrollment','students','parents-guardians'].includes(itemKey) ? 'students' : 'people-hr'
   return navigationSectionDefinitions.find(definition=>definition.sources.some(source=>source.groupKey===groupKey))?.key ?? 'data'
 }
 
