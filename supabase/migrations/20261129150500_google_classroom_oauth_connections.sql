@@ -63,7 +63,16 @@ create policy "active institution owners and admins can read Google Classroom co
   );
 
 revoke all on table public.google_classroom_connections from public, anon, authenticated;
-grant select on table public.google_classroom_connections to authenticated;
+grant select (
+  institution_id,
+  connected_email,
+  connected_name,
+  scopes,
+  connected_at,
+  last_tested_at,
+  last_test_success,
+  last_test_message
+) on table public.google_classroom_connections to authenticated;
 grant all on table public.google_classroom_connections to service_role;
 
 revoke all on table public.google_classroom_oauth_states from public, anon, authenticated;
