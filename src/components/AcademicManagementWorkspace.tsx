@@ -363,7 +363,7 @@ const academicSections: AcademicSection[] = [
 const curriculumTemplate = academicSections.find(section => section.key === 'curriculum')!
 const studyMaterialsTemplate = academicSections.find(section => section.key === 'study-materials')!
 const learningProgressTemplate = academicSections.find(section => section.key === 'learning-progress')!
-const studyMaterialMode = studyMaterialsTemplate.modes[0]
+const studyMaterialMode = studyMaterialsTemplate.modes[0]!
 
 academicSections.push(
   {
@@ -745,6 +745,23 @@ export function AcademicManagementWorkspace({ initialWindow = 'academic-sessions
       if(activeMode.table==='assignment_submissions'&&payload.marks_obtained!==undefined){
         const assignment=resolveOption('assignments',payload.assignment_id)
         if(assignment?.points!==undefined&&Number(payload.marks_obtained)>Number(assignment.points))throw new Error('Marks awarded cannot exceed the assignment maximum of '+assignment.points+'.')
+      }
+      if(activeMode.table==='class_coverage_assignments'){
+        const scheduledEntry=resolveOption('coverageEntries',payload.timetable_entry_id)
+        if(!scheduledEntry)throw new Error('Choose a valid timetable period before saving coverage.')
+        let duplicateQuery=supabase.from('class_coverage_assignments').select('id').eq('institution_id',user.institutionId).eq('timetable_entry_id',scheduledEntry.id).eq('coverage_date',String(payload.coverage_date)).neq('status','cancelled').limit(1)
+        if(editing)duplicateQuery=duplicateQuery.neq('id',String(editing.id))
+        const {data:duplicate,error:duplicateError}=await duplicateQuery
+        if(duplicateError)throw duplicateError
+        if((duplicate??[]).length)throw new Error('A coverage record already exists for this timetable period and date. Edit that record instead.')
+        if(payload.substitute_teacher_id){
+          if(String(payload.substitute_teacher_id)===String(scheduledEntry.teacher_id))throw new Error('The original teacher cannot be assigned as their own substitute.')
+          let conflictQuery=supabase.from('timetable_entries').select('id,class_name,weekday,start_time,end_time').eq('institution_id',user.institutionId).eq('teacher_id',String(payload.substitute_teacher_id)).ilike('weekday',String(scheduledEntry.weekday)).lt('start_time',String(scheduledEntry.end_time)).gt('end_time',String(scheduledEntry.start_time)).limit(1)
+          if(scheduledEntry.academic_session_id)conflictQuery=conflictQuery.or(`academic_session_id.eq.${String(scheduledEntry.academic_session_id)},academic_session_id.is.null`)
+          const {data:teacherConflicts,error:teacherConflictError}=await conflictQuery
+          if(teacherConflictError)throw teacherConflictError
+          if((teacherConflicts??[]).length)throw new Error('The selected substitute already has a timetable commitment during this period.')
+        }
       }
       if(activeMode.table==='timetable_entries'){
         if(String(payload.end_time??'')<=String(payload.start_time??''))throw new Error('The period end time must be later than its start time.')
