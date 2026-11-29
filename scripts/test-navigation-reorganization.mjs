@@ -89,6 +89,11 @@ assert.equal(getNavigationRoute('timetable','Class Coverage','teacher'),'timetab
 assert.equal(getNavigationRoute('timetable','Engaged Classes','teacher'),'timetable-ops:engaged','Engaged Classes must resolve to the teacher-scoped engagement summary')
 assert.equal(getNavigationRoute('attendance','Attendance Alerts','owner'),'attendance-alerts:board','Attendance Alerts must resolve to the saved attendance exception board')
 assert.equal(getNavigationRoute('attendance','Attendance Alerts','teacher'),'unavailable:attendance:attendance-alerts','Attendance Alerts must remain institution-admin-only')
+const adminBackupItems=roleNavigationSections('admin').flatMap(section=>section.groups).flatMap(group=>group.sourceItems??[]).filter(item=>item.groupKey==='backup')
+assert.equal(adminBackupItems.some(item=>['restore-data','data-recovery'].includes(item.itemKey)),false,'Administrators must not see owner-only backup restore and data recovery links')
+assert.equal(getNavigationRoute('backup','Restore Data','admin'),'unavailable:backup:restore-data','Administrators must not resolve the restore route')
+assert.equal(getNavigationRoute('backup','Data Recovery','admin'),'unavailable:backup:data-recovery','Administrators must not resolve the data recovery route')
+assert.equal(getNavigationRoute('backup','Restore Data','owner'),'data-management:restore-data','The owner must retain the restore route')
 
 const visibleRoleMenus={}
 for(const role of roles){
