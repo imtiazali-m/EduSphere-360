@@ -31,12 +31,12 @@ const roleItemAllow:Record<string,Partial<Record<string,string[]>>>={
     exam_officer:['Communication Dashboard','Notification Centre','Circulars & Notices','Events & Activities'],
   },
   'certificates':{
-    teacher:['Certificate Dashboard','Character Certificate','Leaving Certificate','Enrollment Certificate','Bonafide Certificate','Achievement Certificate','Experience Certificate','ID Card Designer','Certificate Templates','Editable Document Templates','Certificate Verification','Certificate History','Form Builder','Form Submissions','Document Records','Letters & Applications','Document Verification'],
-    student:['Certificate Dashboard','Character Certificate','Leaving Certificate','Enrollment Certificate','Bonafide Certificate','Achievement Certificate','Certificate Verification','Certificate History','Form Submissions','Document Records','Document Verification'],
-    parent:['Certificate Dashboard','Character Certificate','Leaving Certificate','Enrollment Certificate','Bonafide Certificate','Achievement Certificate','Certificate Verification','Certificate History','Form Submissions','Document Records','Document Verification'],
+    teacher:['Certificate Dashboard','Character Certificate','Enrollment Certificate','Bonafide Certificate','Achievement Certificate','Experience Certificate','Certificate Verification','Document Records','Letters & Applications','Form Submissions','Document Verification','Certificate History'],
+    student:['Certificate Dashboard','Letters & Applications','Form Submissions','Certificate Verification','Document Verification','Certificate History'],
+    parent:['Certificate Dashboard','Letters & Applications','Form Submissions','Certificate Verification','Document Verification','Certificate History'],
   },
   'people-hr':{
-    teacher:['Students','Teachers','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records'],
+    teacher:['Teachers','Faculty & Staff','HR & Recruitment'],
     student:['Students'],
     parent:['Students','Parents & Guardians'],
     accountant:['Payroll & Salary Records'],
@@ -48,13 +48,23 @@ const roleItemAllow:Record<string,Partial<Record<string,string[]>>>={
     teacher:['Academic Sessions','Classes & Sections','Subjects & Courses','Curriculum & Syllabus','Lesson Planning','Timetable','Homework & Assignments','Study Materials','Online Learning','Classwork & Classroom Activities','Academic Calendar','Learning Progress'],
     exam_officer:['Academic Sessions','Classes & Sections','Subjects & Courses','Timetable','Academic Calendar','Learning Progress'],
   },
+  'question-bank':{
+    teacher:['Question Bank Dashboard','Question Categories','Subject-wise Questions','Chapter-wise Questions','Multiple-Choice Questions','Short Questions','Long Questions','Difficulty Levels','Question Builder','Question Review','Question Paper Designer','Paper Templates','Marks Distribution','Random Question Selection','Question Paper Version History'],
+    student:[],
+    parent:[],
+  },
   examinations:{
-    student:['Examination Timetable','Online Tests and Quizzes','Results and Result Approval','Report Cards'],
-    parent:['Examination Timetable','Results and Result Approval','Report Cards'],
+    student:['Examination Timetable','Online Tests and Quizzes','Report Cards'],
+    parent:['Examination Timetable','Report Cards'],
     teacher:['Examination Programs','Examination Timetable','Question Bank','Online Tests and Quizzes','Marks Entry','Results and Result Approval','Report Cards','Examination Reports'],
     accountant:[],
   },
 
+  'class-tests':{
+    teacher:['Class Test Dashboard','Create Class Tests','Test Schedule','Test Questions','Online Tests','Written Tests','Marks Entry','Test Results','Student-wise Test History','Performance Analysis','Test Reports'],
+    student:['Class Test Dashboard','Test Schedule','Online Tests','Written Tests','Test Results','Student-wise Test History'],
+    parent:['Class Test Dashboard','Test Schedule','Test Results','Student-wise Test History'],
+  },
   students:{
     student:['Student Profiles','Class and Section Assignments','Student ID Cards','Student Performance Charts','Student Reports'],
     parent:['Student Profiles','Class and Section Assignments','Student ID Cards','Student Performance Charts','Student Reports'],
@@ -64,8 +74,8 @@ const roleItemAllow:Record<string,Partial<Record<string,string[]>>>={
     teacher:['Employee Profiles','Employee Attendance','Employee Leave Management'],
   },
   fees:{
-    student:['Fees Dashboard','Fee Invoices','Fee Receipts'],
-    parent:['Fees Dashboard','Fee Invoices','Payment Collection','Fee Receipts','Outstanding Dues'],
+    student:['Fees Dashboard','Fee Invoices','Outstanding Dues','Fee Receipts'],
+    parent:['Fees Dashboard','Fee Invoices','Outstanding Dues','Fee Receipts'],
   },
   attendance:{
     student:['Student Attendance','Leave Applications','Student Counselling & Wellbeing','Health & Emergency Records'],
@@ -97,6 +107,12 @@ const roleItemAllow:Record<string,Partial<Record<string,string[]>>>={
     teacher:['Transport Dashboard','Transport Routes','Route Stops','Transport Attendance','Transport History'],
     accountant:['Transport Dashboard','Transport Fees','Transport Reports'],
   },
+  facilities:{
+    teacher:['Facilities Dashboard','Classroom Management','Laboratories','Library Rooms','Room Availability','Room Reservations','Facility Maintenance','Facility History','Facilities Reports'],
+  },
+  visitors:{
+    teacher:['Visitor Dashboard','Visitor Registration','Visitor Information','Entry and Exit Records','Visit History'],
+  },
   reports:{
     teacher:['Reports Dashboard','Student Reports','Attendance Reports','Examination Reports','Academic Reports','Class Reports','Comparative Analytics','Report Templates','Form Templates','Report History'],
     accountant:['Reports Dashboard','Fee Reports','Payroll Reports','Financial Reports','Comparative Analytics','Report Templates','Report History'],
@@ -126,17 +142,117 @@ function allowedItems(group:WorkspaceMenuGroup,role:WorkspaceMenuGroup['roles'][
   return roleFiltered
 }
 
-export interface NavigationSectionDefinition { key:string; label:string; groupKeys:string[] }
+export interface NavigationSectionDefinition {
+  key:string
+  label:string
+  groupKeys:string[]
+  groupLabels?:Record<string,string>
+  itemIncludes?:Record<string,string[]>
+  itemExcludes?:Record<string,string[]>
+  itemLabels?:Record<string,Record<string,string>>
+}
 export type RoleNavigationGroup = Omit<WorkspaceMenuGroup,'items'> & { items:string[] }
-export interface RoleNavigationSection { key:string; label:string; groups:RoleNavigationGroup[] }
+export interface NavigationMenuItem { key:string; label:string; sourceLabel:string }
+export type RoleNavigationMenuGroup = Omit<WorkspaceMenuGroup,'items'> & {
+  /** Unique sidebar key; the source group key remains stable for route resolution. */
+  sourceGroupKey:string
+  items:NavigationMenuItem[]
+}
+export interface RoleNavigationSection { key:string; label:string; groups:RoleNavigationMenuGroup[] }
 
+/** Dashboard plus the accepted fourteen functional parent groups. */
 export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
+  { key:'dashboard', label:'', groupKeys:['dashboard'] },
   {
-    key:'main',
-    label:'',
-    groupKeys:navigationMenuOrder,
+    key:'administration', label:'Administration',
+    groupKeys:['administration','institution-config'],
+    groupLabels:{administration:'Institute Structure & Governance','institution-config':'Settings, Access & Security'},
+  },
+  {
+    key:'students', label:'Students & Admissions',
+    groupKeys:['people-hr'],
+    groupLabels:{'people-hr':'Admissions & Student Records'},
+    itemIncludes:{'people-hr':['Admissions & Enrollment','Students','Parents & Guardians']},
+  },
+  {
+    key:'people', label:'People & HR',
+    groupKeys:['people-hr'],
+    groupLabels:{'people-hr':'Faculty, Staff & Workforce'},
+    itemIncludes:{'people-hr':['Teachers','Faculty & Staff','HR & Recruitment','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records','Alumni']},
+  },
+  {
+    key:'academic', label:'Academic Management',
+    groupKeys:['academic-management','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'],
+    groupLabels:{
+      'academic-management':'Academic Overview & Digital Learning',
+      'academic-sessions':'Academic Sessions & Calendar',
+      'classes-sections':'Classes & Sections Setup',
+      subjects:'Subject Catalogue & Allocation',
+      curriculum:'Curriculum & Learning Resources',
+      timetable:'Timetable & Scheduling',
+      teaching:'Teaching, Homework & Assignments',
+    },
+  },
+  {
+    key:'attendance', label:'Attendance & Student Care',
+    groupKeys:['attendance','behaviour'],
+    groupLabels:{attendance:'Attendance Registers, Devices & Leave',behaviour:'Behaviour, Skills & Student Support'},
+  },
+  {
+    key:'examinations', label:'Examinations & Assessment',
+    groupKeys:['question-bank','examinations','class-tests'],
+    groupLabels:{'question-bank':'Question Bank & Paper Design',examinations:'Examination Programs & Results','class-tests':'Class Tests & Quizzes'},
+  },
+  {
+    key:'finance', label:'Finance & Payments',
+    groupKeys:['fees','receivables','payments','receipts','accounts-finance','reconciliation'],
+    groupLabels:{
+      fees:'Fee Setup & Student Accounts',
+      receivables:'Outstanding Balances & Follow-up',
+      payments:'Payment Collection & Verification',
+      receipts:'Receipts & Numbering',
+      'accounts-finance':'Accounting & General Ledger',
+      reconciliation:'Financial Reconciliation & Audit',
+    },
+  },
+  {
+    key:'communication', label:'Communication & Engagement',
+    groupKeys:['communication'],
+    groupLabels:{communication:'Notices, Messages, Helpdesk & Activities'},
+  },
+  {
+    key:'library', label:'Library & Learning Resources',
+    groupKeys:['library'],
+    groupLabels:{library:'Library Catalogue, Circulation & Reading'},
+  },
+  {
+    key:'campus', label:'Campus Operations',
+    groupKeys:['transport','inventory','facilities','visitors'],
+    groupLabels:{
+      transport:'Transport & Fleet',
+      inventory:'Inventory, Procurement & Cafeteria',
+      facilities:'Facilities, Hostel & Assets',
+      visitors:'Visitor Register & Passes',
+    },
+  },
+  {
+    key:'certificates', label:'Certificates & Documents',
+    groupKeys:['certificates'],
+    groupLabels:{certificates:'Certificates, Forms & Verification'},
+  },
+  { key:'reports', label:'Reports & Analytics', groupKeys:['reports'] },
+  {
+    key:'ai', label:'AI Assistant',
+    groupKeys:['ai'],
+    groupLabels:{ai:'AI Tools & Institutional Insights'},
+  },
+  {
+    key:'data', label:'Data Management & Integrations',
+    groupKeys:['backup'],
+    groupLabels:{backup:'Backup, Restore, Import & Integrations'},
   },
 ]
+
 const navigationGroupOrder=new Map<string,number>(
   navigationSectionDefinitions.flatMap(section=>section.groupKeys).map((key,index)=>[key,index] as const)
 )
@@ -149,17 +265,30 @@ export function roleNavigationGroups(role:WorkspaceMenuGroup['roles'][number],ca
     .sort((left,right)=>(navigationGroupOrder.get(left.key)??Number.MAX_SAFE_INTEGER)-(navigationGroupOrder.get(right.key)??Number.MAX_SAFE_INTEGER))
 }
 
+/** Build role-filtered child workspaces for the new Dashboard + 14-section menu. */
 export function roleNavigationSections(role:WorkspaceMenuGroup['roles'][number],careAreas:ReadonlySet<string>=new Set()):RoleNavigationSection[]{
-  const groups=roleNavigationGroups(role,careAreas)
-  const groupByKey=new Map<string,RoleNavigationGroup>(groups.map(group=>[group.key,group] as const))
-  const sections=navigationSectionDefinitions.flatMap(section=>{
-    const sectionGroups=section.groupKeys.flatMap(key=>{
-      const group=groupByKey.get(key)
-      return group?[group]:[]
+  return navigationSectionDefinitions.flatMap(section=>{
+    const groups=section.groupKeys.flatMap(sourceGroupKey=>{
+      const source=institutionalMenu.find(group=>group.key===sourceGroupKey)
+      if(!source||!source.roles.includes(role))return[]
+      const included=section.itemIncludes?.[sourceGroupKey]
+      const excluded=new Set(section.itemExcludes?.[sourceGroupKey]??[])
+      const selected=allowedItems(source,role,careAreas).filter(item=>
+        (!included||included.includes(item.label))&&!excluded.has(item.label)
+      )
+      if(sourceGroupKey!=='dashboard'&&selected.length===0)return[]
+      return [{
+        ...source,
+        key:section.key+':'+sourceGroupKey,
+        sourceGroupKey,
+        label:section.groupLabels?.[sourceGroupKey]??source.label,
+        items:selected.map(item=>({
+          key:item.key,
+          label:section.itemLabels?.[sourceGroupKey]?.[item.key]??item.label,
+          sourceLabel:item.label,
+        })),
+      }]
     })
-    return sectionGroups.length?[{key:section.key,label:section.label,groups:sectionGroups}]:[]
+    return groups.length?[{key:section.key,label:section.label,groups}]:[]
   })
-  const assigned=new Set(navigationSectionDefinitions.flatMap(section=>section.groupKeys))
-  const remaining=groups.filter(group=>!assigned.has(group.key))
-  return remaining.length?[...sections,{key:'other',label:'Other Workspaces',groups:remaining}]:sections
 }
