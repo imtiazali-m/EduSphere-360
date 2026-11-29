@@ -285,6 +285,24 @@ check('Attendance alerts, automatic checking and invigilation use their dedicate
   const transport = read('src/components/TransportAttendanceWorkspace.tsx')
   assert.ok(transport.includes('transport_attendance_events') && transport.includes('student_transport_allocations'), 'Transport Attendance must use actual allocations and append-only attendance events')
 })
+check('Finance, payroll and messaging actions preserve permanent audit records', () => {
+  const finance = read('src/components/FinanceWorkspace.tsx')
+  for (const action of ['deleteUnpaidInvoice','toggleFeeStructure','deleteStructureItem','toggleDiscount','deleteUnusedDiscount','toggleAccountActive','deleteDraftJournal']) {
+    assert.ok(finance.includes('function ' + action), 'Missing finance action: ' + action)
+  }
+  assert.ok(finance.includes("from('fee_payments').select('id')") && finance.includes("from('fee_invoices').delete()"), 'Unpaid invoice delete must check payment history first')
+  assert.ok(finance.includes("eq('status','draft').select('id')") && finance.includes('deleteDraftJournal'), 'Only draft journals may be deleted')
+  assert.ok(finance.includes("from('finance_accounts').update({is_active"), 'Ledger accounts must be deactivated rather than deleted')
+  assert.ok(finance.includes("from('fee_discount_applications').select('id')"), 'A discount with applications must be retained')
+  assert.ok(!finance.includes("from('fee_payments').delete()"), 'Payment history must not expose a hard delete action')
+  const communication = read('src/components/CommunicationWorkspace.tsx')
+  for (const action of ['archiveMessage','deleteMessage','deleteTemplate']) assert.ok(communication.includes('function ' + action), 'Missing messaging action: ' + action)
+  assert.ok(communication.includes("eq('recipient_user_id',user.id)") && communication.includes("status:'archived'"), 'Recipients may archive only their own inbox message')
+  const payroll = read('src/components/PayrollWorkspace.tsx')
+  assert.ok(payroll.includes('deleteDraftRun') && payroll.includes("run.status!=='draft'"), 'Only unapproved draft payroll runs may be deleted')
+  assert.ok(payroll.includes("from('payroll_adjustments').select('id')") && payroll.includes("eq('payroll_run_id',run.id)"), 'Payroll draft deletion must check adjustment references')
+  assert.ok(payroll.includes("adjustment.status==='pending'") && payroll.includes("reviewAdjustment(adjustment,'rejected')"), 'Pending payroll adjustments must support rejection rather than deletion')
+})
 check('Academic resource and timetable submenus use their dedicated institution-scoped records', () => {
   const academic = read('src/components/AcademicManagementWorkspace.tsx')
   for (const table of ['curriculum_units','study_materials','learning_progress','timetable_entries','class_coverage_assignments']) {
