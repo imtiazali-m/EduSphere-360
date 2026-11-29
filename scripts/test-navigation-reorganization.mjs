@@ -26,10 +26,10 @@ assert.equal(navigationSectionDefinitions.length,15,'The approved display catalo
 const originalGroups=institutionalMenu.length
 const originalDestinations=institutionalMenu.reduce((total,group)=>total+group.items.length,0)
 assert.equal(originalGroups,32,'All 25 original parent catalogues and 7 nested catalogues must be represented')
-assert.equal(originalDestinations,447,'The source inventory should retain every original submenu destination')
+assert.equal(originalDestinations,448,'The source catalogue should retain every original submenu destination plus the new Attendance Alerts board')
 const sourceIds=functional.flatMap(group=>group.sourceItems??[]).map(item=>item.key)
-assert.equal(sourceIds.length,447,'Every original submenu item must appear exactly once in the reorganized owner menu')
-assert.equal(new Set(sourceIds).size,447,'Source menu IDs must remain unique after the reorganization')
+assert.equal(sourceIds.length,448,'Every source submenu item must appear exactly once in the reorganized owner menu')
+assert.equal(new Set(sourceIds).size,448,'Source menu IDs must remain unique after the reorganization')
 assert.ok(functional.every(group=>group.key==='dashboard'||(group.sourceItems??[]).length>0),'Every functional group should contain at least one source destination')
 
 const idsByRole={}
@@ -49,7 +49,7 @@ for(const role of roles){
 }
 const has=(role,groupKey,itemKey)=>idsByRole[role].has(groupKey+':'+itemKey)
 const forbiddenForStudentParent=[
-  ['question-bank','question-bank-dashboard'],['question-bank','question-builder'],['question-bank','question-paper-designer'],
+  ['question-bank','question-bank-dashboard'],['question-bank','question-builder'],['question-bank','question-paper-designer'],['attendance','attendance-alerts'],
   ['examinations','marks-entry'],['examinations','results-and-result-approval'],
   ['attendance','biometric-verification'],['attendance','teacher-attendance'],['attendance','staff-attendance'],
   ['fees','fee-structure'],['fees','fee-categories'],['fees','student-fee-assignment'],
