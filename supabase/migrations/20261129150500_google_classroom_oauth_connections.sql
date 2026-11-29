@@ -37,6 +37,14 @@ create index if not exists google_classroom_oauth_states_expiry_idx
 alter table public.google_classroom_connections enable row level security;
 alter table public.google_classroom_oauth_states enable row level security;
 
+drop policy if exists "deny browser access to Google OAuth state" on public.google_classroom_oauth_states;
+create policy "deny browser access to Google OAuth state"
+  on public.google_classroom_oauth_states
+  for all
+  to anon, authenticated
+  using (false)
+  with check (false);
+
 drop policy if exists "active institution owners and admins can read Google Classroom connection"
   on public.google_classroom_connections;
 create policy "active institution owners and admins can read Google Classroom connection"
