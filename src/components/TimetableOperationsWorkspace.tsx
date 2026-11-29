@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, CalendarCheck, CalendarDays, Check, Clock3, GraduationCap, RefreshCw, Search, ShieldCheck, Users, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Activity, CalendarDays, Check, Clock3, GraduationCap, RefreshCw, Search, ShieldCheck, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import type { RecordRow } from '../lib/types'
@@ -180,7 +180,6 @@ export function TimetableOperationsWorkspace({initialWindow='timetable-dashboard
   },[visibleSchedule])
   const selectedEntry=visibleSchedule.find(row=>row.id===selectedEntryId)
   const substituteOptions=teachers.filter(t=>t.id!==selectedEntry?.teacher_id)
-  const coverageToday=visibleCoverage.filter(row=>String(row.coverage_date??'')===selectedDate)
   const engagedSummary=useMemo(()=>{
     const groups=new Map<string,{teacher:string;className:string;slots:number;subjects:Set<string>}>()
     for(const row of visibleSchedule.filter(item=>sameDay(item.weekday,filterDay==='All days'?dayForDate(selectedDate):filterDay))){
@@ -222,10 +221,12 @@ export function TimetableOperationsWorkspace({initialWindow='timetable-dashboard
     finally{setSaving(false)}
   }
 
-  async function createCoverage(event:React.FormEvent<HTMLFormElement>){
+  async function createCoverage(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
     if(!supabase||!user||!canAssignSubstitute||saving||!selectedEntry||!substituteId)return
     if(selectedEntry.teacher_id===substituteId){onToast('The substitute teacher must be different from the original teacher.',true);return}
+    if(scheduleOnDay.some(row=>row.id!==selectedEntry.id&&row.teacher_id===substituteId&&overlaps(row,selectedEntry))){onToast('This substitute already has a timetable slot during the selected period.',true);return}
+    if(visibleCoverage.some(row=>row.timetable_entry_id===selectedEntry.id&&row.coverage_date===selectedDate&&row.status!=='cancelled')){onToast('A coverage assignment already exists for this timetable slot and date.',true);return}
     setSaving(true)
     try{
       const substitute=teachers.find(t=>t.id===substituteId)
