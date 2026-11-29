@@ -47,6 +47,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Verify reorganized functional menus and role boundaries
+        run: npm run test:navigation-reorganization
+
       - name: Generate exact role-aware route audit
         run: npm run audit:navigation
 
