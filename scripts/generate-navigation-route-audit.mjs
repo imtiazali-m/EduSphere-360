@@ -20,7 +20,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { getNavigationRoute } = require(path.join(root, 'src/lib/navigationRoutes.ts'))
-const { roleNavigationGroups } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
+const { roleNavigationSections } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
 
 const roles = [
   ['owner', 'Owner'],
@@ -200,15 +200,16 @@ const totals = { groups: 0, destinations: 0, unavailable: 0, linked: 0, workspac
 const groupTotals = new Map()
 
 for (const [role, roleLabel] of roles) {
-  const groups = roleNavigationGroups(role)
+  const groups = roleNavigationSections(role).flatMap(section=>section.groups)
   const summary = { groups: groups.length, destinations: 0, unavailable: 0, linked: 0, workspace: 0, root: 0, unexpected: 0 }
   summaries[role] = summary
   for (const group of groups) {
     groupTotals.set(group.key, group.label)
-    for (const label of group.items) {
-      const route = getNavigationRoute(group.key, label, role)
+    for (const source of group.sourceItems ?? []) {
+      const label=source.label
+      const route = getNavigationRoute(source.groupKey, source.sourceLabel, role)
       if (typeof route !== 'string' || !route.trim()) {
-        throw new Error(`Empty route for ${role}/${group.key}/${label}`)
+        throw new Error(`Empty route for ${role}/${source.groupKey}:${source.itemKey}/${label}`)
       }
       const status = classify(route)
       const family = route.split(':')[0]
@@ -221,7 +222,7 @@ for (const [role, roleLabel] of roles) {
       else if (status.startsWith('Bare module root')) { summary.root += 1; totals.root += 1 }
       else { summary.workspace += 1; totals.workspace += 1 }
       if (dispatcher === 'Unmapped') totals.unmapped += 1
-      rows.push({ role, roleLabel, group: group.key, groupLabel: group.label, label, route, family, dispatcher, status })
+      rows.push({ role, roleLabel, group: group.key, groupLabel: group.label, label, sourceGroup:source.groupKey, sourceItemKey:source.itemKey, category:source.category, route, family, dispatcher, status })
     }
   }
   totals.groups = Math.max(totals.groups, groups.length)
@@ -232,11 +233,11 @@ md.push('# Phase 1 — Exact role-aware route resolution audit')
 md.push('')
 md.push('**Generated:** by the repository source verifier during GitHub Actions  ')
 md.push('**Resolver:** `src/lib/navigationRoutes.ts#getNavigationRoute`  ')
-md.push('**Role filter:** `src/lib/navigationCatalog.ts#roleNavigationGroups`  ')
+md.push('**Role filter:** `src/lib/navigationCatalog.ts#roleNavigationSections`  ')
 md.push('')
 md.push('## Evidence boundary')
 md.push('')
-md.push('Every row below is the exact route string returned by the current TypeScript resolver when called with the visible menu group, item label and role. This verifies source-level route resolution only. It does not verify the rendered destination, database authorization, RLS, persistence, external integrations or a successful user journey.')
+md.push('Every row below is an actual submenu surfaced under Dashboard plus the 14 functional groups. Its exact route string is resolved using the preserved original source group and item key for the relevant role. This verifies source-level route resolution only. It does not verify the rendered destination, database authorization, RLS, persistence, external integrations or a successful user journey.')
 md.push('')
 md.push('A route beginning with `unavailable:` is explicitly unavailable. A linked institutional route is mapped to an existing linked workspace but still needs functional acceptance. Bare routes such as `overview`, `notifications` and `files` are treated as intentional roots; other bare module roots are flagged for confirmation of their default sub-view. All remaining workspace routes still require module-level testing.')
 md.push('')
@@ -265,7 +266,7 @@ for (const [role, roleLabel] of roles) {
   md.push('')
   md.push(`### ${roleLabel} (${role})`)
   md.push('')
-  md.push('| Menu group | Submenu destination | Exact resolver output | Dashboard dispatcher | Source status |')
+  md.push('| Functional menu group | Submenu destination | Original source key | Exact resolver output | Dashboard dispatcher | Source status |')
   md.push('|---|---|---|---|---|')
   for (const row of rows.filter(item => item.role === role)) {
     md.push(`| ${row.groupLabel} (${row.group}) | ${row.label.replaceAll('|', '\\|')} | \`${row.route}\` | ${row.dispatcher} | ${row.status} |`)
