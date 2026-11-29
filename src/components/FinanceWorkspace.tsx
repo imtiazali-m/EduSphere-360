@@ -174,7 +174,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
   async function toggleDiscount(row:FinanceRow){
     if(!supabase||!user||!financeRole)return
     const status=String(row.status)==='active'?'inactive':'active';setSaving(true)
-    const {data,error:saveError}=await supabase.from('fee_discounts').update({status,updated_at:new Date().toISOString()}).eq('id',row.id).eq('institution_id',user.institutionId).select('id').maybeSingle()
+    const {data,error:saveError}=await supabase.from('fee_discounts').update({status}).eq('id',row.id).eq('institution_id',user.institutionId).select('id').maybeSingle()
     setSaving(false)
     if(saveError){onToast(userFacingError(saveError,'Discount scheme status could not be changed.'),true);return}
     if(!data){onToast('Discount scheme was not updated under your permissions.',true);return}
