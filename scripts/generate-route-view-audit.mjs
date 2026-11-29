@@ -15,7 +15,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { getNavigationRoute } = require(path.join(root, 'src/lib/navigationRoutes.ts'))
-const { roleNavigationGroups } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
+const { roleNavigationSections } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
 const { modulesForRole } = require(path.join(root, 'src/lib/modules.ts'))
 const { operationalWorkspaceConfigs } = require(path.join(root, 'src/lib/operationalWorkspaceViews.ts'))
 const { getWorkspaceGroup, getWorkspaceItem } = require(path.join(root, 'src/lib/institutionalCatalog.ts'))
@@ -350,12 +350,13 @@ const rows = []
 const totals = { roles: roles.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
 const roleSummary = {}
 for (const [role, label] of roles) {
-  const groups = roleNavigationGroups(role)
+  const groups = roleNavigationSections(role).flatMap(section=>section.groups)
   const summary = { groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0, acceptancePending: 0 }
   roleSummary[role] = summary
   for (const group of groups) {
-    for (const labelText of group.items) {
-      const route = getNavigationRoute(group.key, labelText, role)
+    for (const source of group.sourceItems ?? []) {
+      const labelText=source.label
+      const route = getNavigationRoute(source.groupKey, source.sourceLabel, role)
       const dashboard = shellTarget(route)
       const dispatcher = route.startsWith('unavailable:') ? 'WorkspaceUnavailable'
         : route.startsWith('institutional:') ? (dashboard.targetWindow.startsWith('examinations:') ? 'AssessmentWorkspace' : dashboard.targetWindow.startsWith('library:') && !['library:book-issue-and-returns','library:library-reports'].includes(dashboard.targetWindow) ? 'LibraryManagementWorkspace' : dashboard.targetWindow.startsWith('inventory:') && ['inventory-dashboard','item-categories','item-catalogue','items-management'].includes(dashboard.targetWindow.slice('inventory:'.length)) ? 'InventoryManagementWorkspace' : dashboard.targetWindow.startsWith('transport:') && !['transport:student-transport-allocation','transport:transport-reports'].includes(dashboard.targetWindow) ? 'TransportManagementWorkspace' : linkedKeys.has(route.slice('institutional:'.length)) ? 'LinkedOperationsWorkspace' : 'InstitutionalWorkspace')
@@ -407,7 +408,7 @@ for (const [role, label] of roles) {
       else if (status.includes('pending')) { summary.pending += 1; totals.pending += 1 }
       else if (status === 'Supported') { summary.supported += 1; totals.supported += 1 }
       else { summary.issues += 1; totals.issues += 1 }
-      rows.push({ role, roleLabel: label, group: group.key, groupLabel: group.label, item: labelText, route, component: resolved.component, view: resolved.view, status })
+      rows.push({ role, roleLabel: label, group: group.key, groupLabel: group.label, item: labelText, sourceGroup:source.groupKey, sourceItemKey:source.itemKey, category:source.category, route, component: resolved.component, view: resolved.view, status })
     }
   }
 }
@@ -435,7 +436,7 @@ md.push(`**Total evaluations:** ${totals.destinations}. **Component/view mapping
 md.push('')
 md.push('## Compatibility exceptions')
 md.push('')
-md.push('| Role | Menu group | Menu item | Exact route | Dashboard component | Requested view | Finding |')
+md.push('| Role | Functional menu group | Submenu | Original source key | Exact route | Dashboard component | Requested view | Finding |')
 md.push('|---|---|---|---|---|---|---|')
 for (const row of rows.filter(item => !['Supported','Expected unavailable state','Supported destination; lifecycle pending'].includes(item.status))) {
   md.push(`| ${row.roleLabel} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
