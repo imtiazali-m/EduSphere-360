@@ -359,6 +359,17 @@ async function handleCallback(req: Request) {
     assertGoogleCredentials();
     const providerTokens = await exchangeGoogleCode(code, stateRecord.code_verifier);
     const identity = await verifyGoogleIdentity(providerTokens.id_token, stateRecord.nonce);
+    const { data: activeMembership, error: activeMembershipError } = await admin
+      .from("memberships")
+      .select("institution_id")
+      .eq("institution_id", stateRecord.institution_id)
+      .eq("user_id", stateRecord.user_id)
+      .eq("status", "active")
+      .in("role", ["owner", "admin"])
+      .maybeSingle();
+    if (activeMembershipError || !activeMembership) {
+      throw new HttpError(403, "The GIDC administrator permission changed before Google authorization completed.");
+    }
     const oldTokens = providerTokens.refresh_token ? null : await readStoredTokens(stateRecord.institution_id);
     const refreshToken = providerTokens.refresh_token ?? oldTokens?.refresh_token ?? "";
     if (!refreshToken) {
@@ -387,7 +398,7 @@ async function handleCallback(req: Request) {
     return redirectResult("connected");
   } catch (error) {
     console.error("Google Classroom OAuth callback failed:", error instanceof HttpError ? error.message : "unexpected callback error");
-    return redirectResult("error", error instanceof HttpError && error.status === 400 ? "google_authorization_failed" : "connection_save_failed");
+    return redirectResult("error", error instanceof HttpError && error.status === 403 ? "permission_changed" : error instanceof HttpError && error.status === 400 ? "google_authorization_failed" : "connection_save_failed");
   }
 }
 
@@ -406,7 +417,7 @@ async function testConnection(req: Request, body: Record<string, unknown>) {
   } catch (error) {
     const message = error instanceof HttpError ? error.message : "The Google Classroom live test failed.";
     await recordTest(institutionId, false, message).catch(() => undefined);
-    return jsonResponse(req, { ok: false, message }, error instanceof HttpError ? error.status : 500);
+    return jsonResponse(req, { ok: false, message });
   }
 }
 
