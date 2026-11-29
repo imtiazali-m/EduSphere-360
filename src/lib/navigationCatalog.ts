@@ -263,7 +263,7 @@ export function getFunctionalGroupKey(groupKey:string,itemKey?:string):string {
   return navigationSectionDefinitions.find(definition=>definition.sources.some(source=>source.groupKey===groupKey))?.key ?? 'data'
 }
 
-const originalMenuOrder=['dashboard','administration','people-hr','academic-management','attendance','behaviour','question-bank','examinations','class-tests','library','certificates','fees','receivables','payments','receipts','accounts-finance','reconciliation','communication','transport','inventory','facilities','visitors','reports','ai','backup']
+const originalMenuOrder=['dashboard','administration','academic-management','people-hr','attendance','behaviour','question-bank','examinations','class-tests','library','certificates','fees','receivables','payments','receipts','accounts-finance','reconciliation','communication','transport','inventory','facilities','visitors','reports','ai','backup']
 const originalMenuRank=new Map(originalMenuOrder.map((key,index)=>[key,index] as const))
 export const navigationCatalog:NavigationCatalogGroup[]=institutionalMenu
   .filter(group=>!nestedGroups.has(group.key))
