@@ -225,7 +225,7 @@ for (const [role, roleLabel] of roles) {
   summaries[role] = summary
   for (const { section, group } of groups) {
     if (section.key !== 'dashboard') categoryTotals.add(section.key)
-    groupTotals.set(group.key, group.label)
+    groupTotals.set(group.sourceGroupKey, group.label)
     for (const item of group.items) {
       const route = getNavigationRoute(group.sourceGroupKey, item.sourceLabel, role)
       if (typeof route !== 'string' || !route.trim()) {
