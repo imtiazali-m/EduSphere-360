@@ -59,7 +59,7 @@ check('Backup recovery is owner-only while administrative exports remain availab
  assert.ok(navigation.includes("if (role==='admin')"))
  assert.ok(navigation.includes("if (group.key==='backup') return group.items.filter(item=>!['restore-data','data-recovery'].includes(item.key))"))
  assert.ok(backup.includes("const owner=user?.role==='owner'"))
- assert.ok(backup.includes("if(!user||user.role!=='owner'||!recoveryRows.length)return"))
+ assert.ok(backup.includes("if(!user||user.role!=='owner'||!recoveryRows.length){onToast('Only the institution owner can recover records.',true);return}"))
  assert.ok(backup.includes("view==='recovery'&&!owner"))
 })
 check('Dashboard mounts the dedicated timetable and attendance alert components',()=>{
