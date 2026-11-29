@@ -217,6 +217,7 @@ function displayItemLabel(groupKey:string,item:WorkspaceMenuItem,role:WorkspaceR
 function allowedItems(group:WorkspaceMenuGroup,role:WorkspaceRole,careAreas:ReadonlySet<string>=new Set()):WorkspaceMenuItem[] {
   if (role==='owner'||role==='admin') return group.items
   if (!group.roles.includes(role)) return []
+  if (role==='accountant' && ['fees','receivables','payments','receipts','accounts-finance','reconciliation'].includes(group.key)) return group.items
   const selected=roleItemAllow[group.key]?.[role] ?? []
   let filtered=group.items.filter(item=>selected.includes(item.label))
   if (group.key==='attendance'&&role==='teacher') {
