@@ -1,16 +1,20 @@
 # GIDC Badin — Complete Menu Audit & Approved 14-Group Restructure
 
-**Audit source:** live repository source on `main`, file `src/lib/institutionalCatalog.ts`  
+**Audit source:** live repository source on `main`, files `src/lib/institutionalCatalog.ts` and `src/lib/navigationCatalog.ts`  
 **Audited source revision:** `2d38794507cee0fa973db1c8e28e55b531984e36` (29 November 2026)  
 **Status:** source-level menu inventory and proposed information architecture; not yet a production deployment or end-to-end functional sign-off.
 
 ## 1. Verified source count and reconciliation
 
-The current source catalogue contains **32 top-level groups and 447 submenu destinations** (Dashboard has no child submenu). This differs from the user-referenced baseline of 25 groups and from older repository documents that variously report 22/122, 33/430, and 8/20. Those historical counts are stale or refer to different navigation snapshots. The actual current catalogue is the source of truth for this audit.
+The current sidebar contains exactly **25 visible main-menu groups and 362 visible submenu destinations**. This confirms the user's approved 25→14 baseline. The full source catalogue has 32 group records: the 25 visible groups plus **7 nested-only groups** (85 additional nested submenu entries) that are rendered inside their parent areas rather than as separate sidebar headings. Across the full catalogue there are 447 submenu entries (362 visible + 85 nested-only); Dashboard is a direct landing destination with no child submenu.
 
-**Restructure rule:** consolidate all current catalogue groups into the approved 14 functional groups without dropping submenu labels, data, role restrictions, route keys, or existing database relationships. The 25→14 proposal is accepted; source inspection shows that the current code has grown to 32 groups, so the working migration is 32→14 unless a later source snapshot proves otherwise.
+Older repository documents report 22/122, 33/430, or 8/20 for earlier navigation snapshots. Those figures are not the current sidebar count. The current source order and role-navigation filter are the source of truth for this audit.
+
+**Restructure rule:** consolidate the 25 visible main-menu groups into the approved 14 functional groups, and reorganize the 7 nested-only groups within those same functional groups. Preserve all 447 catalogue submenu entries, role restrictions, route keys, records, and existing database relationships.
 
 ## 2. Approved 14 functional groups
+
+The following mapping covers all 25 visible sidebar groups and all 7 nested-only catalogue groups. No source group or submenu is to be discarded.
 
 ### 01. Dashboard & AI Intelligence
 Source groups: `Dashboard` (`dashboard`), `AI Intelligence` (`ai`)
