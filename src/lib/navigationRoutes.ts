@@ -393,7 +393,7 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
       'leave-balances':'care:leave-balances',
       'leave-reports':'care:leave-reports',
       'attendance-reports':'care:reports',
-      'attendance-alerts':'alerts',
+      'attendance-alerts':'attendance:alerts',
       'student-attendance-reports':'care:reports-students',
       'teacher-attendance-reports':'care:reports-teachers',
       'staff-attendance-reports':'care:reports-staff',
@@ -517,6 +517,8 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
  */
 function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: string): string {
   const itemKey = slug(itemLabel)
+  if (groupKey === 'attendance' && itemKey === 'attendance-alerts') return 'attendance:alerts'
+  if (groupKey === 'timetable' && itemKey === 'substitution-management') return 'academic:class-coverage'
   const directDedicated = dedicatedRoute(groupKey,itemKey)
   const earlyDedicatedPrefixes = ['duplicate-detection:','helpdesk:','scheduled-reports:','asset-lifecycle:','payment-operations:','receipt-operations:','library-reading:','certificate-forms:','procurement:','cafeteria:','hostel:','messaging:','operations:certificates:','operations:visitors:','operations:facilities:']
   const linkedInstitutionalGroup = ['administration','library','inventory','transport','ai'].includes(groupKey) && Boolean(directDedicated?.startsWith('institutional:'))
