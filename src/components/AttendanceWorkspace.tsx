@@ -61,7 +61,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  const [saving,setSaving]=useState(false)
  const [loadingError,setLoadingError]=useState('')
  const [lastSaved,setLastSaved]=useState('')
- const [autoTab,setAutoTab]=useState<'register'|'history'|'devices'|'qr-scan'|'biometric'|'cards-students'|'cards-teachers'|'cards-staff'>(['register','history','devices','qr-scan','biometric','cards-students','cards-teachers','cards-staff'].includes(initialWindow)?initialWindow as any:'register')
+ const [autoTab,setAutoTab]=useState<'register'|'history'|'devices'|'qr-scan'|'biometric'|'alerts'|'cards-students'|'cards-teachers'|'cards-staff'>(['register','history','devices','qr-scan','biometric','alerts','cards-students','cards-teachers','cards-staff'].includes(initialWindow)?initialWindow as any:'register')
  const [devices,setDevices]=useState<RecordRow[]>([])
  const [deviceName,setDeviceName]=useState('')
  const [deviceType,setDeviceType]=useState('qr')
@@ -442,7 +442,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  }
 
  if(!user)return null
- const attendanceTitles:Record<string,string>={students:'Student Attendance',teachers:'Teacher Attendance',staff:'Staff Attendance',devices:'Automatic Attendance',history:'Attendance History','qr-scan':'QR / Barcode Attendance',biometric:'Biometric Attendance','cards-students':'Student Attendance Cards','cards-teachers':'Teacher Attendance Cards','cards-staff':'Staff Attendance Cards'}
+ const attendanceTitles:Record<string,string>={students:'Student Attendance',teachers:'Teacher Attendance',staff:'Staff Attendance',devices:'Automatic Attendance',history:'Attendance History',alerts:'Attendance Alerts','qr-scan':'QR / Barcode Attendance',biometric:'Biometric Attendance','cards-students':'Student Attendance Cards','cards-teachers':'Teacher Attendance Cards','cards-staff':'Staff Attendance Cards'}
  const attendanceTitle=autoTab==='register'?attendanceTitles[population]:attendanceTitles[autoTab]
  const registerStats=(()=>{const rows=people.map(person=>effectiveMarks[person.id]??'unmarked');const count=(status:AttendanceMark)=>rows.filter(value=>value===status).length;const marked=rows.filter(value=>value!=='unmarked').length;return {total:rows.length,present:count('present'),absent:count('absent'),approvedLeave:count('approved_leave'),leavePending:count('leave_pending'),unmarked:count('unmarked'),marked,completion:rows.length?Math.round(marked/rows.length*100):0}})()
  return <main className="page-content ed360-module-page ed360-attendance-workspace">
@@ -453,6 +453,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
   <div className="ed360-attendance-main-tabs">
    <button className={autoTab==='register'?'active':''} onClick={()=>setAutoTab('register')}>Manual register</button>
    <button className={autoTab==='history'?'active':''} onClick={()=>setAutoTab('history')}>Attendance history</button>
+   {canManageStudents&&<button className={autoTab==='alerts'?'active':''} onClick={()=>{setPopulation('students');setAutoTab('alerts')}}>Attendance alerts</button>}
    {(canManageStudents||canManageStaff)&&<button className={autoTab==='devices'?'active':''} onClick={()=>{setAutoTab('devices');void loadDevices()}}>Device connections & review</button>}
    {(canManageStudents||canManageStaff)&&<><button className={autoTab==='qr-scan'?'active':''} onClick={()=>{setAutoTab('qr-scan');setScanResult('')}}>QR / barcode</button><button className={autoTab==='biometric'?'active':''} onClick={()=>setAutoTab('biometric')}>Biometric</button></>}
    {canManageStaff&&<button className={['cards-students','cards-teachers','cards-staff'].includes(autoTab)?'active':''} onClick={()=>setAutoTab(population==='students'?'cards-students':population==='teachers'?'cards-teachers':'cards-staff')}>ID cards</button>}
@@ -502,6 +503,41 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
    </section>
    <p className="ed360-attendance-method-note">Unmarked people remain pending and must be assigned a status before the register can be saved. Record arrival/check-in and departure/check-out times for late-arrival and early-departure reporting. No person is silently marked present. Legacy Late and Excused entries remain readable in history; new registers do not offer Late marking.</p>
   </>}
+  {autoTab==='alerts'&&<section className="ed360-attendance-board">
+   <div className="ed360-attendance-board-head"><div><span>DAILY FOLLOW-UP QUEUE</span><h2>Attendance attention list</h2><p>Recorded absences, late arrivals and leave awaiting approval for the selected date. This page does not infer unrecorded absences.</p></div></div>
+   <div className="ed360-attendance-history-controls">
+    <label>Class<select value={className} onChange={e=>setClassName(e.target.value)}><option value="">All classes</option>{classes.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label>Section<select value={sectionName} onChange={e=>setSectionName(e.target.value)}><option value="">All sections</option>{sections.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label>Date<input type="date" value={date} max={today()} onChange={e=>setDate(e.target.value)}/></label>
+    <label className="ed360-attendance-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search student or note"/></label>
+   </div>
+   {loading||historyLoading?<p className="ed360-attendance-empty">Loading attendance alerts…</p>:loadingError?<p className="ed360-attendance-empty error" role="alert">{loadingError}</p>:(()=>{
+    const alertRows=existing.filter(entry=>['absent','late','leave_pending'].includes(entry.status)).filter(entry=>{
+     const person=people.find(item=>item.id===entry.student_id)
+     const term=search.trim().toLowerCase()
+     return !term||[person?.full_name,person?.admission_no,entry.status,entry.notes].some(value=>String(value??'').toLowerCase().includes(term))
+    })
+    const count=(status:string)=>alertRows.filter(entry=>entry.status===status).length
+    return <>
+     <div className="ed360-attendance-summary-metrics">
+      <article className="is-absent"><span>Absent</span><strong>{count('absent')}</strong><small>Recorded absent</small></article>
+      <article className="is-pending"><span>Late</span><strong>{count('late')}</strong><small>Recorded late arrivals</small></article>
+      <article className="is-leave"><span>Leave pending</span><strong>{count('leave_pending')}</strong><small>Awaiting approval</small></article>
+     </div>
+     <div className="ed360-attendance-history-list">
+      {alertRows.map(entry=>{
+       const person=people.find(item=>item.id===entry.student_id)
+       return <div key={entry.id??entry.student_id}>
+        <span><b>{person?.full_name??entry.student_id??'Student record unavailable'}</b><small>{person?.admission_no??'No admission number'}{person?.class_name?' · '+person.class_name:''}{person?.section_name?' / '+person.section_name:''}</small></span>
+        <b className={'attendance-history-status status-'+entry.status}>{entry.status.replaceAll('_',' ').toUpperCase()}</b>
+        <small>{entry.minutes_late?entry.minutes_late+' minutes late · ':''}{entry.notes||'No follow-up note recorded'}</small>
+       </div>
+      })}
+     </div>
+     {!alertRows.length&&<p className="ed360-attendance-empty">No absent, late or pending-leave entries were recorded for this date and filter.</p>}
+    </>
+   })()}
+  </section>}
   {autoTab==='history'&&<section className="ed360-attendance-board">
    <div className="ed360-attendance-board-head">
     <div><span>REGISTER HISTORY</span><h2>Saved attendance history</h2><p>Choose the roster and date to inspect stored attendance entries.</p></div>
