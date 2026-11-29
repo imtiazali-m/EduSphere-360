@@ -153,6 +153,14 @@ jobs:
           path: docs/PHASE_1_EXACT_ROUTE_AUDIT.md
           if-no-files-found: error
           retention-days: 14
+      
+      - name: Upload complete seven-role target menu tree
+        uses: actions/upload-artifact@v7
+        with:
+          name: edusphere360-role-menu-tree
+          path: docs/ROLE_MENU_REORGANIZATION_TARGET.md
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload production dist folder
         uses: actions/upload-artifact@v7
