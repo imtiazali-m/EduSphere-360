@@ -471,16 +471,22 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
     return `fees:${view}`
   }
   if (groupKey === 'timetable') {
-    if (itemKey === 'class-timetable') return 'timetable:classes'
-    if (itemKey === 'teacher-timetable') return 'timetable:teachers'
-    if (itemKey === 'room-timetable') return 'timetable:rooms'
-    if (['timetable-dashboard','master-timetable','period-timetable'].includes(itemKey)) return 'timetable:week'
-    if (itemKey.includes('availability')) return 'timetable:teachers'
-    if (itemKey.includes('substitution') || itemKey.includes('coverage')) return 'timetable:unassigned'
-    if (itemKey.includes('conflict')) return 'timetable:conflicts'
-    if (itemKey.includes('history')) return 'timetable:history'
-    const day = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'].find(value => itemKey.includes(value))
-    return 'timetable:' + (day ?? 'week')
+    const timetableViews:Record<string,string> = {
+      'timetable-dashboard':'overview',
+      'master-timetable':'master',
+      'class-timetable':'classes',
+      'teacher-timetable':'teachers',
+      'room-timetable':'rooms',
+      'period-timetable':'periods',
+      'timetable-conflicts':'conflicts',
+      'substitution-management':'substitutions',
+      'timetable-publishing':'publishing',
+      'timetable-history':'history',
+      'teacher-availability':'availability',
+      'class-coverage':'coverage',
+      'engaged-classes':'engaged',
+    }
+    return 'timetable-ops:' + (timetableViews[itemKey] ?? 'overview')
   }
   if (groupKey === 'communication') {
     if (itemKey === 'communication-dashboard' || itemKey === 'notification-centre') return 'notifications'
