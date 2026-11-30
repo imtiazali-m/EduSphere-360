@@ -120,7 +120,7 @@ test("the browser reads only safe connection metadata and contains no provider s
   const googleSelect = googleQuery.match(/\.select\('([^']+)'\)/)?.[1] ?? "";
   assert.ok(googleSelect.length > 0);
   for (const safeColumn of ["connected_email", "connected_name", "scopes", "connected_at", "last_tested_at", "last_test_success", "last_test_message"]) {
-    assert.ok(googleSelect.split(",").includes(safeColumn), \`Missing Google metadata column \${safeColumn}\`);
+    assert.ok(googleSelect.split(",").includes(safeColumn), "Missing Google metadata column " + safeColumn);
   }
   for (const secretColumn of ["token_secret_id", "access_token", "refresh_token", "google_subject", "connected_by", "access_token_expires_at"]) {
     assert.doesNotMatch(googleSelect, new RegExp(secretColumn, "i"));
