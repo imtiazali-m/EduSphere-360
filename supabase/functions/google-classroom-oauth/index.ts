@@ -51,10 +51,21 @@ function corsHeaders(req: Request) {
   };
 }
 
+const SECURITY_RESPONSE_HEADERS = {
+  "Cache-Control": "no-store, max-age=0",
+  "Pragma": "no-cache",
+  "Referrer-Policy": "no-referrer",
+  "X-Content-Type-Options": "nosniff",
+};
+
 function jsonResponse(req: Request, body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders(req), "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders(req),
+      ...SECURITY_RESPONSE_HEADERS,
+      "Content-Type": "application/json",
+    },
   });
 }
 
@@ -62,7 +73,13 @@ function redirectResult(status: "connected" | "error", reason?: string) {
   const url = new URL(SITE_ORIGIN + "/");
   url.searchParams.set("gidc_google_oauth", status);
   if (reason) url.searchParams.set("reason", reason);
-  return Response.redirect(url.toString() + "#/", 302);
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: url.toString() + "#/",
+      ...SECURITY_RESPONSE_HEADERS,
+    },
+  });
 }
 
 function bytesToBase64Url(bytes: Uint8Array) {
