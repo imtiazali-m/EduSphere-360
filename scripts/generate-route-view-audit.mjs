@@ -15,7 +15,7 @@ require.extensions['.ts'] = (module, filename) => {
 }
 
 const { getNavigationRoute } = require(path.join(root, 'src/lib/navigationRoutes.ts'))
-const { roleNavigationGroups } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
+const { roleNavigationSections } = require(path.join(root, 'src/lib/navigationCatalog.ts'))
 const { modulesForRole } = require(path.join(root, 'src/lib/modules.ts'))
 const { operationalWorkspaceConfigs } = require(path.join(root, 'src/lib/operationalWorkspaceViews.ts'))
 const { getWorkspaceGroup, getWorkspaceItem } = require(path.join(root, 'src/lib/institutionalCatalog.ts'))
@@ -220,7 +220,7 @@ function checkView(role, route, dispatcher) {
   }
   if (targetKey === 'academic') {
     const nativeOnline = targetWindow === 'live-online-classes'
-    const supported = new Set(['academic-sessions','classes-sections','subjects-courses','curriculum','lesson-planning','timetable','homework-assignments','study-materials','online-learning','classroom-activities','academic-calendar','learning-progress'])
+    const supported = new Set(['academic-sessions','classes-sections','subjects-courses','curriculum','lesson-planning','timetable','homework-assignments','study-materials','online-learning','classroom-activities','academic-calendar','learning-progress','chapter-wise-learning-resources','teaching-resources','resource-downloads','learning-progress-tracking','teacher-availability','class-coverage','engaged-classes'])
     return { component:nativeOnline ? 'NativeCallingWorkspace' : 'AcademicManagementWorkspace', view:targetWindow, status:nativeOnline || supported.has(targetWindow) ? 'Supported' : 'Unsupported academic workspace' }
   }
   if (targetKey === 'data-management') return { component:'DataManagementWorkspace', view:targetWindow, status:new Set(["backup-dashboard","create-backup","scheduled-cloud-backups","backup-history","restore-data","data-recovery","import-data","export-data","bulk-data-import","data-validation","import-history","export-history","data-integrity-reports","integration-status"]).has(targetWindow)?'Supported':'Unsupported data-management view' }
@@ -237,7 +237,7 @@ function checkView(role, route, dispatcher) {
   if (targetKey === 'helpdesk') return { component:'HelpdeskWorkspace', view:targetWindow, status:new Set(["complaints-helpdesk"]).has(targetWindow)?'Supported':'Unsupported helpdesk view' }
   if (targetKey === 'duplicate-detection') return { component:'DuplicateDetectionWorkspace', view:targetWindow, status:new Set(["duplicate-detection"]).has(targetWindow)?'Supported':'Unsupported duplicate-detection view' }
   if (targetKey === 'certificate-forms') return { component:'CertificateFormsWorkspace', view:targetWindow, status:new Set(["form-builder","form-submissions","letters-applications"]).has(targetWindow)?'Supported':'Unsupported certificate-forms view' }
-  if (targetKey === 'transport-attendance') return { component:'TransportAttendanceWorkspace', view:targetWindow, status:targetWindow==='transport-attendance'?'Supported':'Unsupported transport-attendance view' }
+  if (targetKey === 'transport-attendance') return { component:'TransportAttendanceWorkspace', view:targetWindow, status:targetWindow==='register'?'Supported':'Unsupported transport-attendance view' }
   if (targetKey === 'personal') return { component:'PersonalWorkspace', view:targetWindow, status:new Set(['my-profile','account-settings','notification-settings','my-activity','help-support']).has(targetWindow)?'Supported':'Unsupported personal view' }
   if (targetKey === 'integrations') return { component:'IntegrationManagementWorkspace', view:targetWindow, status:new Set(['overview','ai-providers','biometric']).has(targetWindow)?'Supported':'Unsupported integration view' }
   if (targetKey === 'behaviour') return { component:'BehaviourSkillsWorkspace', view:targetWindow, status:new Set(['dashboard','records','positive','incidents','recognition','warnings','skills','activities','competencies','progress','analytics','downloads']).has(targetWindow)?'Supported':'Unsupported behaviour view' }
@@ -288,7 +288,7 @@ function checkView(role, route, dispatcher) {
   }
   if (targetKey === 'institutional' && targetWindow.startsWith('examinations:')) {
     const view = targetWindow.slice('examinations:'.length)
-    const assessmentViews = new Set(['examination-programs','examination-timetable','question-bank','online-tests-and-quizzes','marks-entry','grades-and-grading-system','results-and-result-approval','report-cards','examination-reports'])
+    const assessmentViews = new Set(['examination-programs','examination-timetable','question-bank','online-tests-and-quizzes','automatic-checking','invigilation-management','marks-entry','grades-and-grading-system','results-and-result-approval','report-cards','examination-reports'])
     return { component: 'AssessmentWorkspace', view, status: assessmentViews.has(view) ? 'Supported' : 'Unsupported assessment view' }
   }
   if (targetKey === 'institutional' && targetWindow.startsWith('inventory:')) {
@@ -334,15 +334,20 @@ function checkView(role, route, dispatcher) {
 }
 
 const rows = []
-const totals = { roles: roles.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
+const totals = { roles: roles.length, categories: 0, groups: 0, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
 const roleSummary = {}
+const categoryKeys = new Set()
+const childGroupKeys = new Set()
 for (const [role, label] of roles) {
-  const groups = roleNavigationGroups(role)
-  const summary = { groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
+  const sections = roleNavigationSections(role)
+  const groups = sections.flatMap(section => section.groups.map(group => ({ section, group })))
+  const summary = { categories: sections.filter(section => section.key !== 'dashboard').length, groups: groups.length, destinations: 0, supported: 0, unavailable: 0, pending: 0, issues: 0 }
   roleSummary[role] = summary
-  for (const group of groups) {
-    for (const labelText of group.items) {
-      const route = getNavigationRoute(group.key, labelText, role)
+  for (const { section, group } of groups) {
+    if (section.key !== 'dashboard') categoryKeys.add(section.key)
+    childGroupKeys.add(group.sourceGroupKey)
+    for (const menuItem of group.items) {
+      const route = getNavigationRoute(group.sourceGroupKey, menuItem.sourceLabel, role)
       const dashboard = shellTarget(route)
       const dispatcher = route.startsWith('unavailable:') ? 'WorkspaceUnavailable'
         : route.startsWith('institutional:') ? (dashboard.targetWindow.startsWith('examinations:') ? 'AssessmentWorkspace' : dashboard.targetWindow.startsWith('library:') && !['library:book-issue-and-returns','library:library-reports'].includes(dashboard.targetWindow) ? 'LibraryManagementWorkspace' : dashboard.targetWindow.startsWith('inventory:') && ['inventory-dashboard','item-categories','item-catalogue','items-management'].includes(dashboard.targetWindow.slice('inventory:'.length)) ? 'InventoryManagementWorkspace' : dashboard.targetWindow.startsWith('transport:') && !['transport:student-transport-allocation','transport:transport-reports'].includes(dashboard.targetWindow) ? 'TransportManagementWorkspace' : linkedKeys.has(route.slice('institutional:'.length)) ? 'LinkedOperationsWorkspace' : 'InstitutionalWorkspace')
@@ -393,11 +398,23 @@ for (const [role, label] of roles) {
       else if (status.includes('pending')) { summary.pending += 1; totals.pending += 1 }
       else if (status === 'Supported') { summary.supported += 1; totals.supported += 1 }
       else { summary.issues += 1; totals.issues += 1 }
-      rows.push({ role, roleLabel: label, group: group.key, groupLabel: group.label, item: labelText, route, component: resolved.component, view: resolved.view, status })
+      rows.push({
+        role, roleLabel: label,
+        section: section.label || 'Dashboard',
+        group: group.label,
+        sourceGroup: group.sourceGroupKey,
+        item: menuItem.label,
+        sourceItem: menuItem.sourceLabel,
+        route, component: resolved.component, view: resolved.view, status,
+      })
     }
   }
 }
+totals.categories = categoryKeys.size
+totals.groups = childGroupKeys.size
+if (totals.categories !== 14) throw new Error('Route-view audit expected fourteen functional categories; found ' + totals.categories)
 
+const pendingRows = rows.filter(item => item.status === 'Supported destination; lifecycle pending')
 const md = []
 md.push('# Phase 1 — Role-aware route-to-view compatibility audit')
 md.push('')
@@ -410,32 +427,41 @@ md.push('This audit runs every menu entry visible to a role through the exact ro
 md.push('')
 md.push('## Summary by role')
 md.push('')
-md.push('| Role | Visible groups | Destinations | Supported sub-views | Explicitly unavailable | Lifecycle pending | Compatibility issues |')
-md.push('|---|---:|---:|---:|---:|---:|---:|')
+md.push('| Role | Functional categories | Child catalogues | Destinations | Supported sub-views | Explicitly unavailable | Lifecycle pending | Compatibility issues |')
+md.push('|---|---:|---:|---:|---:|---:|---:|---:|')
 for (const [role, label] of roles) {
   const s = roleSummary[role]
-  md.push(`| ${label} | ${s.groups} | ${s.destinations} | ${s.supported} | ${s.unavailable} | ${s.pending} | ${s.issues} |`)
+  md.push(`| ${label} | ${s.categories} | ${s.groups} | ${s.destinations} | ${s.supported} | ${s.unavailable} | ${s.pending} | ${s.issues} |`)
 }
 md.push('')
 md.push(`**Total evaluations:** ${totals.destinations}. **Supported views:** ${totals.supported}. **Unavailable destinations:** ${totals.unavailable}. **Lifecycle acceptance pending:** ${totals.pending}. **Compatibility issues:** ${totals.issues}.`)
 md.push('')
 md.push('## Compatibility exceptions')
 md.push('')
-md.push('| Role | Menu group | Menu item | Exact route | Dashboard component | Requested view | Finding |')
-md.push('|---|---|---|---|---|---|---|')
+md.push('| Role | Functional category | Child catalogue | Menu item | Exact route | Dashboard component | Requested view | Finding |')
+md.push('|---|---|---|---|---|---|---|---|')
+for (const row of pendingRows) console.log('LIFECYCLE PENDING | ' + row.role + ' | ' + row.section + ' | ' + row.group + '/' + row.item + ' | ' + row.route)
 for (const row of rows.filter(item => !['Supported','Expected unavailable state','Supported destination; lifecycle pending'].includes(item.status))) {
-  md.push(`| ${row.roleLabel} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
+  md.push(`| ${row.roleLabel} | ${row.section} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
 }
+md.push('')
+md.push('## Lifecycle acceptance pending')
+md.push('')
+md.push('These destinations resolve to a dedicated institutional workspace and submenu record, but the current source audit has not verified the complete save/edit/delete or multi-step user journey. They must be tested with role-specific test records before being treated as fully operational.')
+md.push('')
+md.push('| Role | Functional category | Child catalogue | Menu item | Exact route |')
+md.push('|---|---|---|---|---|')
+for (const row of pendingRows) md.push('| ' + row.roleLabel + ' | ' + row.section + ' | ' + row.group + ' | ' + row.item.replaceAll('|','\\|') + ' | `' + row.route + '` |')
 md.push('')
 md.push('## Per-role view matrix')
 for (const [role, label] of roles) {
   md.push('')
   md.push(`### ${label}`)
   md.push('')
-  md.push('| Menu group | Item | Route | Component | Requested view | Compatibility |')
+  md.push('| Functional category | Child catalogue | Item | Route | Component | Requested view | Compatibility |')
   md.push('|---|---|---|---|---|---|')
   for (const row of rows.filter(item => item.role === role)) {
-    md.push(`| ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
+    md.push(`| ${row.section} | ${row.group} | ${row.item.replaceAll('|','\\|')} | \`${row.route}\` | ${row.component} | ${row.view} | ${row.status} |`)
   }
 }
 md.push('')

@@ -232,7 +232,7 @@ const requiredFiles = [
   'src/lib/data.ts', 'src/lib/workspacePrivacy.js', 'src/lib/workspacePrivacy.d.ts', 'scripts/test-workspace-privacy.mjs', '.github/workflows/workspace-family-privacy.yml', 'docs/WORKSPACE_ROLE_PRIVACY.md', 'src/lib/displayPreferences.js', 'src/lib/displayPreferences.d.ts', 'src/styles/dashboard-display-settings.css', 'scripts/test-display-preferences.mjs', '.github/workflows/dashboard-display-preferences.yml', 'docs/STAGE_4_DASHBOARD_DISPLAY_MODES.md', 'src/lib/navigationAccess.ts', 'src/lib/userErrors.ts', 'scripts/test-user-errors.mjs',
   'src/lib/finance.ts', 'scripts/test-finance.mjs', 'src/lib/fileAccess.ts', 'scripts/test-file-access.mjs',
   'scripts/test-account-provisioning.mjs', 'supabase/functions/create-user/index.ts', 'supabase/functions/create-user/provisioning-guards.mjs', '.github/workflows/teacher-account-provisioning.yml', 'docs/TEACHER_ACCOUNT_LINK_INTEGRITY.md',
-  'src/lib/navigationCatalog.ts', 'src/lib/navigationRoutes.ts', 'scripts/generate-navigation-route-audit.mjs', 'scripts/generate-route-view-audit.mjs', 'scripts/generate-responsive-source-audit.mjs', 'docs/PHASE_1_EXACT_ROUTE_AUDIT.md', 'docs/PHASE_1_ROUTE_VIEW_AUDIT.md', 'docs/PHASE_2_RESPONSIVE_SOURCE_AUDIT.md', 'src/components/NotificationCenter.tsx', 'src/styles/notification-center.css', 'public/_redirects', 'scripts/test-responsive-public.mjs', 'docs/PUBLIC_RESPONSIVE_QA.md',
+  'src/lib/navigationCatalog.ts', 'src/lib/navigationRoutes.ts', 'scripts/generate-navigation-route-audit.mjs', 'scripts/generate-route-view-audit.mjs', 'scripts/generate-responsive-source-audit.mjs', 'docs/PHASE_1_EXACT_ROUTE_AUDIT.md', 'docs/ROLE_MENU_REORGANIZATION_TARGET.md', 'docs/PHASE_1_ROUTE_VIEW_AUDIT.md', 'docs/PHASE_2_RESPONSIVE_SOURCE_AUDIT.md', 'src/components/NotificationCenter.tsx', 'src/styles/notification-center.css', 'public/_redirects', 'scripts/test-responsive-public.mjs', 'docs/PUBLIC_RESPONSIVE_QA.md',
   'supabase/migrations/20261109125937_announcement_read_receipts.sql',
   'supabase/migrations/20261109150048_finance_accounting_and_payroll_workflows.sql',
   'supabase/migrations/20261109150654_atomic_employee_salary_profile_workflow.sql',
@@ -252,6 +252,7 @@ check('Integrated frontend, authentication, modules and deployment files exist',
 const dashboardNavigationSource = read('src/components/Dashboard.tsx')
 check('Sidebar highlights only the exact selected submenu', () => {
   assert.ok(dashboardNavigationSource.includes('const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey'))
+  assert.ok(dashboardNavigationSource.includes('getNavigationRoute(group.sourceGroupKey, item.sourceLabel, user!.role)'), 'Sidebar route lookup must use canonical source menu keys')
   assert.ok(!dashboardNavigationSource.includes('const isActive = activeTab.route === route ||'))
 })
 
@@ -272,6 +273,48 @@ const { institutionalMenu } = require(path.join(root, 'src/lib/institutionalCata
 const { modules, modulesForRole } = require(path.join(root, 'src/lib/modules.ts'))
 const roles = ['owner', 'admin', 'teacher', 'student', 'parent', 'accountant', 'exam_officer']
 
+check('Attendance alerts, automatic checking and invigilation use their dedicated workflows', () => {
+  const attendance = read('src/components/AttendanceWorkspace.tsx')
+  assert.ok(attendance.includes("'alerts'") && attendance.includes("'absent','late','leave_pending'"), 'Attendance Alerts must use recorded daily attendance exception statuses')
+  assert.ok(attendance.includes('DAILY FOLLOW-UP QUEUE') && attendance.includes('No absent, late or pending-leave entries were recorded'), 'Attendance Alerts must show a clear, evidence-based empty state')
+  const assessment = read('src/components/AssessmentWorkspace.tsx')
+  assert.ok(assessment.includes("key:'auto-checking'") && assessment.includes("key:'invigilation'"), 'Assessment workspace must include the two examination subviews')
+  assert.ok(assessment.includes('submit_online_assessment_attempt') && assessment.includes('grade_online_assessment_attempt'), 'Automatic checking must use the server-side scoring and manual-review RPCs')
+  assert.ok(assessment.includes('async function assignInvigilator') && assessment.includes('responsible_staff_id:teacher.id'), 'Invigilation assignment must save to the institution examination record')
+  assert.ok(assessment.includes('This teacher is already assigned') && assessment.includes('startAt<otherStart+otherDuration'), 'Invigilation must reject overlapping staff assignments')
+  const transport = read('src/components/TransportAttendanceWorkspace.tsx')
+  assert.ok(transport.includes('transport_attendance_events') && transport.includes('student_transport_allocations'), 'Transport Attendance must use actual allocations and append-only attendance events')
+})
+check('Finance, payroll and messaging actions preserve permanent audit records', () => {
+  const finance = read('src/components/FinanceWorkspace.tsx')
+  for (const action of ['deleteUnpaidInvoice','toggleFeeStructure','deleteStructureItem','toggleDiscount','deleteUnusedDiscount','toggleAccountActive','deleteDraftJournal']) {
+    assert.ok(finance.includes('function ' + action), 'Missing finance action: ' + action)
+  }
+  assert.ok(finance.includes("from('fee_payments').select('id')") && finance.includes("from('fee_invoices').delete()"), 'Unpaid invoice delete must check payment history first')
+  assert.ok(finance.includes("eq('status','draft').select('id')") && finance.includes('deleteDraftJournal'), 'Only draft journals may be deleted')
+  assert.ok(finance.includes("from('finance_accounts').update({is_active"), 'Ledger accounts must be deactivated rather than deleted')
+  assert.ok(finance.includes("from('fee_discount_applications').select('id')"), 'A discount with applications must be retained')
+  assert.ok(!finance.includes("from('fee_payments').delete()"), 'Payment history must not expose a hard delete action')
+  const communication = read('src/components/CommunicationWorkspace.tsx')
+  for (const action of ['archiveMessage','deleteMessage','deleteTemplate']) assert.ok(communication.includes('function ' + action), 'Missing messaging action: ' + action)
+  assert.ok(communication.includes("eq('recipient_user_id',user.id)") && communication.includes("status:'archived'"), 'Recipients may archive only their own inbox message')
+  const payroll = read('src/components/PayrollWorkspace.tsx')
+  assert.ok(payroll.includes('deleteDraftRun') && payroll.includes("run.status!=='draft'"), 'Only unapproved draft payroll runs may be deleted')
+  assert.ok(payroll.includes("from('payroll_adjustments').select('id')") && payroll.includes("eq('payroll_run_id',run.id)"), 'Payroll draft deletion must check adjustment references')
+  assert.ok(payroll.includes("adjustment.status==='pending'") && payroll.includes("reviewAdjustment(adjustment,'rejected')"), 'Pending payroll adjustments must support rejection rather than deletion')
+})
+check('Academic resource and timetable submenus use their dedicated institution-scoped records', () => {
+  const academic = read('src/components/AcademicManagementWorkspace.tsx')
+  for (const table of ['curriculum_units','study_materials','learning_progress','timetable_entries','class_coverage_assignments']) {
+    assert.ok(academic.includes(table), 'Missing academic data source: ' + table)
+  }
+  for (const page of ['chapter-wise-learning-resources','teaching-resources','resource-downloads','learning-progress-tracking','teacher-availability','class-coverage','engaged-classes']) {
+    assert.ok(academic.includes("key: '" + page + "'") || academic.includes("key: '" + page + "',"), 'Missing purpose-specific academic submenu: ' + page)
+  }
+  assert.ok(academic.includes('duplicateQuery') && academic.includes('teacherConflicts'), 'Class coverage must reject duplicate slots and substitute-teacher conflicts')
+  assert.ok(academic.includes('row.created_by') && academic.includes("activeMode.table === 'curriculum_units'"), 'Teacher delete must be limited to their own curriculum records')
+  assert.ok(academic.includes("if (user?.role !== 'teacher' || !['teacher-availability','engaged-classes'].includes(section.key)) return rows"), 'Teacher timetable views must be scoped before display')
+})
 check('Transport attendance visibility follows staff-only event-table permissions', () => {
   const source = read('src/lib/navigationCatalog.ts')
   const start = source.indexOf('  transport:{')
@@ -372,15 +415,16 @@ check('The full institutional menu maps every submenu to a working destination',
   assert.equal(getNavigationRoute('attendance', 'Leave Balances'), 'care:leave-balances', 'Leave balances must open their entitlement register')
   assert.equal(getNavigationRoute('attendance', 'Leave Reports'), 'care:leave-reports', 'Leave reports must open period-based analytics')
   assert.equal(getNavigationRoute('attendance', 'Attendance Analytics'), 'reports:attendance', 'Attendance analytics must open the live attendance report')
-  assert.equal(getNavigationRoute('attendance', 'Attendance Alerts'), 'unavailable:attendance:attendance-alerts', 'Attendance alerts require a configured rules/notification workflow')
-  assert.equal(getNavigationRoute('timetable', 'Substitution Management'), 'unavailable:timetable:substitution-management', 'Teacher substitution must not be represented as unassigned timetable entries')
+  assert.equal(getNavigationRoute('attendance', 'Attendance Alerts'), 'attendance:alerts', 'Attendance alerts must open the daily attendance attention list')
+  assert.equal(getNavigationRoute('timetable', 'Substitution Management'), 'academic:class-coverage', 'Substitution management must open the validated class-coverage register')
   assert.equal(getNavigationRoute('timetable', 'Timetable Publishing'), 'unavailable:timetable:timetable-publishing', 'Timetable publication controls are not implemented yet')
   assert.equal(getNavigationRoute('class-tests', 'Online Tests'), 'institutional:examinations:online-tests-and-quizzes', 'Online tests must open the timed assessment workspace')
-  assert.equal(getNavigationRoute('examinations', 'Automatic Checking'), 'unavailable:examinations:automatic-checking', 'Automated marking is not configured')
+  assert.equal(getNavigationRoute('examinations', 'Automatic Checking'), 'institutional:examinations:automatic-checking', 'Automatic checking must open the timed assessment auto-scoring workflow')
+  assert.equal(getNavigationRoute('examinations', 'Invigilation Management'), 'institutional:examinations:invigilation-management', 'Invigilation management must open the examination assignment workspace')
   assert.equal(getNavigationRoute('reports', 'Custom Report Builder'), 'custom-reports:custom-report-builder', 'Custom Report Builder must open its dedicated multi-source builder')
   assert.equal(getNavigationRoute('reports', 'Scheduled Reports'), 'scheduled-reports:scheduled-reports', 'Scheduled Reports must open its dedicated scheduling page')
   assert.equal(getNavigationRoute('library', 'Student Reading History'), 'library-reading:student-reading-history', 'Reading progress history must open its dedicated learner reading register')
-  assert.equal(getNavigationRoute('transport', 'Transport Attendance', 'owner'), 'transport-attendance:transport-attendance', 'Transport boarding attendance must open its append-only event register')
+  assert.equal(getNavigationRoute('transport', 'Transport Attendance', 'owner'), 'transport-attendance:register', 'Transport boarding attendance must open its append-only event register')
   assert.equal(getNavigationRoute('transport', 'Transport Attendance', 'student'), 'unavailable:transport:transport-attendance', 'Student accounts must not access the staff-only transport event register')
   assert.equal(getNavigationRoute('receipts', 'Receipt Templates'), 'receipt-operations:receipt-templates', 'Receipt template management must open the dedicated receipt workspace')
   assert.equal(getNavigationRoute('students', 'Student ID Cards'), 'students:id-cards', 'Student ID Cards must open the print workspace')
@@ -423,7 +467,7 @@ check('The full institutional menu maps every submenu to a working destination',
   for (const [page, route] of Object.entries(navigationRoutes)) {
     if (route.startsWith('institutional:')) {
       const groupKey = route.split(':')[1]
-      assert.ok(groupKeys.has(groupKey), page + ' points to an unknown institutional workspace')
+      assert.ok(institutionalMenu.some(group => group.key === groupKey), page + ' points to an unknown institutional workspace')
     }
   }
   assert.equal(getNavigationRoute('people-hr', 'Students', 'owner'), 'students:directory', 'Student Directory must open the student workspace')
@@ -431,25 +475,53 @@ check('The full institutional menu maps every submenu to a working destination',
 })
 
 
-check('Sidebar workspaces follow the approved parent-section sequence for every role', () => {
-  const expectedGroupOrder = ["dashboard","administration","academic-management","people-hr","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
+check('Sidebar uses Dashboard plus the accepted fourteen functional categories and organizes every nested catalogue', () => {
+  const expectedSectionKeys = ['dashboard','administration','students','people','academic','attendance','examinations','finance','communication','library','campus','certificates','reports','ai','data']
   const completeCatalogOrder = ["dashboard","administration","institution-config","academic-sessions","classes-sections","subjects","people-hr","academic-management","curriculum","timetable","teaching","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
-  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), ['main'], 'The sidebar must use one continuous, unlabelled navigation list')
-  assert.deepEqual(navigationSectionDefinitions.flatMap(section => section.groupKeys), expectedGroupOrder)
-  assert.deepEqual(navigationCatalog.map(group => group.key), expectedGroupOrder)
-  assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Nested administration and academic destinations remain in the full route catalogue')
+  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), expectedSectionKeys, 'Sidebar must contain Dashboard and the fourteen approved functional parent categories')
+  assert.equal(navigationSectionDefinitions.filter(section => section.key !== 'dashboard').length, 14)
+  assert.deepEqual([...new Set(navigationSectionDefinitions.flatMap(section => section.groupKeys))].sort(), [...completeCatalogOrder].sort(), 'Every original main and nested catalogue must be assigned to a functional parent')
+  assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Original submenu catalogue keys must remain stable')
+  assert.equal(navigationCatalog.length, 25, 'The legacy source navigation index must still preserve the original 25 visible menu groups')
+  const ownerSections = roleNavigationSections('owner')
+  const ownerItems = ownerSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => group.sourceGroupKey + ':' + item.key)))
+  const expectedItems = institutionalMenu.flatMap(group => group.items.map(item => group.key + ':' + item.key))
+  assert.deepEqual(ownerItems.slice().sort(), expectedItems.slice().sort(), 'All original submenu entries must appear exactly once in the reorganized owner menu')
+  assert.equal(ownerSections.filter(section => section.key !== 'dashboard').length, 14, 'Owner must see all fourteen functional parent groups')
   for (const role of roles) {
-    const groups = roleNavigationGroups(role)
     const sections = roleNavigationSections(role)
-    assert.ok(sections.length > 0, `${role} has no visible navigation sections`)
+    assert.ok(sections.length > 0, `${role} has no visible functional navigation`)
     assert.ok(sections.every(section => section.groups.length > 0), `${role} has an empty navigation heading`)
-    assert.deepEqual(
-      sections.flatMap(section => section.groups.map(group => group.key)),
-      groups.map(group => group.key),
-      `${role} hierarchy must preserve every permitted group exactly once`,
-    )
-    assert.ok(!groups.some(group => ['institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), `${role} must access nested setup/academic work through parent workspaces`)
+    assert.ok(sections.some(section => section.key === 'dashboard' && section.groups.some(group => group.key === 'dashboard')), `${role} has no direct Dashboard link`)
+    for (const section of sections) {
+      for (const group of section.groups) {
+        assert.ok(group.sourceGroupKey && institutionalMenu.some(source => source.key === group.sourceGroupKey), `${role} has a child group without a canonical source catalogue`)
+        for (const item of group.items) {
+          assert.ok(item.key && item.sourceLabel && getNavigationRoute(group.sourceGroupKey, item.sourceLabel, role), `${role} has an un-routed submenu ${group.sourceGroupKey}/${item.sourceLabel}`)
+        }
+      }
+    }
   }
+  const studentSections = roleNavigationSections('student')
+  const parentSections = roleNavigationSections('parent')
+  const studentItems = studentSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => item.sourceLabel)))
+  const parentItems = parentSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => item.sourceLabel)))
+  assert.ok(!studentItems.includes('Question Builder') && !studentItems.includes('Question Paper Designer') && !parentItems.includes('Question Builder'), 'Students and parents must not see question-authoring tools')
+  assert.ok(!studentItems.includes('Marks Entry') && !parentItems.includes('Marks Entry'), 'Students and parents must not see staff marks-entry controls')
+  const studentGroup = studentSections.find(section => section.key === 'students')?.groups[0]
+  assert.deepEqual(studentGroup?.items.map(item => item.sourceLabel), ['Students'], 'Student accounts must only see their own student workspace in Students & Admissions')
+  assert.ok(!studentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Students must not see employee HR records')
+  assert.ok(!parentSections.some(section => section.key === 'people' && section.groups.some(group => group.items.some(item => item.sourceLabel.includes('Employee')))), 'Parents must not see employee HR records')
+  const examItems = roleNavigationSections('exam_officer').flatMap(section => section.groups.flatMap(group => group.items.map(item => item.sourceLabel)))
+  assert.ok(!examItems.includes('Teacher Availability') && !examItems.includes('Class Coverage') && !examItems.includes('Engaged Classes'), 'Examination officers must not see teacher-only scheduling/coverage pages')
+  assert.equal(getNavigationRoute('curriculum','Chapter-wise Learning Resources','owner'),'academic:chapter-wise-learning-resources')
+  assert.equal(getNavigationRoute('curriculum','Teaching Resources','teacher'),'academic:teaching-resources')
+  assert.equal(getNavigationRoute('curriculum','Learning Materials','student'),'academic:study-materials')
+  assert.equal(getNavigationRoute('curriculum','Resource Downloads','parent'),'academic:resource-downloads')
+  assert.equal(getNavigationRoute('curriculum','Learning Progress Tracking','teacher'),'academic:learning-progress-tracking')
+  assert.equal(getNavigationRoute('timetable','Teacher Availability','teacher'),'academic:teacher-availability')
+  assert.equal(getNavigationRoute('timetable','Class Coverage','teacher'),'academic:class-coverage')
+  assert.equal(getNavigationRoute('timetable','Engaged Classes','owner'),'academic:engaged-classes')
 })
 
 const roleCounts = {}
@@ -458,7 +530,13 @@ check('All seven roles receive focused, permission-aware workspaces', () => {
     const groups = roleNavigationGroups(role)
     assert.ok(groups.some(group => group.key === 'dashboard'), `${role} has no Dashboard entry`)
     assert.equal(new Set(groups.map(group => group.key)).size, groups.length, `${role} has duplicate groups`)
-    roleCounts[role] = { groups: groups.length, destinations: groups.reduce((n, group) => n + group.items.length, 0) }
+    const targetSections = roleNavigationSections(role)
+    const targetGroups = targetSections.flatMap(section => section.groups)
+    roleCounts[role] = {
+      groups: targetSections.filter(section => section.key !== 'dashboard').length,
+      catalogues: new Set(targetGroups.map(group => group.sourceGroupKey)).size,
+      destinations: targetGroups.reduce((n, group) => n + group.items.length, 0),
+    }
     for (const group of groups) {
       for (const page of group.items) assert.ok(navigationRoutes[page], `${role} can see an un-routed page: ${page}`)
     }
@@ -468,7 +546,7 @@ check('All seven roles receive focused, permission-aware workspaces', () => {
   assert.ok(roleNavigationGroups('student').some(group => group.key === 'academic-management'), 'Students must receive the Stage 8 academic workspace')
   assert.ok(roleNavigationGroups('parent').some(group => group.key === 'academic-management'), 'Parents must receive the Stage 8 academic workspace')
   assert.ok(!roleNavigationGroups('teacher').some(group => ['administration','institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), 'Legacy academic groups must be consolidated, not duplicated')
-  assert.ok(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items.includes('Employee Contracts & Documents'))
+  assert.ok(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items.includes('Teachers'))
   assert.ok(!roleNavigationGroups('student').some(group => ['administration','institution-config','employees','accounts-finance','payroll'].includes(group.key)))
   assert.ok(!roleNavigationGroups('parent').some(group => ['administration','institution-config','employees','accounts-finance','payroll'].includes(group.key)))
   assert.ok(!roleNavigationGroups('accountant').some(group => ['employees','students','question-bank','examinations'].includes(group.key)))
@@ -609,7 +687,7 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(navStart >= 0 && navEnd > navStart, 'Scrollable navigation is missing')
   assert.ok(quickStart > navEnd, 'Quick Access must be outside the scrollable navigation at the sidebar bottom')
   assert.ok(!dashboardSource.includes('pro-menu-overview') && !dashboardSource.includes('Menu overview'), 'Dashboard must not repeat the sidebar menu')
-  assert.ok(dashboardSource.includes('roleNavigationGroups(user!.role)'), 'Sidebar navigation must follow role permissions')
+  assert.ok(dashboardSource.includes('roleNavigationSections(user!.role,stage7CareAreas)'), 'Sidebar navigation must follow role and care-area permissions')
   assert.ok(dashboardSource.includes('roleNavigationSections(user!.role,stage7CareAreas)') && dashboardSource.includes('pro-nav-section-label'), 'Sidebar must render parent sections while applying per-user Stage 7 care grants')
   assert.ok(dashboardSource.includes('ed360-dashboard'), 'Approved first-image dashboard layout is missing')
   assert.ok(dashboardSource.includes('ed360-metric-grid') && dashboardSource.includes('ed360-line-chart') && dashboardSource.includes('ed360-module-panel'), 'Dashboard statistics, academic chart or module overview is missing')
@@ -618,7 +696,7 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
-  assert.ok(dashboardSource.includes("getNavigationRoute(group.key, item, user!.role)"), 'Sidebar destinations must use their exact group and active role')
+  assert.ok(dashboardSource.includes("getNavigationRoute(group.sourceGroupKey, item.sourceLabel, user!.role)"), 'Sidebar destinations must use their canonical source group, original submenu label and active role')
   assert.ok(!dashboardSource.includes("group.key === 'dashboard' ? 'overview' : getNavigationRoute"), 'Dashboard submenu items must not all collapse to overview')
   assert.ok(!dashboardSource.includes('closeWorkspaceTab'), 'The visible close-window workflow must remain removed with the window bar')
   assert.ok(dashboardSource.includes('ed360-topbar-institution') && dashboardSource.includes('ed360-topbar-notice'), 'Approved institution topbar is missing')
@@ -876,7 +954,7 @@ check('PeopleHRWorkspace exposes recruitment, contracts, performance and alumni 
   const qualifications = read('src/components/EmployeeQualificationsPanel.tsx')
   assert.ok(qualifications.includes('employee_qualifications'), 'Qualifications must use institution-scoped employee qualification records')
   assert.ok(read('src/components/Dashboard.tsx').includes('<PeopleHRWorkspace '), 'PeopleHRWorkspace must be connected to the signed-in dashboard')
-  assert.deepEqual(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items, ['Students','Teachers','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records'])
+  assert.deepEqual(roleNavigationGroups('teacher').find(group => group.key === 'people-hr')?.items, ['Students','Teachers'])
   assert.deepEqual(roleNavigationGroups('student').find(group => group.key === 'people-hr')?.items, ['Students'])
   assert.deepEqual(roleNavigationGroups('parent').find(group => group.key === 'people-hr')?.items, ['Students','Parents & Guardians'])
   assert.deepEqual(roleNavigationGroups('accountant').find(group => group.key === 'people-hr')?.items, ['Payroll & Salary Records'])
@@ -1590,7 +1668,7 @@ check('Single dashboard layout preserves role data and accessible display prefer
   const mainEntry = read('src/main.tsx')
   assert.ok(dashboard.includes('data-view-mode="modern"') && dashboard.includes('data-theme={displayPreferences.theme}'), 'One consistent dashboard layout and theme preferences must be applied to the signed-in shell')
   assert.ok(!dashboard.includes('aria-label="Dashboard display mode"') && !dashboard.includes('>Modern</button>') && !dashboard.includes('>Classic</button>'), 'The inactive Modern / Classic selector must be removed')
-  assert.ok(dashboard.includes('roleNavigationGroups(user!.role)') && dashboard.includes('modulesForRole(user!.role)'), 'Role-filtered navigation and modules must remain unchanged')
+  assert.ok(dashboard.includes('roleNavigationSections(user!.role,stage7CareAreas)') && dashboard.includes('modulesForRole(user!.role)'), 'Role-filtered functional navigation and modules must remain in place')
   assert.ok(dashboard.includes('workspaceTabs.map(tab =>') && dashboard.includes('<RoleDashboard onNavigate={navigateChild}/>'), 'The single layout must retain the same workspace and overview components')
   for (const preference of ['viewMode', 'theme', 'fontSize', 'sidebar', 'reducedMotion']) assert.ok(preferences.includes(preference), 'Preference persistence is missing: ' + preference)
   assert.ok(preferences.includes('localStorage') === false, 'The preference helper must remain storage-adapter based and testable')
@@ -1683,7 +1761,7 @@ check('Admission transitions are enforced by the database and reviewed with trus
 })
 
 console.log('\nRole workspace counts:')
-for (const [role, count] of Object.entries(roleCounts)) console.log(`  ${role.padEnd(13)} ${String(count.groups).padStart(2)} menu groups / ${String(count.destinations).padStart(2)} destinations`)
+for (const [role, count] of Object.entries(roleCounts)) console.log(`  ${role.padEnd(13)} ${String(count.groups).padStart(2)} functional groups / ${String(count.catalogues).padStart(2)} child catalogues / ${String(count.destinations).padStart(3)} destinations`)
 console.log(`\nConfigured data modules: ${modules.length}`)
 if (process.exitCode) process.exit(process.exitCode)
 console.log('\nProject verification passed. This checks source and configuration; it is not a live end-to-end Supabase test.')

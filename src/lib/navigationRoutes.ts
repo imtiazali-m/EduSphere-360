@@ -5,7 +5,7 @@ import {
   getWorkspaceGroup,
   getWorkspaceItem,
 } from './institutionalCatalog'
-import { roleNavigationGroups } from './navigationCatalog'
+import { roleNavigationSections } from './navigationCatalog'
 
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
 
@@ -317,7 +317,8 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
   if (groupKey === 'library' && ['reading-records','reading-cards','student-reading-history'].includes(itemKey)) return 'library-reading:' + itemKey
   if (groupKey === 'library' && ['library-dashboard','book-management','book-catalogue','book-categories','book-registration','book-issue-and-returns','digital-library','learning-materials','resource-downloads','library-reports'].includes(itemKey)) return institutionalRoute(groupKey,itemKey)
   if (groupKey === 'inventory' && ['inventory-dashboard','items-management','item-catalogue','item-categories','stock-in','stock-out','stock-allocation','stock-adjustments','inventory-history','stock-reports'].includes(itemKey)) return institutionalRoute(groupKey,itemKey)
-  if (groupKey === 'transport' && ['transport-dashboard','vehicle-management','drivers-management','transport-routes','route-stops','student-transport-allocation','transport-fees','transport-assignments','vehicle-maintenance','transport-history','transport-reports'].includes(itemKey)) return institutionalRoute(groupKey,itemKey)
+  if (groupKey === 'transport' && itemKey === 'transport-attendance') return 'transport-attendance:register'
+   if (groupKey === 'transport' && ['transport-dashboard','vehicle-management','drivers-management','transport-routes','route-stops','student-transport-allocation','transport-fees','transport-assignments','vehicle-maintenance','transport-history','transport-reports'].includes(itemKey)) return institutionalRoute(groupKey,itemKey)
   if (groupKey === 'inventory') {
     const procurementPages = new Set(['suppliers','supplier-directory','purchase-records','purchase-requests','quotation-comparison','purchase-approvals','purchase-orders','goods-receipt','supplier-invoices','procurement-reports'])
     const cafeteriaPages = new Set(['cafeteria-dashboard','menu-price-list','daily-availability','sales-transactions','meal-plans','cafeteria-inventory','cafeteria-reports'])
@@ -392,6 +393,7 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
       'leave-balances':'care:leave-balances',
       'leave-reports':'care:leave-reports',
       'attendance-reports':'care:reports',
+      'attendance-alerts':'attendance:alerts',
       'student-attendance-reports':'care:reports-students',
       'teacher-attendance-reports':'care:reports-teachers',
       'staff-attendance-reports':'care:reports-staff',
@@ -471,6 +473,10 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
     return `fees:${view}`
   }
   if (groupKey === 'timetable') {
+    if (itemKey === 'teacher-availability') return 'academic:teacher-availability'
+    if (itemKey === 'class-coverage') return 'academic:class-coverage'
+    if (itemKey === 'engaged-classes') return 'academic:engaged-classes'
+    if (itemKey === 'substitution-management') return 'academic:class-coverage'
     if (itemKey === 'class-timetable') return 'timetable:classes'
     if (itemKey === 'teacher-timetable') return 'timetable:teachers'
     if (itemKey === 'room-timetable') return 'timetable:rooms'
@@ -511,6 +517,8 @@ function dedicatedRoute(groupKey: string, itemKey: string): string | undefined {
  */
 function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: string): string {
   const itemKey = slug(itemLabel)
+  if (groupKey === 'attendance' && itemKey === 'attendance-alerts') return 'attendance:alerts'
+  if (groupKey === 'timetable' && itemKey === 'substitution-management') return 'academic:class-coverage'
   const directDedicated = dedicatedRoute(groupKey,itemKey)
   const earlyDedicatedPrefixes = ['duplicate-detection:','helpdesk:','scheduled-reports:','asset-lifecycle:','payment-operations:','receipt-operations:','library-reading:','certificate-forms:','procurement:','cafeteria:','hostel:','messaging:','operations:certificates:','operations:visitors:','operations:facilities:']
   const linkedInstitutionalGroup = ['administration','library','inventory','transport','ai'].includes(groupKey) && Boolean(directDedicated?.startsWith('institutional:'))
@@ -551,7 +559,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     if (classTestViews[itemKey]) return 'institutional:examinations:' + classTestViews[itemKey]
   }
   const transportAttendanceRoutePrefix = 'transport-attendance:'
-  if (groupKey === 'transport' && itemKey === 'transport-attendance') return ['owner','admin','teacher'].includes(actorRole) ? transportAttendanceRoutePrefix + 'transport-attendance' : 'unavailable:transport:transport-attendance'
+  if (groupKey === 'transport' && itemKey === 'transport-attendance') return ['owner','admin','teacher'].includes(actorRole) ? transportAttendanceRoutePrefix + 'register' : 'unavailable:transport:transport-attendance'
   if (groupKey === 'integrations') {
     const views:Record<string,string> = {
       'integration-overview':'overview',
@@ -615,7 +623,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   }
   if (groupKey === 'backup' && itemKey === 'integration-status') return 'integration:overview'
   if (groupKey === 'backup') return 'data-management:' + itemKey
-  if (groupKey === 'timetable' && ['teacher-availability','substitution-management','timetable-publishing','class-coverage','engaged-classes'].includes(itemKey)) return 'unavailable:timetable:'+itemKey
+  if (groupKey === 'timetable' && itemKey === 'timetable-publishing') return 'unavailable:timetable:'+itemKey
   if (groupKey === 'students' && itemKey === 'student-data-export' && role && !['owner','admin'].includes(role)) {
     return 'unavailable:students:student-data-export'
   }
@@ -637,13 +645,21 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     if(stage7Routes[itemKey])return stage7Routes[itemKey]
   }
   if (groupKey === 'attendance' && itemKey === 'attendance-analytics') return 'reports:attendance'
-  if (groupKey === 'attendance' && itemKey === 'attendance-alerts') return 'unavailable:attendance:attendance-alerts'
   if (groupKey === 'certificates' && itemKey === 'form-builder') return 'reports:forms'
   if (groupKey === 'certificates' && itemKey === 'form-submissions') return 'reports:forms'
   if (groupKey === 'administration' && itemKey === 'document-access') return 'files'
   if (groupKey === 'question-bank' && itemKey === 'question-bank-import-and-export') return 'operations:question-bank:pool'
   if (groupKey === 'question-bank' && itemKey === 'question-paper-version-history') return 'operations:question-bank:papers'
-  if (groupKey === 'curriculum' && ['teaching-resources','learning-materials','resource-downloads','chapter-wise-learning-resources','learning-progress-tracking'].includes(itemKey)) return 'unavailable:curriculum:'+itemKey
+  if (groupKey === 'curriculum') {
+    const curriculumRoutes: Record<string,string> = {
+      'chapter-wise-learning-resources':'chapter-wise-learning-resources',
+      'teaching-resources':'teaching-resources',
+      'learning-materials':'study-materials',
+      'resource-downloads':'resource-downloads',
+      'learning-progress-tracking':'learning-progress-tracking',
+    }
+    if (curriculumRoutes[itemKey]) return 'academic:' + curriculumRoutes[itemKey]
+  }
   if (groupKey === 'behaviour') {
     const behaviourWindows:Record<string,string>={'behaviour-dashboard':'dashboard','behaviour-records':'register','positive-behaviour':'positive','disciplinary-incidents':'incidents','rewards-and-recognition':'recognition','warnings':'warnings','student-skills':'skills','co-curricular-activities':'activities','competency-tracking':'competencies','student-progress-history':'progress','behaviour-analytics':'analytics','downloadable-behaviour-reports':'downloads'}
     const view=behaviourWindows[itemKey]
@@ -651,10 +667,8 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   }
   if (groupKey === 'certificates' && ['experience-certificate','id-card-designer','certificate-templates','editable-document-templates','bulk-certificate-generation'].includes(itemKey)) return 'unavailable:certificates:'+itemKey
   if (groupKey === 'library' && ['reading-records','reading-cards','student-reading-history'].includes(itemKey)) return 'unavailable:library:'+itemKey
-  if (groupKey === 'transport' && itemKey === 'transport-attendance') return 'unavailable:transport:transport-attendance'
   if (groupKey === 'facilities' && ['room-reservations','facilities-reports'].includes(itemKey)) return 'unavailable:facilities:'+itemKey
   if (groupKey === 'visitors' && ['visitor-approvals','visitor-notifications','visitor-reports'].includes(itemKey)) return 'unavailable:visitors:'+itemKey
-  if (groupKey === 'examinations' && ['invigilation-management','automatic-checking'].includes(itemKey)) return 'unavailable:examinations:'+itemKey
   if (groupKey === 'examinations' && ['examination-programs','examination-timetable','question-bank','online-tests-and-quizzes','marks-entry','grades-and-grading-system','results-and-result-approval','report-cards','examination-reports'].includes(itemKey)) return 'institutional:examinations:' + itemKey
   if (groupKey === 'examinations' && itemKey === 'examination-rooms') return 'admin:rooms'
   if (groupKey === 'class-tests' && itemKey === 'test-questions') return 'operations:question-bank:pool'
@@ -695,6 +709,10 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
   // Preserve the actual requested timetable window before any legacy
   // module-root override can collapse class/teacher/room views into "week".
   if (groupKey === 'timetable') {
+    if (itemKey === 'teacher-availability') return 'academic:teacher-availability'
+    if (itemKey === 'class-coverage') return 'academic:class-coverage'
+    if (itemKey === 'engaged-classes') return 'academic:engaged-classes'
+    if (itemKey === 'substitution-management') return 'academic:class-coverage'
     if (itemKey === 'class-timetable') return 'timetable:classes'
     if (itemKey === 'teacher-timetable') return 'timetable:teachers'
     if (itemKey === 'room-timetable') return 'timetable:rooms'
@@ -745,16 +763,17 @@ export function getNavigationRoute(groupKey: string, itemLabel: string, role?: s
   const route = resolveNavigationRoute(groupKey,itemLabel,role)
   if (!route.startsWith('unavailable:')) return route
   const explicitlyUnavailable = new Set([
-    'attendance:attendance-alerts','timetable:substitution-management','timetable:timetable-publishing',
-    'examinations:automatic-checking','examinations:invigilation-management','transport:transport-attendance',
+    'timetable:timetable-publishing',
   ])
   if (explicitlyUnavailable.has(groupKey + ':' + slug(itemLabel))) return route
   const group = getWorkspaceGroup(groupKey)
   const item = getWorkspaceItem(groupKey,slug(itemLabel))
   const actorRole = role ?? 'owner'
   if (!group || !item || !group.dataModule || !group.roles.includes(actorRole as typeof group.roles[number])) return route
-  const visibleGroup = roleNavigationGroups(actorRole as Parameters<typeof roleNavigationGroups>[0]).find(candidate=>candidate.key===groupKey)
-  if (!visibleGroup?.items.includes(item.label)) return route
+  const visibleItem = roleNavigationSections(actorRole as Parameters<typeof roleNavigationSections>[0])
+    .flatMap(section=>section.groups)
+    .find(candidate=>candidate.sourceGroupKey===groupKey && candidate.items.some(menuItem=>menuItem.sourceLabel===item.label))
+  if (!visibleItem) return route
   return institutionalRoute(groupKey,item.key)
 }
 

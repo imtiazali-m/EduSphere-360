@@ -10,7 +10,7 @@ import {
   Sun, Moon, Type,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { roleNavigationGroups, roleNavigationSections } from '../lib/navigationAccess'
+import { roleNavigationSections } from '../lib/navigationAccess'
 import { getNavigationRoute } from '../lib/navigationRoutes'
 import { useAuth } from '../context/AuthContext'
 import { modulesForRole, roleLabels } from '../lib/modules'
@@ -214,7 +214,7 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
   const [sessionScope, setSessionScope] = useState('')
   const [classScope, setClassScope] = useState('')
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
-  const visibleGroups = useMemo(() => roleNavigationGroups(user!.role,careAreas), [user?.role,careAreas])
+  const visibleFunctionalSections = useMemo(() => roleNavigationSections(user!.role,careAreas).filter(section => section.key !== 'dashboard'), [user?.role,careAreas])
 
   useEffect(() => {
     let live = true
@@ -527,7 +527,7 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
       <section className="ed360-panel ed360-module-panel">
         <div className="ed360-panel-heading"><div><span className="ed360-panel-icon"><PieChart size={18}/></span><div><h2>Module Overview</h2><p>Records across your permitted workspaces.</p></div></div></div>
         <div className="ed360-module-content">
-          <div className="ed360-donut" style={{ background: donutBackground }}><div className="ed360-donut-center"><strong>{visibleGroups.length}</strong><span>Modules</span></div></div>
+          <div className="ed360-donut" style={{ background: donutBackground }}><div className="ed360-donut-center"><strong>{visibleFunctionalSections.length}</strong><span>Functional areas</span></div></div>
           <div className="ed360-module-legend">
             {moduleBreakdown.map(item => <div key={item.label}><i style={{ background: item.color }}/><span>{item.label}</span><strong>{loading ? '—' : modulePercent(item.count) + '%'}</strong></div>)}
           </div>
@@ -663,7 +663,6 @@ export function Dashboard({ onToast }: Props) {
   }, [activeNavigationTab.groupKey])
 
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
-  const visibleGroups = useMemo(() => roleNavigationGroups(user!.role), [user?.role])
   const visibleSections = useMemo(() => {
     const sections = roleNavigationSections(user!.role,stage7CareAreas)
     if (!user?.customAccessConfigured || user.role === 'owner') return sections
@@ -673,6 +672,15 @@ export function Dashboard({ onToast }: Props) {
       administration: ['administration','departments','campuses','settings','approvals','work_tasks','announcements'],
       backup: ['institutional_records'],
       'people-hr': ['students','employees','hr','payroll','certificates'],
+      'institution-config': ['administration','settings','approvals'],
+      'academic-sessions': ['academic_setup'],
+      'classes-sections': ['academic_setup','programs'],
+      'subjects': ['academic_setup','subjects'],
+      'curriculum': ['academic_setup','subjects','assignments'],
+      'timetable': ['timetable','academic_setup'],
+      'teaching': ['assignments','assignment_submissions'],
+      'students:people-hr': ['students'],
+      'people:people-hr': ['employees','hr','payroll','certificates'],
       attendance: ['attendance','employee_attendance'],
       behaviour: ['behaviour'],
       certificates: ['certificates'],
@@ -697,18 +705,21 @@ export function Dashboard({ onToast }: Props) {
     }
     return sections.map(section => ({
       ...section,
-      groups: section.groups.filter(group => group.key === 'dashboard' || (groupModules[group.key] ?? []).some(moduleKey => (grants[moduleKey] ?? []).includes('view'))),
+      groups: section.groups.filter(group => group.sourceGroupKey === 'dashboard' || (groupModules[group.key] ?? groupModules[group.sourceGroupKey] ?? []).some(moduleKey => (grants[moduleKey] ?? []).includes('view'))),
     })).filter(section => section.groups.length > 0)
   }, [user?.role,user?.customAccessConfigured,user?.customRolePermissions,stage7CareAreas])
   const searchResults = useMemo(() => {
     const query = searchText.trim().toLowerCase()
     if (!query) return []
-    const items = visibleGroups.flatMap(group => (group.key === 'dashboard' ? ['Dashboard'] : group.items).map(title => {
-      const itemKey = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-      return { title, group: group.label, groupKey: group.key, itemKey, route: getNavigationRoute(group.key, title, user!.role) }
-    }))
+    const items = visibleSections.flatMap(section => section.groups.flatMap(group => group.items.map(item => ({
+      title: item.label,
+      group: section.label || group.label,
+      groupKey: group.key,
+      itemKey: item.key,
+      route: getNavigationRoute(group.sourceGroupKey, item.sourceLabel, user!.role),
+    }))))
     return items.filter(item => item.route && `${item.title} ${item.group}`.toLowerCase().includes(query)).slice(0, 8)
-  }, [searchText, visibleGroups])
+  }, [searchText, visibleSections, user?.role])
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 820px)')
@@ -949,10 +960,9 @@ export function Dashboard({ onToast }: Props) {
     navigate(key, { parentId: activeTabId })
   }
 
-  function navigateCatalogPage(groupKey: string, title: string) {
-    const itemKey = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-    const route = getNavigationRoute(groupKey, title, user!.role)
-    navigate(route, { title, groupKey, itemKey })
+  function navigateCatalogPage(viewGroupKey: string, sourceGroupKey: string, item: { key: string; label: string; sourceLabel: string }) {
+    const route = getNavigationRoute(sourceGroupKey, item.sourceLabel, user!.role)
+    navigate(route, { title: item.label, groupKey: viewGroupKey, itemKey: item.key })
   }
 
   function selectSearchResult(result: { title: string; group: string; groupKey: string; itemKey: string; route?: string }) {
@@ -1001,14 +1011,14 @@ export function Dashboard({ onToast }: Props) {
                 }
               }}><span className="pro-nav-group-icon"><GroupIcon size={19}/></span><span className="pro-nav-group-name">{group.label}</span><ChevronRight className="pro-nav-chevron" size={17}/></button>
               {isExpanded && <div className="pro-nav-children">{group.items.map(item => {
-                const itemKey = item.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-                const route = getNavigationRoute(group.key, item, user!.role)
+                const itemKey = item.key
+                const route = getNavigationRoute(group.sourceGroupKey, item.sourceLabel, user!.role)
                 const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey
-                const ItemIcon = pageIcon(item, GroupIcon)
+                const ItemIcon = pageIcon(item.label, GroupIcon)
                 const unavailableGroupKey = route?.startsWith('unavailable:') ? route.slice('unavailable:'.length).split(':')[0] : ''
                 const genericPageAvailable = Boolean(unavailableGroupKey && getWorkspaceGroup(unavailableGroupKey)?.roles.includes(user!.role))
                 const connected = Boolean(route && (!route.startsWith('unavailable:') || genericPageAvailable))
-                return <button key={item} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={item} title={item} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(group.key, item)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{item}</span>{connected && <i className="pro-nav-connected" title="Connected workspace"/>}</button>
+                return <button key={item.key} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={item.label} title={item.label} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(group.key, group.sourceGroupKey, item)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{item.label}</span>{connected && <i className="pro-nav-connected" title="Connected workspace"/>}</button>
               })}</div>}
             </section>
           })}

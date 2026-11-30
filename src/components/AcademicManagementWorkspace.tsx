@@ -13,7 +13,7 @@ import type { AppRole } from '../lib/types'
 import '../styles/academic-management.css'
 
 type RowData = Record<string, any>
-type OptionSource = 'sessions' | 'classes' | 'subjects' | 'teachers' | 'rooms' | 'students' | 'assignments' | 'courses' | 'courseUnits' | 'curriculum' | 'programs' | 'activities'
+type OptionSource = 'sessions' | 'classes' | 'subjects' | 'teachers' | 'rooms' | 'students' | 'assignments' | 'courses' | 'courseUnits' | 'curriculum' | 'programs' | 'activities' | 'coverageEntries'
 type FieldSpec = {
   key: string
   label: string
@@ -360,16 +360,134 @@ const academicSections: AcademicSection[] = [
   },
 ]
 
+const curriculumTemplate = academicSections.find(section => section.key === 'curriculum')!
+const studyMaterialsTemplate = academicSections.find(section => section.key === 'study-materials')!
+const learningProgressTemplate = academicSections.find(section => section.key === 'learning-progress')!
+const studyMaterialMode = studyMaterialsTemplate.modes[0]!
+
+academicSections.push(
+  {
+    ...curriculumTemplate,
+    key: 'chapter-wise-learning-resources',
+    title: 'Chapter-wise Learning Resources',
+    short: 'Chapters',
+    description: 'Maintain the college syllabus as ordered chapters and units, with objectives, outcomes, resource links and coverage status.',
+  },
+  {
+    ...studyMaterialsTemplate,
+    key: 'teaching-resources',
+    title: 'Teaching Resources',
+    short: 'Resources',
+    description: 'Prepare and publish teacher-provided PDFs, notes, presentations, videos and external learning links.',
+    modes: [{ ...studyMaterialMode, key: 'teaching-resources', title: 'Teaching resources' }],
+  },
+  {
+    ...studyMaterialsTemplate,
+    key: 'resource-downloads',
+    title: 'Resource Downloads',
+    short: 'Downloads',
+    description: 'Browse and open learning resources already shared with your permitted classes. This view does not create or publish files.',
+    modes: [{
+      ...studyMaterialMode,
+      key: 'resource-downloads',
+      title: 'Available downloads',
+      description: 'Open published files and external resources shared with your permitted class audience.',
+      writeRoles: [],
+      fields: [
+        f('class_id','Class / section','select',false,'classes'),
+        f('subject_id','Subject','select',false,'subjects'),
+      ],
+    }],
+  },
+  {
+    key: 'teacher-availability',
+    title: 'Teacher Availability',
+    short: 'Availability',
+    description: 'View each teacher’s scheduled periods from the saved timetable. Free periods are not inferred where a period schedule has not been configured.',
+    icon: Clock3,
+    modes: [{
+      key: 'scheduled-periods',
+      title: 'Scheduled teaching periods',
+      table: 'timetable_entries',
+      description: 'Scheduled periods derived from the institution timetable. Teacher accounts are limited to their own schedule.',
+      writeRoles: [],
+      fields: [f('teacher_id','Teacher','select',false,'teachers')],
+      columns: [
+        c('teacher_name','Teacher'),c('weekday','Day'),c('period_label','Period'),
+        c('start_time','Starts'),c('end_time','Ends'),c('class_name','Class'),
+        c('subject','Subject'),c('room','Room'),c('status','Publication'),
+      ],
+    }],
+  },
+  {
+    key: 'class-coverage',
+    title: 'Class Coverage',
+    short: 'Coverage',
+    description: 'Assign and review substitute-teacher coverage for a saved timetable period. Teachers can see coverage assigned to or originating from them.',
+    icon: Users,
+    modes: [{
+      key: 'coverage-assignments',
+      title: 'Substitute coverage assignments',
+      table: 'class_coverage_assignments',
+      description: 'Create coverage against a saved timetable entry. Original teacher, class, subject and period are copied from that entry.',
+      writeRoles: admins,
+      fields: [
+        f('timetable_entry_id','Scheduled class / period','select',true,'coverageEntries'),
+        f('coverage_date','Coverage date','date',true),
+        f('substitute_teacher_id','Substitute teacher','select',false,'teachers'),
+        f('status','Coverage status','select',true,undefined,select(['unassigned','assigned','published','completed','cancelled'])),
+        f('notes','Coverage notes','textarea'),
+      ],
+      columns: [
+        c('coverage_date','Date'),c('class_name','Class'),c('subject','Subject'),
+        c('period_label','Period'),c('original_teacher_id','Original teacher','teachers'),
+        c('substitute_teacher_id','Substitute teacher','teachers'),c('status','Status'),
+      ],
+    }],
+  },
+  {
+    key: 'engaged-classes',
+    title: 'Engaged Classes',
+    short: 'Class Schedule',
+    description: 'Review scheduled class periods and the teachers, subjects and rooms assigned. This is a timetable view, not an attendance or live-presence tracker.',
+    icon: GraduationCap,
+    modes: [{
+      key: 'scheduled-classes',
+      title: 'Scheduled class periods',
+      table: 'timetable_entries',
+      description: 'Class engagements derived from the approved timetable. Teacher accounts are limited to their own scheduled periods.',
+      writeRoles: [],
+      fields: [
+        f('class_id','Class / section','select',false,'classes'),
+        f('teacher_id','Teacher','select',false,'teachers'),
+      ],
+      columns: [
+        c('class_name','Class'),c('weekday','Day'),c('period_label','Period'),
+        c('start_time','Starts'),c('end_time','Ends'),c('subject','Subject'),
+        c('teacher_name','Teacher'),c('room','Room'),c('status','Publication'),
+      ],
+    }],
+  },
+  {
+    ...learningProgressTemplate,
+    key: 'learning-progress-tracking',
+    title: 'Learning Progress Tracking',
+    short: 'Progress',
+    description: 'Record syllabus progress, learning outcomes, assessment evidence and support interventions for linked students.',
+  },
+)
+
 const sourceTables: Record<OptionSource, string> = {
   sessions: 'academic_sessions', classes: 'classes', subjects: 'subjects', teachers: 'teachers',
   rooms: 'rooms', students: 'students', assignments: 'assignments', courses: 'learning_courses',
-  courseUnits: 'learning_course_units', curriculum: 'curriculum_units', programs: 'programs', activities: 'classroom_activities',
+  courseUnits: 'learning_course_units', curriculum: 'curriculum_units', programs: 'programs', activities: 'classroom_activities', coverageEntries: 'timetable_entries',
 }
 const displayName = (row: RowData): string => {
-  const name = row.name ?? row.session_name ?? row.title ?? row.full_name ?? row.term_name ?? row.subject_code ?? row.employee_no ?? row.code ?? row.id
+  const name = row.name ?? row.session_name ?? row.title ?? row.full_name ?? row.term_name ?? row.subject_code ?? row.employee_no ?? row.code ?? row.class_name ?? row.id
   const tail = row.section ? ' · ' + row.section : ''
   const extra = row.admission_no ? ' · ' + row.admission_no : row.employee_no ? ' · ' + row.employee_no : ''
-  return String(name ?? 'Unnamed record') + tail + extra
+  const schedule = row.weekday ? ' · ' + row.weekday + (row.period_label ? ' / ' + row.period_label : '') : ''
+  return String(name ?? row.class_name ?? 'Unnamed record') + tail + extra + schedule
 }
 const normalDate = () => {
   const now = new Date()
@@ -548,6 +666,20 @@ export function AcademicManagementWorkspace({ initialWindow = 'academic-sessions
       payload.teacher_name = teacher?.full_name ?? editing?.teacher_name ?? ''
       payload.room = room?.name ?? editing?.room ?? ''
     }
+    if (activeMode.table === 'class_coverage_assignments') {
+      const scheduledEntry = resolveOption('coverageEntries', payload.timetable_entry_id)
+      if (!scheduledEntry) throw new Error('Choose a valid saved timetable period before assigning cover.')
+      payload.original_teacher_id = scheduledEntry.teacher_id
+      payload.class_name = scheduledEntry.class_name
+      payload.subject = scheduledEntry.subject
+      payload.period_label = scheduledEntry.period_label || [scheduledEntry.start_time, scheduledEntry.end_time].filter(Boolean).join('–')
+      if (!payload.original_teacher_id) throw new Error('The selected timetable period has no original teacher assigned.')
+      if (payload.status === 'assigned' || payload.status === 'published') {
+        if (!payload.substitute_teacher_id) throw new Error('Select a substitute teacher before assigning or publishing coverage.')
+      }
+      payload.assigned_by = user?.id
+      if (payload.status === 'published') payload.published_at = new Date().toISOString()
+    }
     if (activeMode.table === 'assignments') {
       const cls = resolveOption('classes', payload.class_id)
       const subject = resolveOption('subjects', payload.subject_id)
@@ -614,6 +746,23 @@ export function AcademicManagementWorkspace({ initialWindow = 'academic-sessions
         const assignment=resolveOption('assignments',payload.assignment_id)
         if(assignment?.points!==undefined&&Number(payload.marks_obtained)>Number(assignment.points))throw new Error('Marks awarded cannot exceed the assignment maximum of '+assignment.points+'.')
       }
+      if(activeMode.table==='class_coverage_assignments'){
+        const scheduledEntry=resolveOption('coverageEntries',payload.timetable_entry_id)
+        if(!scheduledEntry)throw new Error('Choose a valid timetable period before saving coverage.')
+        let duplicateQuery=supabase.from('class_coverage_assignments').select('id').eq('institution_id',user.institutionId).eq('timetable_entry_id',scheduledEntry.id).eq('coverage_date',String(payload.coverage_date)).neq('status','cancelled').limit(1)
+        if(editing)duplicateQuery=duplicateQuery.neq('id',String(editing.id))
+        const {data:duplicate,error:duplicateError}=await duplicateQuery
+        if(duplicateError)throw duplicateError
+        if((duplicate??[]).length)throw new Error('A coverage record already exists for this timetable period and date. Edit that record instead.')
+        if(payload.substitute_teacher_id){
+          if(String(payload.substitute_teacher_id)===String(scheduledEntry.teacher_id))throw new Error('The original teacher cannot be assigned as their own substitute.')
+          let conflictQuery=supabase.from('timetable_entries').select('id,class_name,weekday,start_time,end_time').eq('institution_id',user.institutionId).eq('teacher_id',String(payload.substitute_teacher_id)).ilike('weekday',String(scheduledEntry.weekday)).lt('start_time',String(scheduledEntry.end_time)).gt('end_time',String(scheduledEntry.start_time)).limit(1)
+          if(scheduledEntry.academic_session_id)conflictQuery=conflictQuery.or(`academic_session_id.eq.${String(scheduledEntry.academic_session_id)},academic_session_id.is.null`)
+          const {data:teacherConflicts,error:teacherConflictError}=await conflictQuery
+          if(teacherConflictError)throw teacherConflictError
+          if((teacherConflicts??[]).length)throw new Error('The selected substitute already has a timetable commitment during this period.')
+        }
+      }
       if(activeMode.table==='timetable_entries'){
         if(String(payload.end_time??'')<=String(payload.start_time??''))throw new Error('The period end time must be later than its start time.')
         let conflictQuery=supabase.from('timetable_entries').select('id,class_name,teacher_name,room,academic_session_id,start_time,end_time').eq('institution_id',user.institutionId).ilike('weekday',String(payload.weekday)).lt('start_time',String(payload.end_time)).gt('end_time',String(payload.start_time))
@@ -674,8 +823,14 @@ export function AcademicManagementWorkspace({ initialWindow = 'academic-sessions
     } finally { setSaving(false) }
   }
 
+  function canDeleteRow(row: RowData) {
+    if (!user) return false
+    if (admins.includes(user.role)) return true
+    return user.role === 'teacher' && activeMode.table === 'curriculum_units' && String(row.created_by ?? '') === String(user.id)
+  }
+
   async function deleteRecord(row: RowData) {
-    if (!supabase || !user || !canCreate) return
+    if (!supabase || !user || !canDeleteRow(row)) return
     if (!window.confirm('Delete this record? This action cannot be undone.')) return
     try {
       const { error } = await supabase.from(activeMode.table).delete().eq('id', row.id).eq('institution_id', user.institutionId)
@@ -719,11 +874,18 @@ export function AcademicManagementWorkspace({ initialWindow = 'academic-sessions
     } finally { setPreferenceLoading(false) }
   }
 
+  const roleScopedRows = useMemo(() => {
+    if (user?.role !== 'teacher' || !['teacher-availability','engaged-classes'].includes(section.key)) return rows
+    const teacher = (references.teachers ?? []).find(item => String(item.user_id ?? '') === String(user.id))
+    if (teacher?.id) return rows.filter(row => String(row.teacher_id ?? '') === String(teacher.id))
+    return rows.filter(row => String(row.teacher_name ?? '').trim().toLowerCase() === String(user.fullName ?? '').trim().toLowerCase())
+  }, [rows, references.teachers, section.key, user?.id, user?.role, user?.fullName])
+
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return rows
-    return rows.filter(row => Object.values(row).some(value => String(value ?? '').toLowerCase().includes(term)))
-  }, [rows, search])
+    if (!term) return roleScopedRows
+    return roleScopedRows.filter(row => Object.values(row).some(value => String(value ?? '').toLowerCase().includes(term)))
+  }, [roleScopedRows, search])
 
   const activeSortColumn=activeMode.columns.find(column=>column.key===sortKey)??activeMode.columns[0]
   const activeSortKey=activeSortColumn?.key??'created_at'
@@ -861,7 +1023,7 @@ export function AcademicManagementWorkspace({ initialWindow = 'academic-sessions
                   <td className="ed360-academic-row-actions">
                     {activeMode.table === 'study_materials' && (row.storage_path || row.external_url) ? <button type="button" aria-label="Open learning resource" title="Open resource" onClick={() => void openMaterial(row)}><ExternalLink size={15}/></button> : null}
                     {canEditRow() ? <button type="button" aria-label="Edit record" title="Edit record" onClick={() => openEdit(row)}><Pencil size={15}/></button> : null}
-                    {canCreate && admins.includes(user?.role as AppRole) ? <button type="button" className="danger" aria-label="Delete record" title="Delete record" onClick={() => void deleteRecord(row)}><Trash2 size={15}/></button> : null}
+                    {canDeleteRow(row) ? <button type="button" className="danger" aria-label="Delete record" title="Delete record" onClick={() => void deleteRecord(row)}><Trash2 size={15}/></button> : null}
                   </td>
                 </tr>)}
                 {!filteredRows.length ? <tr><td colSpan={activeMode.columns.length+1} className="ed360-academic-empty">
