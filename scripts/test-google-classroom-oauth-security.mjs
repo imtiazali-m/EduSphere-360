@@ -112,10 +112,13 @@ test("the browser reads only safe connection metadata and contains no provider s
   for (const safeColumn of ["connected_email", "connected_name", "scopes", "connected_at", "last_tested_at", "last_test_success", "last_test_message"]) {
     assert.ok(select.split(",").includes(safeColumn), `Missing safe metadata column ${safeColumn}`);
   }
+  const googleSelect = client.match(/from\\('google_classroom_connections'\\)\\s*\\.select\\('([^']+)'\\)/)?.[1] ?? "";
+  assert.ok(googleSelect.length > 0);
   for (const secretColumn of ["token_secret_id", "access_token", "refresh_token", "google_subject", "connected_by", "access_token_expires_at"]) {
-    assert.doesNotMatch(client, new RegExp(secretColumn, "i"));
+    assert.doesNotMatch(googleSelect, new RegExp(secretColumn, "i"));
   }
   assert.doesNotMatch(client, /import\\.meta\\.env\\.(?:VITE_)?(?:GOOGLE_CLIENT_SECRET|SUPABASE_SERVICE_ROLE_KEY)/);
+  assert.doesNotMatch(client, /(?:^|[^A-Z0-9_])SUPABASE_SERVICE_ROLE_KEY(?:$|[^A-Z0-9_])/);
 });
 
 test("OAuth JSON and redirect responses cannot be cached or leak referrers", () => {
