@@ -191,3 +191,61 @@ The migration version mismatch is now isolated in [PR #20](https://github.com/im
 5. Stabilize employee work-task identity with a safe backfill and compatible RLS transition.
 6. Update the archived QA/rebuild reports so they no longer describe the current live schema as 36 tables/six migrations or state that the GitHub build workflow has never run.
 7. Plan offline support as a separately scoped, threat-modelled milestone.
+
+
+## Engineering assurance checkpoint — 30 November 2026 (Asia/Karachi)
+
+**Current main:** `90f687c8a4fe48ef7772bfd35db06fa2faff67ea` (confirmed identical to `main`).  
+**Live Supabase:** `edusphere360-dev` / `osqhgsqrqhollxxtwrgy`, ACTIVE_HEALTHY, PostgreSQL 17.11.  
+**Remote migration ledger:** 98 applied versions; latest `20261129101222_gidc_google_classroom_oauth_connections`.  
+**Live public schema:** 168 base tables; RLS enabled on all 168; 65 public SECURITY DEFINER functions.  
+**Scope:** read-only GitHub/Supabase assurance plus an isolated source-only OAuth response-hardening PR. No live database or production service changes.
+
+### Current parallel PR graph and exact-head CI
+
+Thirteen PRs were open at this checkpoint. No submitted reviews or inline review threads were returned for the 13 open PRs.
+
+- **#97** (`feature/14-functional-menu-reorganization-20261129`) is 51 commits ahead and 1 behind main. Exact head `3a6a4a84618110bf889664755cc2f2e3d8458dc9`: all three GitHub Actions workflows passed (runs [46246417458](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46246417458), [46246417066](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46246417066), [46246417021](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46246417021)).
+- **#98** (`feat/complete-98-unavailable-workspaces`) is 255 commits ahead and 133 behind main. Exact head `1b46f65e3a11a2c4a1ec9c9d2b6e047af4f0de52`: all three GitHub Actions workflows failed (runs [43448902306](https://github.com/imtiazali-m/EduSphere-360/actions/runs/43448902306), [43448902054](https://github.com/imtiazali-m/EduSphere-360/actions/runs/43448902054), [43448902264](https://github.com/imtiazali-m/EduSphere-360/actions/runs/43448902264)). It diverges from #97 and shares route-audit, verifier, Dashboard and navigation-route files. Do not treat the two branches as a linear stack; review #97 first and port only the unique specialist-workspace work from #98 after rebase.
+- **#95** exact head `285520734bb859637f7dd2ee927bbf3331f535dc`: migration-ledger, attendance ACL and full project workflows passed (runs [45118549868](https://github.com/imtiazali-m/EduSphere-360/actions/runs/45118549868), [45118549927](https://github.com/imtiazali-m/EduSphere-360/actions/runs/45118549927), [45118549861](https://github.com/imtiazali-m/EduSphere-360/actions/runs/45118549861)).
+- **#96** exact head `3c7741ba7e91606fbfb21527cc80a132ab1f97b6`: migration-ledger and full project workflows passed (runs [45120642446](https://github.com/imtiazali-m/EduSphere-360/actions/runs/45120642446), [45120642301](https://github.com/imtiazali-m/EduSphere-360/actions/runs/45120642301)). It is three commits ahead of #95 and remains dependent on #95.
+- **#61 → #62** remains a stacked security sequence; #62 is 39 commits ahead of #61. Their exact branch-head workflows all passed, but both branches are 164 commits behind main. The proposed migration versions `20261112000100`–`20261112000400` are absent from the current remote ledger and are historical; they must be re-versioned only after full reconciliation.
+- **#84 and #85** both pass their exact-head GitHub Actions workflows but diverge from each other and are 32 commits behind main. Both modify `.github/workflows/cloudflare-pages-release.yml`; integrate that workflow once after rebasing both. #84's `20261115060000` attendance-device migration is absent from remote history and must not be replayed.
+- **#72** exact head `7f4235164b4bbd64497c51595ab594dd57e0d0c2`: three workflows failed; branch is 131 commits behind main and overlaps #65's workspace/navigation files.
+- **#79** exact head `508c82a2d2918037e84bd683a99cbe4bbc2a3189`: three workflows failed; branch is 68 commits behind main and overlaps #82's AI, Stage 7 and navigation work.
+- **#82** exact head `b52432780e08042799a6c84f9c4ea33bd87c79e8`: three GitHub Actions workflows passed; branch is 45 commits behind main. Its Vercel preview was separately blocked by the free daily deployment cap.
+- **#65** exact head `99f881cea9a0c7aebf7a1cfdd34b2635d59dfb65`: three GitHub Actions workflows passed; branch is 30 commits behind main. Its older Vercel preview failure is not a GitHub Actions source/build failure.
+- **#69** exact head `f54cadb6d068b3bf401e2d0a3905e2c9791e3065`: three GitHub Actions workflows passed; branch is 131 commits behind main. Prior preview evidence records a Cloudflare HTTP 503 and the redesign was subsequently integrated through #70; compare unique changes before further work.
+- **#85** exact head `c19716c5f32498895b23bd4c5a729211d712ba26`: three GitHub Actions workflows passed; the 24 restored migration files were previously reconciled as already present remotely. Vercel preview quota remains a separate limitation.
+
+GitHub's current main combined status exposes a Vercel failure caused by the free daily deployment cap. The available commit-workflow endpoint only returns PR-triggered runs, so it did not provide a main push-run list in this check. Do not describe main's latest workflow as green based on PR runs.
+
+### Fresh live Supabase security evidence
+
+- `public.institutional_records` still grants SELECT to both `anon` and `authenticated`; authenticated column SELECT remains available for `approval_status`, `reviewed_by`, `reviewed_at` and `review_notes`. Its RLS SELECT policy permits selected student/parent portal rows. RLS filters rows, not columns. This is a confirmed Data API confidentiality release blocker; PR #61 is not yet validated or merged.
+- `record_student_attendance_scan(...)` remains anon-executable as a SECURITY DEFINER RPC. PR #95's proposed `20261123100000` ACL migration is now older than the remote latest `20261129101222`; do not apply it under its current timestamp. Reconcile and re-version before any approved development-branch test.
+- Supabase Security Advisor: 1 anon-executable SECURITY DEFINER function, 45 authenticated-executable SECURITY DEFINER functions, leaked-password protection disabled, and one informational RLS-enabled/no-policy finding for service-role-only `platform_setup_control`.
+- Performance Advisor snapshot: 304 unindexed foreign keys, 26 RLS init-plan findings, 136 unused-index notices and 39 multiple-permissive-policy findings. These require workload/authorization review, not bulk changes.
+- The 29 November Google Classroom OAuth migration is present in the 98-version remote ledger. The live `google-classroom-oauth` Edge Function is ACTIVE v2 with gateway JWT verification disabled as designed for the Google callback; its deployed `index.ts` matched main byte-for-byte. Every browser POST action performs its own Supabase JWT lookup and active owner/admin membership check. The live connection table exposes only safe metadata columns; OAuth state and token columns remain unavailable to browser roles. This verifies source/deployment parity, not a completed Google OAuth user authorization or Classroom API test.
+- The main migration README still contains the earlier statement that `20261115060000_attendance_device_event_review_approval` was applied; the current remote ledger does not contain that version. PR #96 carries the correction, but it is not merged. Do not replay or describe that migration as applied.
+
+### New isolated engineering work
+
+Branch `security/google-classroom-oauth-response-headers-20261130` is based on the exact current main SHA. The change adds `Cache-Control: no-store`, `Pragma: no-cache`, `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff` to OAuth JSON and redirect responses, plus static regression coverage for the callback's manual authentication, all seven app roles, cross-institution binding, one-time state/PKCE, Google identity validation, read-only scopes and Vault-only token boundary. A dedicated GitHub Actions workflow runs these tests. These tests are static source-contract checks, not authenticated E2E.
+
+### Release gates still open
+
+Seven-role authenticated acceptance and cross-institution denials; student admission save/photo/guardian/refresh persistence; teacher employee-account linking and live function parity; fee partial/full/receipt/overpayment/date/non-finance journeys; attendance/assessment/result-publication journeys; review-metadata API confidentiality migration; leaked-password protection; manual review of all 65 SECURITY DEFINER functions; provider-backed messaging/payments/device attendance and real backup/restore; responsive/accessibility/keyboard acceptance; EduSphere Cloudflare production smoke test and rollback record.
+
+No disposable identities or two-institution authenticated test fixtures were available. No production data was used. The selected product baseline remains online-only; offline synchronization is not implemented.
+
+**Safety:** No main commits, PR merges, force-pushes, live Supabase DDL/grant/policy changes, Auth/data/storage mutations, Edge Function deployments or Cloudflare production deployments were performed in this checkpoint.
+
+
+### PR #100 final verification — 30 November 2026
+
+- [PR #100 — OAuth response caching and security regression hardening](https://github.com/imtiazali-m/EduSphere-360/pull/100) is a draft based directly on `main@90f687c8a4fe48ef7772bfd35db06fa2faff67ea`; branch comparison: 9 commits ahead, 0 behind. GitHub reports the PR mergeable, but it remains draft/unmerged.
+- Code-bearing head `5fe2b0e42a29178df4526dbc37f37e93b6bc253a` passed all four exact-head Actions: OAuth security contract [46362727968](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46362727968) (9/9); workspace privacy [46362727975](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46362727975); display preferences [46362727918](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46362727918); full project source/build/public responsive browser checks [46362727917](https://github.com/imtiazali-m/EduSphere-360/actions/runs/46362727917).
+- Vercel preview status succeeded. The EduSphere production deployment job was skipped. No Cloudflare production smoke test, authenticated seven-role E2E, Google consent or Classroom provider test occurred.
+- Two early OAuth regression attempts failed on over-broad/brittle client-source assertions; those assertions were narrowed to the actual Google connection projection. The final 9/9 run above passed.
+- The change is source-only: no SQL, live grants, RLS, Auth users/data, Storage, Edge Function deployment or production release changed. The active deployed Google OAuth Edge Function remains v2 and still matches the unmodified main source; the new response headers are not live until separately reviewed and deployed.
