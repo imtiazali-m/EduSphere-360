@@ -45,16 +45,21 @@ const publicPages = [
   ['home','Government Islamia Degree College Badin'],
   ['about','About the college'],
   ['academics','Academics'],
+  ['admissions','Admissions'],
   ['principal','Principal'],
   ['faculty','Faculty directory'],
   ['departments','Departments'],
   ['campus','Campus & facilities'],
+  ['facilities','Facilities'],
   ['student-life','Student life'],
   ['events','Events & achievements'],
   ['content','News & announcements'],
   ['gallery','College gallery'],
   ['emagazine','E-magazine'],
   ['contact','Contact & location'],
+  ['student-registration','Student registration'],
+  ['portal-login','Portal login'],
+  ['privacy','Privacy & information use'],
 ]
 
 async function inspectViewport({name,width,height}) {
@@ -131,6 +136,10 @@ async function inspectViewport({name,width,height}) {
     assert.match(imageResponse.headers()['content-type']??'',/image\/webp/i,`${name}: the Events image asset is not served as WebP`)
 
     await page.locator('.gidc-public-login').click()
+    await page.locator('.gidc-public-portal-grid').waitFor({state:'visible'})
+    assert.equal(await page.locator('.gidc-public-portal-grid button').count(),6,
+      `${name}: public portal is missing an account route`)
+    await page.getByRole('button',{name:/Management/}).click()
     await page.locator('.gidc-login-page').waitFor({state:'visible'})
     await page.locator('.es-auth-form').first().waitFor({state:'visible'})
     assert.equal(await page.locator('.gidc-login-page .es-auth-brand-crest img').getAttribute('src'),'/gidc-badin-official-logo.svg',
@@ -176,7 +185,7 @@ async function inspectViewport({name,width,height}) {
     await assertNoHorizontalOverflow(page,`${name} password-reset screen`)
 
     assert.deepEqual(pageErrors,[],`${name}: uncaught browser errors: ${pageErrors.join('; ')}`)
-    console.log(`PASS ${name} (${width}x${height}): 13 public pages, Events image, mobile navigation, role-based login and responsive overflow`)
+    console.log(`PASS ${name} (${width}x${height}): 18 public pages, Events image, mobile navigation, role-based login and responsive overflow`)
   } finally {
     await context.close()
   }
