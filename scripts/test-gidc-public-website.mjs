@@ -69,6 +69,10 @@ test('saving a private draft does not update the public institution settings row
   assert.match(saveMigration, /if p_make_public then[\s\S]*?update public\.institution_settings/)
   assert.match(manager, /Save draft privately/)
   assert.match(manager, /The current public website remains unchanged/)
+  assert.match(manager, /function unpublishWebsite/)
+  assert.match(manager, /persistWebsiteContent\(content, false, 'unpublish'\)/)
+  assert.match(saveMigration, /unpublish/)
+
 })
 
 test('version history supports version comparison and confirmed restoration', () => {
