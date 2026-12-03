@@ -4,3 +4,10 @@ Files here are for review. They are deliberately outside `supabase/migrations/` 
 Before applying any file: take a Supabase backup, read the SQL, and run it in the Supabase SQL editor
 on a copy/branch first. The frontend has no screen for these features until the tables exist and the
 screens are added in a later release.
+
+
+## GIDC public-media limits proposal (P003)
+
+`P003_gidc_public_media_limits.sql` proposes a 20 MiB per-object cap and an allowlist of JPEG, PNG and WebP for `gidc-public-media`. It preserves the bucket's public read visibility and existing owner/admin Storage policies. It checks current object metadata before applying.
+
+**Not applied.** Before use, align every public-site uploader to the same MIME allowlist, run it in a non-production project, verify allowed/blocked upload, replacement, read and delete behavior, and retain a rollback record. Existing public media remains untouched until that test and a backup/restore gate have passed.
