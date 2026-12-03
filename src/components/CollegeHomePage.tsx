@@ -3,7 +3,7 @@ import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ExternalLink,
   Facebook, FileText, GraduationCap, Landmark, Mail, MapPin, Menu,
   Newspaper, Phone, School, ShieldCheck, Users, X, Microscope, Image as ImageIcon,
-  Building2, Award, BookMarked, Compass,
+  Building2, Award, BookMarked,
 } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { AppRole } from '../lib/types'
