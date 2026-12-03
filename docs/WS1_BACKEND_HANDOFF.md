@@ -50,6 +50,7 @@ Before every migration: inspect current applied history; identify dependencies; 
 - Read-only data integrity checks found no sampled duplicate admission numbers, duplicate guardian links, duplicate fee receipt numbers, orphan invoice/payment/allocation references, orphan attendance/results/placements/documents, or missing admission numbers. Only 4 student rows exist; this is not a load or capacity test.
 - Read-only authenticated SQL role simulations were completed for the three active existing memberships (owner, admin, student) using JWT claim settings in rolled-back transactions. Owner/admin each saw 2 students, 1 invoice, 1 payment, 2 attendance rows, 1 result and 6 teachers in their current visible institution scope. Student saw 1 linked student row and no invoices, payments, attendance, results or teachers. This confirms selected SELECT scopes only; it does not test HTTP/PostgREST or writes.
 - No teacher user is linked to the current teacher records, no guardian link/user exists, and no active accountant or examination-officer membership exists. Do not fabricate production identities to complete the matrix; use non-production accounts for the remaining four roles and for INSERT/UPDATE/DELETE tests.
+- **New P0 finance gap:** both live `record_fee_payment` overloads lock invoice rows and enforce the outstanding balance, but neither has a stable request idempotency key; `fee_payments` has no unique non-empty transaction-reference or request-key constraint. A client retry on a partially paid invoice can create another payment while balance remains. Current sample has one payment and no non-empty/duplicate transaction references, so no duplicate is currently observed. Remediation design: `docs/finance/GIDC_FEE_PAYMENT_IDEMPOTENCY_REMEDIATION.md`. Do not sign off duplicate-payment prevention until the RPC, frontend key persistence, unique constraints and concurrent retry tests are implemented in a safe non-production environment.
 - Anonymous SQL-role simulation allows only the selected public columns for site settings, published announcements and published faculty; student, guardian, fee and private teacher contact data were denied. Public faculty profile count is currently zero although six GIDC staff records are active.
 - Remote ledger: 105 applied versions. Current main: 103 migration SQL files (92 timestamped, 11 legacy). 80 exact version-prefix matches + 11 normalized-name matches; 14 remote-applied versions lack a matching source file on main; one timestamped local file has no remote version/name match. A recovery pass located three earlier November 14 applied migrations on `integration/college-operations-2026-11-14`; their original SQL is archived outside the CLI migration directory under `docs/recovered-applied-migrations/`. Seven earlier November 14 remote-applied migration sources remain unresolved. Three website-content migrations are on `feat/gidc-public-website-portal`; the student/guardian portal migration is on `auth-family-portal` with a version mismatch; the verified-portal-claim source exists by name on main but also has a version mismatch.
 - Supabase quotes $0.01344/hour for a development branch; no branch was created under the zero-budget constraint.
@@ -83,12 +84,13 @@ Nine functions are ACTIVE. `portal-access` is v3 with `verify_jwt=true`; the dep
 ### Safe hardening queue
 
 1. Recover the remaining seven earlier November 14 migration sources; record content hashes/owners, original PR and exact applied-version mapping. Do not move archived files into `supabase/migrations` until version mapping is confirmed.
-2. Configure and verify encrypted database and Storage exports to an approved off-site destination; restore into an isolated non-production target and record evidence.
-3. Test Storage and public/private RLS behavior using real HTTP/API clients and the actual roles.
-4. Propose a bounded MIME/size policy for `gidc-public-media` that matches all current uploader types; test upload, overwrite, read and delete in non-production.
-5. Enable Auth leaked-password protection after coordinating sign-in regression testing.
-6. Tune the 27 RLS init-plan findings and 39 permissive-policy warnings only after policy-semantic and EXPLAIN review; do not bulk rewrite security logic.
-7. Execute synthetic admissions, attendance, examination, finance and concurrency tests outside production.
+2. **P0 — payment idempotency:** implement the contract in `docs/finance/GIDC_FEE_PAYMENT_IDEMPOTENCY_REMEDIATION.md`; use a persistent request key, institution-scoped unique guard, legacy-overload reconciliation, and concurrency/retry tests. No production payment schema change before backup and non-production tests.
+3. Configure and verify encrypted database and Storage exports to an approved off-site destination; restore into an isolated non-production target and record evidence.
+4. Test Storage and public/private RLS behavior using real HTTP/API clients and the actual roles.
+5. Propose a bounded MIME/size policy for `gidc-public-media` that matches all current uploader types; test upload, overwrite, read and delete in non-production.
+6. Enable Auth leaked-password protection after coordinating sign-in regression testing.
+7. Tune the 27 RLS init-plan findings and 39 permissive-policy warnings only after policy-semantic and EXPLAIN review; do not bulk rewrite security logic.
+8. Execute synthetic admissions, attendance, examination, finance and concurrency tests outside production.
 
 ### WS1 artefacts added in this refresh
 
