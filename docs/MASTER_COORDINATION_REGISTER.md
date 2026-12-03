@@ -118,7 +118,11 @@ A specialist may request a change to a coordinator-controlled file through a PR 
 
 Branch creation is complete; no specialist implementation, PR or acceptance is implied.
 
-### 4.2 Existing open PRs requiring coordination
+### 4.2 Coordinator register PR
+
+The initial register is submitted for review as draft PR #101: https://github.com/imtiazali-m/EduSphere-360/pull/101. It is documentation-only and targets main. Keep it draft until owners review the scope and evidence.
+
+### 4.3 Existing open PRs requiring coordination
 
 The repository already has open GIDC/platform PRs. They must be reviewed before duplicating their work:
 - PR #98: 14 functional menu reorganization. It changes navigationCatalog.ts and navigationRoutes.ts, Dashboard.tsx and multiple workspaces.
