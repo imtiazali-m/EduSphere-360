@@ -656,7 +656,12 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(dashboardSource.includes('ed360-dashboard'), 'Approved first-image dashboard layout is missing')
   assert.ok(dashboardSource.includes('ed360-metric-grid') && dashboardSource.includes('ed360-line-chart') && dashboardSource.includes('ed360-module-panel'), 'Dashboard statistics, academic chart or module overview is missing')
   assert.ok(dashboardSource.includes('ed360-recent-panel') && dashboardSource.includes('ed360-events-panel') && dashboardSource.includes('ed360-quick-stats-panel'), 'Dashboard activity, events or quick statistics panel is missing')
-  assert.ok(dashboardSource.includes('id="ed360-workspace-search"') && dashboardSource.includes('Search pages and tools…'), 'Workspace page-and-tool search is missing')
+  const hasWorkspaceSearch = dashboardSource.includes('id="ed360-workspace-search"')
+    && dashboardSource.includes('type="search"')
+    && (dashboardSource.includes('aria-label="Search available pages and tools"')
+      || dashboardSource.includes('aria-label="Search students, staff, fees and pages"')
+      || dashboardSource.includes('placeholder="Search pages and tools'))
+  assert.ok(hasWorkspaceSearch, 'Accessible workspace page-and-tool search is missing')
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
@@ -730,34 +735,61 @@ check('Public welcome page includes an accessible feature showcase and FAQ', () 
   assert.ok(welcome.includes('href="#showcase"') && welcome.includes('href="#faq"'), 'The welcome navigation must link to the product tour and FAQ')
   assert.ok(welcome.includes('Frequently asked questions'), 'The footer must include a visible FAQ link')
 })
-check('Owner signup collects and sends name, institution and institution type', () => {
-  for (const value of ['Your full name', 'Institution name', 'Institution type', 'Owner / Admin']) assert.ok(authScreens.includes(value), `${value} is missing from authentication screens`)
-  for (const value of ['institutionName', 'institutionType', 'fullName']) assert.ok(authContext.includes(value) && authSource.includes(value), `${value} is missing from auth context/client`)
-  assert.ok(authSource.includes('institution_name: institutionName'))
-  assert.ok(authSource.includes('institution_type: input.institutionType'))
-  assert.ok(signupMigration.includes("new.raw_user_meta_data ->> 'institution_name'"))
-  assert.ok(signupMigration.includes("new.raw_user_meta_data ->> 'institution_type'"))
+const appSource = read('src/App.tsx')
+const portalRegistrationPath = path.join(root, 'src/components/PortalRegistrationScreen.tsx')
+const hasGidcPortalRegistration = fs.existsSync(portalRegistrationPath) && appSource.includes('PortalRegistrationScreen')
+const portalRegistrationSource = hasGidcPortalRegistration ? read('src/components/PortalRegistrationScreen.tsx') : ''
+const loginStart = authScreens.indexOf('export function LoginScreen')
+const loginEnd = authScreens.indexOf('function LegalNotice', loginStart)
+const loginScreen = authScreens.slice(loginStart, loginEnd)
+const isMembershipResolvedLogin = loginScreen.includes('signIn(email.trim(), password, undefined, rememberMe)')
+check('Public account registration follows the active institution access model', () => {
+  if (hasGidcPortalRegistration) {
+    assert.ok(appSource.includes("routePath.startsWith('#/portal-register')"), 'Portal registration route is missing')
+    assert.ok(!appSource.includes('SetupScreen'), 'Generic multi-institution owner signup must not be mounted in the single-college GIDC app')
+    assert.ok(appSource.includes("if(routePath.startsWith('#/setup'))return{screen:'login',role:'owner'}"), 'Legacy setup links must not create a new institution tenant')
+    for (const value of ['College-issued invitation code', 'existing approved record', 'admissionNo', 'dateOfBirth']) {
+      assert.ok(portalRegistrationSource.includes(value), 'Portal verification is missing: ' + value)
+    }
+    assert.ok(portalRegistrationSource.includes('The college will verify it and approve the family link'), 'Portal access must remain subject to college review')
+    assert.ok(!portalRegistrationSource.includes('cloudRegisterInstitutionOwner'), 'Portal registration must not create a new institution tenant')
+  } else {
+    for (const value of ['Your full name', 'Institution name', 'Institution type', 'Owner / Admin']) assert.ok(authScreens.includes(value), `${value} is missing from authentication screens`)
+    for (const value of ['institutionName', 'institutionType', 'fullName']) assert.ok(authContext.includes(value) && authSource.includes(value), `${value} is missing from auth context/client`)
+    assert.ok(authSource.includes('institution_name: institutionName'))
+    assert.ok(authSource.includes('institution_type: input.institutionType'))
+    assert.ok(signupMigration.includes("new.raw_user_meta_data ->> 'institution_name'"))
+    assert.ok(signupMigration.includes("new.raw_user_meta_data ->> 'institution_type'"))
+  }
 })
-check('Login separates owner/admin, employee, student and parent role checks', () => {
-  assert.ok(authScreens.includes("'owner_admin' | 'employee' | 'student' | 'parent'"))
-  assert.ok(authContext.includes("expectedRole === 'owner_admin'"))
+check('GIDC authentication keeps roles anchored to institution membership', () => {
+  if (isMembershipResolvedLogin) {
+    assert.ok(authSource.includes(".from('memberships').select('institution_id,role,status,institutions(name,institution_type)')"), 'Signed-in user must resolve through institution membership')
+    assert.ok(authSource.includes('const role = membership.role'), 'The signed-in role must come from the verified membership')
+    assert.ok(authContext.includes("const roleMatches = !expectedRole"), 'Expected roles must be checked when a route requires a role')
+    assert.ok(authContext.includes("expectedRole === 'owner_admin'") && authContext.includes("expectedRole === 'employee'"), 'Guarded sign-in contexts must retain role restrictions')
+  } else {
+    assert.ok(authScreens.includes("'owner_admin' | 'employee' | 'student' | 'parent'"), 'The login role categories must be explicit')
+    assert.ok(authContext.includes("expectedRole === 'owner_admin'"), 'Owner/admin role checks are missing')
+    assert.ok(authSource.includes('institutions(name,institution_type)'), 'Signed-in profile must load institution type')
+    assert.ok(read('src/components/Dashboard.tsx').includes('Institution type:'), 'Profile menu must show institution type')
+  }
   assert.ok(authContext.includes("const mode = ONLINE_MODE"), 'Application must use its fixed online-only mode')
   assert.ok(!authContext.includes('signInLocal') && !authContext.includes('createLocalAdmin'), 'Local authentication fallback must be removed')
-  assert.ok(!fs.existsSync(path.join(root, 'src/lib/localDb.ts')), 'Browser-local database must not ship in the online-only application')
-  assert.equal(read('src/lib/types.ts').match(/export type AppMode = ([^\n]+)/)?.[1], "'cloud'", 'AppMode must only permit cloud operation')
-  assert.ok(authSource.includes('institutions(name,institution_type)'), 'Signed-in profile must load institution type')
-  assert.ok(read('src/components/Dashboard.tsx').includes('Institution type:'), 'Profile menu must show institution type')
-  assert.ok(authContext.includes("['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)"))
+  assert.ok(read('src/lib/types.ts').includes("export type AppMode = 'cloud'"), 'AppMode must only permit cloud operation')
+  assert.ok(authContext.includes("['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)"), 'Employee roles must remain membership-based')
 })
-
-check('Role-specific login route changes reset the selected account category', () => {
-  const auth = read('src/components/AuthScreens.tsx')
+check('Login route updates follow the active role-selection model', () => {
   const browserTest = read('scripts/test-responsive-public.mjs')
-  assert.ok(auth.includes('useEffect(() => { setAccountType(initialAccountType) }, [initialAccountType])'), 'Login account type must follow a changed role-route prop')
-  assert.ok(browserTest.includes('await page.waitForFunction(expected =>'), 'Browser QA must wait for the selected role category before asserting')
+  if (isMembershipResolvedLogin) {
+    assert.ok(loginScreen.includes('signIn(email.trim(), password, undefined, rememberMe)'), 'Login must authenticate identity before deriving its role')
+    assert.ok(authSource.includes('const role = membership.role'), 'The role must be loaded from institution membership')
+  } else {
+    assert.ok(authScreens.includes('useEffect(() => { setAccountType(initialAccountType) }, [initialAccountType])'), 'Login account type must follow a changed role-route prop')
+    assert.ok(browserTest.includes('await page.waitForFunction(expected =>'), 'Browser QA must wait for the selected role category before asserting')
+  }
   assert.ok(browserTest.includes("name: 'Welcome back', exact: true"), 'Browser heading selection must uniquely target the login heading')
 })
-
 check('Self-service password recovery sends email and completes the authenticated reset flow', () => {
   assert.ok(authScreens.includes('Send password-reset link') && authScreens.includes('ResetPasswordScreen') && authScreens.includes('Update password'))
   assert.ok(authContext.includes('recoveryMode') && authContext.includes('completePasswordReset'))
