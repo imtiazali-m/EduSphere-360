@@ -10,7 +10,7 @@ import '../styles/attendance-enhancements.css'
 
 type AttendanceMark='present'|'absent'|'late'|'approved_leave'|'leave_pending'|'excused'|'remote'|'half_day'|'unmarked'
 type Person={id:string;full_name:string;admission_no?:string|null;fr_number?:string|null;father_name?:string|null;employee_no?:string|null;class_name?:string|null;section_name?:string|null;guardian_name?:string|null;employment_status?:string|null;employee_type?:string|null;department?:string|null;campus_id?:string|null}
-type AttendanceEntry={id?:string;student_id?:string;teacher_id?:string;status:string;notes?:string|null;attendance_date:string;period_label?:string;arrival_time?:string|null;departure_time?:string|null;check_in_time?:string|null;check_out_time?:string|null;minutes_late?:number;early_departure_minutes?:number}
+type AttendanceEntry={id?:string;student_id?:string;teacher_id?:string;status:string;notes?:string|null;attendance_date:string;period_label?:string;arrival_time?:string|null;departure_time?:string|null;check_in_time?:string|null;check_out_time?:string|null;minutes_late?:number;early_departure_minutes?:number;correction_reason?:string|null;corrected_by?:string|null;corrected_at?:string|null}
 type Props={initialWindow?:string;onToast:(message:string,error?:boolean)=>void}
 const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const localEventDateTime=(value:string)=>{
@@ -500,7 +500,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  const attendanceTitles:Record<string,string>={students:'Student Attendance',teachers:'Teacher Attendance',staff:'Staff Attendance',devices:'Automatic Attendance',history:'Attendance History','qr-scan':'QR / Barcode Attendance',biometric:'Biometric Attendance','cards-students':'Student Attendance Cards','cards-teachers':'Teacher Attendance Cards','cards-staff':'Staff Attendance Cards'}
  const attendanceTitle=autoTab==='register'?attendanceTitles[population]:attendanceTitles[autoTab]
  const attendanceStatusOptions:AttendanceMark[]=population==='students'?['present','late','absent','approved_leave','leave_pending','excused']:['present','late','absent','approved_leave','excused','remote','half_day']
- const registerStats=(()=>{const rows=people.map(person=>effectiveMarks[person.id]??'unmarked');const count=(status:AttendanceMark)=>rows.filter(value=>value===status).length;const marked=rows.filter(value=>value!=='unmarked').length;return {total:rows.length,present:count('present'),absent:count('absent'),late:count('late'),approvedLeave:count('approved_leave'),leavePending:count('leave_pending'),unmarked:count('unmarked'),marked,completion:rows.length?Math.round(marked/rows.length*100):0}})()
+ const registerStats=(()=>{const rows=people.map(person=>effectiveMarks[person.id]??'unmarked');const count=(status:AttendanceMark)=>rows.filter(value=>value===status).length;const marked=rows.filter(value=>value!=='unmarked').length;return {total:rows.length,present:count('present'),absent:count('absent'),late:count('late'),approvedLeave:count('approved_leave'),leavePending:count('leave_pending'),remote:count('remote'),halfDay:count('half_day'),unmarked:count('unmarked'),marked,completion:rows.length?Math.round(marked/rows.length*100):0}})()
  return <main className="page-content ed360-module-page ed360-attendance-workspace">
   <header className="ed360-attendance-hero">
    <div><span>{(user.institutionName?.trim()||'GOVERNMENT ISLAMIA DEGREE COLLEGE').toUpperCase()} / ATTENDANCE / {attendanceTitle.toUpperCase()}</span><h1>{attendanceTitle}</h1></div>
@@ -520,7 +520,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
      <article className="is-present"><span>Present</span><strong>{registerStats.present}</strong><small>Marked present</small></article>
      <article className="is-absent"><span>Absent</span><strong>{registerStats.absent}</strong><small>Marked absent</small></article><article className="is-late"><span>Late</span><strong>{registerStats.late}</strong><small>Late arrivals</small></article>
      <article className="is-leave"><span>Approved leave</span><strong>{registerStats.approvedLeave}</strong><small>Authorised leave</small></article>
-     <article className="is-pending"><span>Leave pending</span><strong>{registerStats.leavePending}</strong><small>Awaiting approval</small></article>
+     {population==='students'?<article className="is-pending"><span>Leave pending</span><strong>{registerStats.leavePending}</strong><small>Awaiting approval</small></article>:<><article className="is-pending"><span>Remote</span><strong>{registerStats.remote}</strong><small>Off-site attendance</small></article><article className="is-pending"><span>Half day</span><strong>{registerStats.halfDay}</strong><small>Partial attendance</small></article></>}
      <article className="is-unmarked"><span>Not marked</span><strong>{registerStats.unmarked}</strong><small>Requires action</small></article>
     </div>
    </section>
@@ -576,7 +576,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
     return <div key={entry.id??index}>
      <span><b>{person?.full_name??'Person record unavailable'}</b><small>{person?.admission_no??person?.employee_no??String(personId??'—')}{person?.class_name?' · '+person.class_name:''}</small></span>
      <b className={'attendance-history-status status-'+entry.status}>{entry.status.toUpperCase()}</b>
-     <small>{entry.notes||'No note'}</small>
+     <small>{entry.notes||'No note'}{entry.correction_reason?' · Correction: '+entry.correction_reason:''}{entry.corrected_at?' · Corrected '+new Intl.DateTimeFormat('en-PK',{timeZone:'Asia/Karachi',dateStyle:'medium',timeStyle:'short'}).format(new Date(entry.corrected_at))+' PKT':''}</small>
     </div>
    })}</div>}
    {!loading&&loadingError&&<p className="ed360-attendance-empty error">{loadingError}</p>}
