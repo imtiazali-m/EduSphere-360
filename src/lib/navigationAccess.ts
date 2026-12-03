@@ -1,1 +1,1 @@
-export { roleNavigationGroups, roleNavigationSections, navigationSectionDefinitions } from './navigationCatalog'
+export { roleNavigationGroups, roleNavigationSections, navigationSectionDefinitions, navigationSectionKeyForGroup } from './navigationCatalog'
