@@ -120,7 +120,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
    // Student snapshot fields remain the fallback when no current placement is recorded.
    if(population==='students'){
     try{
-     const rosterDate=today()
+     const rosterDate=date
      const [placementResult,classResult]=await Promise.all([
       supabase.from('student_placements').select('student_id,class_id,effective_from,effective_to,status').eq('institution_id',user.institutionId).eq('status','active').lte('effective_from',rosterDate).or('effective_to.is.null,effective_to.gte.'+rosterDate).order('effective_from',{ascending:false}).limit(1000),
       supabase.from('classes').select('id,name,section,is_active').eq('institution_id',user.institutionId).eq('is_active',true).limit(500)
@@ -154,7 +154,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
    if(canManageStaff){const shiftResult=await supabase.from('employee_shifts').select('*').eq('institution_id',user.institutionId).order('name');if(shiftResult.error)throw shiftResult.error;const allShifts=(shiftResult.data??[]) as RecordRow[];setShiftHistory(allShifts);setShifts(allShifts.filter(shift=>shift.is_active!==false))}
   }catch(error){setLoadingError(error instanceof Error?error.message:'The roster could not be loaded.');setStudents([]);setStaff([])}
   finally{setLoading(false)}
- },[user?.id,user?.institutionId,population,canManageStaff])
+ },[user?.id,user?.institutionId,population,canManageStaff,date])
 
  const loadAttendance=useCallback(async()=>{
   if(!supabase||!user)return
