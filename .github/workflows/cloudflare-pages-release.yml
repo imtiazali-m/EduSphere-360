@@ -95,6 +95,9 @@ jobs:
       - name: Test teacher account provisioning guards
         run: npm run test:account-provisioning
 
+      - name: Verify anonymous attendance register RPC access is revoked
+        run: npm run test:attendance-register-access
+
       - name: Verify invitation-gated family portal integration
         run: npm run test:portal-access
 
