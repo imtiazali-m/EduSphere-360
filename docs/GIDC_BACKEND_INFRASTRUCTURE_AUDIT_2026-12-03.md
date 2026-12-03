@@ -151,14 +151,22 @@ The current `CollegeHomePage.tsx` uses the anonymous Supabase client to query:
 - `teachers` for public faculty profiles;
 - `announcements` for public notices.
 
-The first catalog pass showed no anonymous **table-level** SELECT grants on these three tables. A subsequent, more precise PostgreSQL column-privilege check confirmed that **all 26 columns used by the three current frontend queries (selected fields, filters and sort fields) have anonymous SELECT privilege**. The public RLS policies further scope the rows to the two configured GIDC institution IDs and public/active content.
+The first catalog pass showed no anonymous **table-level** SELECT grants on these three tables. A more precise PostgreSQL column-privilege check confirmed that **all 26 columns used by the three current frontend queries (selected fields, filters and sort fields) have anonymous SELECT privilege**. The public RLS policies further scope rows to the two configured GIDC institution IDs and public/active content.
 
-The same check confirmed anonymous SELECT is **not** granted for the teacher columns `phone`, `email`, `emergency_contact` or `employee_no`. This indicates that a column-limited access design is already in place. **Do not add broad table-level SELECT grants** or expose other private staff columns.
+A direct SQL role simulation (`BEGIN; SET LOCAL ROLE anon; ...; ROLLBACK`) then confirmed:
+- Public announcements query: permitted; 1 published row visible.
+- Public website settings query: permitted; 1 public settings row visible.
+- Public faculty query: permitted; 0 faculty rows currently match the published-profile filter.
+- Student table query: denied.
+- Fee invoice table query: denied.
+- Teacher phone column query: denied.
+
+The column privilege catalog also confirms anonymous SELECT is **not** granted for teacher `phone`, `email`, `emergency_contact` or `employee_no`. The current database therefore has a column-limited public-read design. **Do not add broad table-level SELECT grants** or expose other private staff columns.
 
 Remaining verification:
-- Run direct anonymous PostgREST/API smoke tests for each of the three queries against the deployed project.
-- Confirm the response field set contains only the approved public attributes and that row results obey the institution/publication filters.
-- Confirm anonymous SELECT remains denied for student, guardian, invoice, payment and private staff records.
+- Run direct anonymous PostgREST/API smoke tests for each of the three queries against the deployed project; SQL role simulation does not exercise the HTTP/PostgREST layer.
+- Verify the public page displays the published announcement and site content and handles an empty faculty result cleanly.
+- Confirm anonymous SELECT remains denied for guardian and payment records as well as the student, invoice and private-staff records already tested.
 - Verify the public pages and error states in Playwright against the deployed production origin.
 
 No public read grants were changed in production by this PR.
