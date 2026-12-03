@@ -4,7 +4,8 @@
 **Repository:** imtiazali-m/EduSphere-360  
 **Production site:** https://gidcbadin.pages.dev  
 **Cloudflare Pages project:** gidcbadin  
-**Source baseline:** main @ ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7  
+**Initial audit baseline:** main @ ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7  
+**Current main at latest inspection:** e10b9080733f7c4b2695be08d68d45ceb117f8c2  
 **Baseline date:** 2026-12-03 (PKT)  
 **Register owner:** Master Project Coordinator / Release Controller
 
@@ -21,7 +22,7 @@
 | Original menu catalogue | 32 source catalogues / 448 submenu items preserved by navigation regression test | SOURCE TEST VERIFIED |
 | Role-visible destinations | 1,419 role/menu route evaluations; 0 unavailable, 0 unmapped in generated audit | SOURCE AUDIT VERIFIED |
 | Operational workspace acceptance | 187 linked role/workspace route evaluations are explicitly marked acceptance pending in the generated report | PENDING |
-| Database | edusphere360-dev Supabase project is ACTIVE_HEALTHY; 168 public tables, all with RLS enabled | INFRASTRUCTURE VERIFIED; production binding still needs confirmation |
+| Database | edusphere360-dev Supabase project is ACTIVE_HEALTHY; 168 public tables, all with RLS enabled; 105 applied migration versions; 9 active Edge Functions | INFRASTRUCTURE VERIFIED; source/deployment drift is a release blocker |
 | Edge Functions | 8 functions reported ACTIVE | DEPLOYMENT STATUS VERIFIED; workflows require live integration tests |
 | Security review | Security and performance advisors return outstanding findings | ACTION REQUIRED |
 | Production release acceptance | Not approved by this register | NOT ACCEPTED |
@@ -170,11 +171,29 @@ Connected Supabase account reports:
   - 20261129101222_gidc_google_classroom_oauth_connections
   - 20261203170923_restrict_public_qr_attendance_scan_execution
   - 20261203171353_guard_timetable_publication_status_by_role
-- Eight Edge Functions reported ACTIVE: ai-assistant, openai-live-session, bootstrap-admin, google-classroom-oauth, attendance-device-webhook, attendance-device-admin, online-session-control and create-user.
+- Nine Edge Functions reported ACTIVE: ai-assistant, openai-live-session, bootstrap-admin, google-classroom-oauth, attendance-device-webhook, attendance-device-admin, online-session-control, create-user and portal-access. The currently inspected main branch tree contains only eight function directories; portal-access must be brought under version control with its deployed source and build/deploy evidence.
 
-**Environment identity warning:** The connected Supabase project is named edusphere360-dev, while the production release workflow deploys GIDC to Cloudflare Pages project gidcbadin and the GIDC OAuth documentation references this Supabase ref. Verify that Cloudflare production variables intentionally point to this project and that the project naming does not indicate an accidental dev/production binding. Never change the live binding without a verified data migration and rollback plan.
+**Environment identity warning:** The connected Supabase project is named edusphere360-dev, while the production release workflow deploys GIDC to Cloudflare Pages project gidcbadin. PR #102's backend audit reports that this database contains six institution rows, including the GIDC row and Aspire/other institution records; do not reset, rename, merge or delete those records without an approved mapping. Verify the production Cloudflare variables intentionally point to this project. Never change the live binding without a verified data migration and rollback plan.
 
-### 5.1 Outstanding Supabase advisory findings
+**Concurrent change warning:** Another connected session advanced main after the initial audit from ea5b618f to e10b9080 with a direct commit adding `20261203211000_claim_verified_portal_access.sql`. The connected live Supabase project has since advanced to 105 applied migration versions and nine ACTIVE Edge Functions. Its ledger includes five newer GIDC/portal migrations (website content version history, atomic save, student/guardian portal access, claim verified portal access and website unpublish); the current main source tree contains only the single new `claim_verified_portal_access` migration file and does not contain the deployed `portal-access` Edge Function directory. The applied ledger labels the claim migration version `20261203190845`, while the committed SQL file is timestamped `20261203211000`. Treat this as a source/deployment reconciliation blocker. Do not apply, roll back, edit or redeploy any of these live changes until the source owner provides the matching migration/function source and an approved migration mapping.
+
+### 5.1 Applied migration and function source reconciliation
+
+Latest live Supabase migration listing: **105 applied versions**. Current main repository tree: **103 SQL migration files**. A prefix/version comparison shows **25 applied versions without an exact matching 14-character SQL filename prefix** and **23 repository SQL files whose prefix is not an exact applied version**. These are discrepancy counts, not a conclusion that every unmatched file is missing or pending; numeric legacy files, renamed/consolidated migrations and manual applications can create expected mismatches. The five latest GIDC/portal entries are:
+
+| Applied version | Applied migration name | Present as exact version file in current main? |
+|---|---|---|
+| 20261203190304 | gidc_website_content_version_history | No |
+| 20261203190705 | gidc_website_content_atomic_save | No |
+| 20261203190743 | student_guardian_portal_access | No |
+| 20261203190845 | claim_verified_portal_access | No — main contains a same-topic SQL file named 20261203211000_claim_verified_portal_access.sql |
+| 20261203191205 | gidc_website_content_unpublish_action | No |
+
+The live `portal-access` Edge Function is **ACTIVE v2, verify_jwt=true**, but `supabase/functions/portal-access/` is absent from the current main tree. The deployed function source was inspected through the Supabase function interface and shows explicit user-token validation, owner/admin membership checks for management actions, and server-side use of the claim RPC; however, no corresponding version-controlled source directory exists at the current main SHA. This must be reconciled from the exact deployed source before code edits or a release.
+
+The other current backend audit PR is [#102](https://github.com/imtiazali-m/EduSphere-360/pull/102), which reports a deeper catalog/RLS/Storage/backup inspection. It is documentation-only, still draft and not mergeable at this inspection. Reconcile its findings with this register; do not duplicate or blindly merge.
+
+### 5.2 Outstanding Supabase advisory findings
 
 Security advisors:
 - 45 SECURITY DEFINER functions are callable by authenticated users. Review each function's caller checks, institution scoping, execution grants and search_path. The warning is not by itself proof of an exploit, but must be resolved or explicitly risk-accepted per function.
@@ -200,6 +219,12 @@ The following function deployment metadata is confirmed, not end-to-end acceptan
 - AI Assistant, OpenAI live session and online session control are ACTIVE; conduct live provider/role/quota/authorization tests before marking connected.
 
 Integration status must be calculated from successful provider handshakes and an actual test action. A saved key, installed Edge Function or visible Connect button is not proof of a working integration.
+
+### 5.3 Additional backend findings from audit PR #102
+
+PR #102 reports: six institution rows in the shared database; two GIDC institution IDs that may be separate records or a duplicate; six active GIDC staff rows but zero public faculty profiles; 168 public tables, 630 foreign keys, 671 indexes, 782 public RLS policies, 50 triggers and 104 public functions; a public media bucket with no configured object size limit or MIME allowlist; 19 Storage objects (~7.44 MB); and no verified database+Storage backup or restore. It also reports anonymous SQL-role queries can read one published site-settings row and one published announcement, but no public faculty profile, while student, guardian and fee records are denied. These SQL-role checks are useful audit evidence but still require production PostgREST/browser smoke tests. Full report: `docs/GIDC_BACKEND_INFRASTRUCTURE_AUDIT_2026-12-03.md` on PR #102.
+
+The Supabase Free plan does not include automatic daily database backups or PITR; plan for encrypted CLI database exports plus a separate Storage object backup and restore verification before claiming recovery readiness. <Cite ref="turn953140search0"/><Cite ref="turn953140search2"/>
 
 ## 7. Production release evidence
 
@@ -242,6 +267,15 @@ The build job ran and passed the source navigation audits, route-to-view audit, 
 | GIDC-019 | Approved-photo ZIP import has no dedicated automated regression test in the current scripts inventory | Unverified upload workflow | CollegeWebsiteManager.tsx contains a custom ZIP central-directory parser and photo import flow; add fixtures for stored/deflated images, nested paths, hidden files, invalid/password ZIPs and file limits, then test actual storage upload and publish | WS2 + WS6 | OPEN |
 | GIDC-020 | Repository merge protection and production environment approval rules are not fully verifiable | Release governance blocker | Repository rulesets endpoint returned an empty list; classic main branch protection lookup returned 403 Resource not accessible by integration. Confirm required PR reviews, checks and production environment reviewers in GitHub settings | Coordinator | OPEN |
 | GIDC-021 | Detailed generated route inventories are stored only as temporary Actions artifacts | Evidence-retention gap | Run 47171636222 artifacts currently show a 14-day expiration window. Persist the complete generated role/submenu and exact route matrix into versioned docs or regenerate and attach them to each acceptance PR | WS6 | OPEN |
+| GIDC-022 | Live Supabase schema/function state has advanced beyond current main source | CRITICAL RELEASE BLOCKER | Live ledger now has 105 migrations; main has 103 SQL files. Five new GIDC/portal migrations are applied, but only a differently timestamped claim migration exists in main; portal-access v2 is ACTIVE in Supabase but its source directory is absent from main | WS1 + WS5 + Coordinator | OPEN |
+| GIDC-023 | New portal access workflow has not completed independent authorization and lifecycle acceptance | HIGH | portal-access v2 validates user tokens and owner/admin membership in inspected source; test rate-limit bypass, invitation expiry/reuse, student/guardian matching, duplicate requests, review approval/rejection, document upload MIME/size checks, storage isolation, membership activation/suspension and audit trail | WS3 + WS5 + WS6 | OPEN |
+| GIDC-024 | Public faculty section has no public profiles currently published | PUBLIC CONTENT BLOCKER | PR #102 backend audit reports 6 active GIDC staff and 0 profiles with is_public_profile=true for the official GIDC ID; verify approved faculty data and publish only after college authorization | WS2 + College Owner | OPEN |
+| GIDC-025 | Public media bucket lacks configured maximum size and MIME allowlist | SECURITY / STORAGE FINDING | PR #102 reports gidc-public-media has no configured per-bucket file-size limit or allowed MIME types. Define image/PDF policy and verify server-side validation before accepting uploads | WS1 + WS2 | OPEN |
+| GIDC-026 | Database and Storage backup/restore process is not verified | RECOVERY RELEASE BLOCKER | PR #102 reports no verified backup or restore. Free plan has no automatic daily backup/PITR; arrange encrypted manual DB export, separate Storage-object backup, off-site retention and a successful isolated restore test | WS1 + Coordinator | OPEN |
+| GIDC-027 | Workstream branches were initially created from ea5 before main advanced to e10b | COORDINATION BLOCKER | Rebase or otherwise synchronize all six branches to reviewed current main before implementation. Do not build on stale migration state | Coordinator + all WS | OPEN |
+| GIDC-028 | Concurrent backend audit PR #102 has not been integrated | EVIDENCE RECONCILIATION | PR #102 is a draft, `mergeable=false`, audit-only; review its findings and reconcile evidence into this register without merging unreviewed changes | WS1 + WS6 + Coordinator | OPEN |
+| GIDC-029 | Current main has a direct schema migration commit outside a reviewed specialist PR | RELEASE GOVERNANCE | Commit e10b9080 adds claim_verified_portal_access migration directly to main; live ledger records a same-topic claim migration under a different version. Preserve evidence and require future DDL via reviewed migration PR/approval sequence | Coordinator + WS1 | OPEN |
+| GIDC-030 | GIDC's second institution ID may be duplicate or distinct | DATA INTEGRITY RISK | PR #102 maps 20b0493c... to GOVERNMENT ISLAMIA DEGREE COLLEGE and 1df694ac... to Islamia degree college. Do not consolidate; map memberships, students, finance, historical records and content first | WS1 + WS2 + College Owner | OPEN |
 
 All issues remain open until evidence supports VERIFIED, or BLOCKED with a precise reason and owner. A source-level PASS cannot close an operational finding.
 
