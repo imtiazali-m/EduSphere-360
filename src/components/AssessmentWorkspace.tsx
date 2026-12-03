@@ -134,6 +134,10 @@ export function AssessmentWorkspace({workspaceKey,onToast}:Props){
     }
     prepared.push({student,draft,old,mark,changed})
    }
+   if(issues.length){
+    onToast(issues.slice(0,3).join(' · '),true)
+    return
+   }
    if(!prepared.length){
     onToast(issues.slice(0,3).join(' · ')||'No valid marks were available to save.',true)
     return
