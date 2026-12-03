@@ -64,3 +64,7 @@ Do not create a fresh menu hierarchy or replace stable catalogue keys with new l
 
 ## PR acceptance
 Submit a PR to main with a full role-by-role navigation diff, preserved route-key report, all 1,419 evaluation results, operational tests for linked routes and responsive screenshots. Do not deploy this branch directly.
+
+
+## Shared repository change since branch creation
+Main has advanced from the shared branch-start baseline `ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7` to `e10b9080733f7c4b2695be08d68d45ceb117f8c2` by adding a portal-claim migration. This branch has not been synchronized with that commit yet. Before implementation, synchronize against the current reviewed main, preserve the navigation and migration contracts, and rerun the full route inventory after integration.
