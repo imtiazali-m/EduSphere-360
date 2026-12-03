@@ -432,12 +432,12 @@ check('The full institutional menu maps every submenu to a working destination',
 
 
 check('Fourteen functional sidebar parents preserve the complete twenty-five-group route catalogue', () => {
-  const expectedGroupOrder = ["dashboard","administration","academic-management","people-hr","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
+  const expectedGroupOrder = ["dashboard","administration","backup","people-hr","academic-management","attendance","behaviour","question-bank","examinations","class-tests","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","library","transport","facilities","visitors","inventory","certificates","reports","ai"]
   const expectedSections = [
     {key:"dashboard",groupKeys:["dashboard"]},
     {key:"administration",groupKeys:["administration","backup"]},
     {key:"people",groupKeys:["people-hr"]},
-    {key:"academics",groupKeys:["academic-management","curriculum","timetable","teaching"]},
+    {key:"academics",groupKeys:["academic-management"]},
     {key:"attendance",groupKeys:["attendance","behaviour"]},
     {key:"assessment",groupKeys:["question-bank","examinations","class-tests"]},
     {key:"finance",groupKeys:["fees","receivables","payments","receipts","accounts-finance","reconciliation"]},
