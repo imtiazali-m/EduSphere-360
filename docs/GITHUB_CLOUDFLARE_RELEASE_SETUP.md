@@ -19,10 +19,10 @@ Create a protected GitHub Environment named `production` and add required review
 ## What the workflow does
 
 - Pull-request events run verification, focused tests and a clean Vite build; no Cloudflare preview is published.
-- A successful build publishes a `dist` artifact and `gidcbadin-cloudflare-direct-upload` ZIP artifact. The ZIP has `index.html`, `_redirects` and `assets/` at its root.
-- Merging the reviewed release to `main` triggers production deployment after the verification job succeeds. A manual `workflow_dispatch` with `deploy_production=true` remains available for a deliberate redeploy.
+- A successful build publishes the `gidcbadin-dist` artifact and `gidcbadin-cloudflare-direct-upload` ZIP artifact. The ZIP has `index.html`, `_redirects` and `assets/` at its root.
+- Pushes and pull requests run verification and build only. Production deployment is deliberately manual: run the workflow from `main` with `deploy_production=true` after verification succeeds. This prevents ordinary commits from changing the live college website.
 
-The production job deploys the already-built `dist` folder using Wrangler Pages. It does not rebuild with different environment values and it does not apply Supabase migrations.
+The production job deploys the already-built `dist` folder to the `gidcbadin` Pages project using Wrangler Pages. It does not rebuild with different environment values and it does not apply Supabase migrations.
 
 ## Important Cloudflare project note
 
