@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Clipboard, ClipboardCheck, FileClock, RefreshCw, Save, ShieldCheck, UserPlus, Users } from 'lucide-react'
+import { Clipboard, FileClock, RefreshCw, Save, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { invokePortalAccess } from '../lib/portalAccess'
@@ -151,7 +151,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
         <div className="portal-card-heading"><span className="portal-icon"><UserPlus size={18}/></span><div><h2>Issue a college invitation</h2><p>Only students with approved or enrolled admission records can receive a new portal invitation.</p></div></div>
         <form className="portal-form" onSubmit={issueInvitation}>
           <label><span>Existing student record</span><select required value={studentId} onChange={e=>{setStudentId(e.target.value);setInviteEmail('')}}><option value="">Select an eligible student</option>{inviteOptions.map(student=><option value={student.id} key={student.id}>{student.admission_no||'No admission number'} · {student.full_name} · {student.class_name||'Class not recorded'}</option>)}</select></label>
-          <div className="portal-choice-row"><button type="button" className={requestType==='student'?'active':''} onClick={()=>setRequestType('student')}>Student account</button><button type="button" className={requestType==='parent'?'active':''} onClick={()=>setRequestType('parent')}>Parent / guardian account</button></div>
+          <div className="portal-choice-row"><button type="button" className={requestType==='student'?'active':''} onClick={()=>{setRequestType('student');setInviteEmail('');setIssued(null)}}>Student account</button><button type="button" className={requestType==='parent'?'active':''} onClick={()=>{setRequestType('parent');setInviteEmail('');setIssued(null)}}>Parent / guardian account</button></div>
           {selectedStudent && <div className="portal-student-summary"><b>{selectedStudent.full_name}</b><span>{selectedStudent.admission_no||'No admission number'} · {selectedStudent.class_name||'Class not recorded'}</span><small>Invitation email default: {requestType==='student'?selectedStudent.email||'Not recorded':selectedStudent.guardian_email||'Not recorded'}</small></div>}
           <label><span>{requestType==='student'?'Student email address':'Parent / guardian email address'}</span><input type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="Enter the intended recipient email"/></label>
           <label><span>Invitation expiry (days)</span><select value={expiresInDays} onChange={e=>setExpiresInDays(e.target.value)}><option value="1">1 day</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
