@@ -224,7 +224,7 @@ Integration status must be calculated from successful provider handshakes and an
 
 PR #102 reports: six institution rows in the shared database; two GIDC institution IDs that may be separate records or a duplicate; six active GIDC staff rows but zero public faculty profiles; 168 public tables, 630 foreign keys, 671 indexes, 782 public RLS policies, 50 triggers and 104 public functions; a public media bucket with no configured object size limit or MIME allowlist; 19 Storage objects (~7.44 MB); and no verified database+Storage backup or restore. It also reports anonymous SQL-role queries can read one published site-settings row and one published announcement, but no public faculty profile, while student, guardian and fee records are denied. These SQL-role checks are useful audit evidence but still require production PostgREST/browser smoke tests. Full report: `docs/GIDC_BACKEND_INFRASTRUCTURE_AUDIT_2026-12-03.md` on PR #102.
 
-The Supabase Free plan does not include automatic daily database backups or PITR; plan for encrypted CLI database exports plus a separate Storage object backup and restore verification before claiming recovery readiness. <Cite ref="turn953140search0"/><Cite ref="turn953140search2"/>
+The Supabase Free plan does not include automatic daily database backups or PITR; plan for encrypted CLI database exports plus a separate Storage object backup and restore verification before claiming recovery readiness. See the [Supabase backup guide](https://supabase.com/docs/guides/platform/backups) and [pricing page](https://supabase.com/pricing).
 
 ## 7. Production release evidence
 
