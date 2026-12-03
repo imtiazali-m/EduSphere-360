@@ -246,8 +246,8 @@ export interface NavigationSectionDefinition {
 export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
   {key:'dashboard',label:'Dashboard',icon:'LayoutDashboard',description:'Your role-specific institutional overview.',theme:'blue',sources:[{groupKey:'dashboard'}]},
   {key:'administration',label:'Administration',icon:'Building2',description:'Institution identity, academic setup, users, access, policies and approvals.',theme:'slate',sources:[{groupKey:'administration'},{groupKey:'institution-config'},{groupKey:'academic-sessions'},{groupKey:'classes-sections'},{groupKey:'subjects'}]},
-  {key:'students',label:'Students & Admissions',icon:'GraduationCap',description:'Admissions, student records and family links.',theme:'blue',sources:[{groupKey:'people-hr',onlyItemKeys:['admissions-enrollment','students','parents-guardians']}]},
-  {key:'people-hr',label:'People & HR',icon:'Users',description:'Faculty, staff, recruitment, service history and payroll access.',theme:'emerald',sources:[{groupKey:'people-hr',excludeItemKeys:['admissions-enrollment','students','parents-guardians']}]},
+  {key:'students',label:'Students & Admissions',icon:'GraduationCap',description:'Admissions, student records and family links.',theme:'blue',sources:[{groupKey:'people-hr',onlyItemKeys:['admissions-enrollment','students','parents-guardians','family-portal-access']}]},
+  {key:'people-hr',label:'People & HR',icon:'Users',description:'Faculty, staff, recruitment, service history and payroll access.',theme:'emerald',sources:[{groupKey:'people-hr',excludeItemKeys:['admissions-enrollment','students','parents-guardians','family-portal-access']}]},
   {key:'academics',label:'Academic Management',icon:'BookOpen',description:'Academic structure, curriculum, schedules, lessons and coursework.',theme:'blue',sources:[{groupKey:'academic-management'},{groupKey:'curriculum'},{groupKey:'timetable'},{groupKey:'teaching'}]},
   {key:'attendance-care',label:'Attendance & Student Care',icon:'CalendarCheck',description:'Student and staff registers, leave, wellbeing, behaviour and skills.',theme:'rose',sources:[{groupKey:'attendance'},{groupKey:'behaviour'}]},
   {key:'examinations',label:'Examinations & Assessment',icon:'ClipboardCheck',description:'Question banks, papers, examinations, class tests and results.',theme:'violet',sources:[{groupKey:'question-bank'},{groupKey:'examinations'},{groupKey:'class-tests'}]},
@@ -262,7 +262,7 @@ export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
 ]
 
 export function getFunctionalGroupKey(groupKey:string,itemKey?:string):string {
-  if (groupKey==='people-hr') return itemKey && ['admissions-enrollment','students','parents-guardians'].includes(itemKey) ? 'students' : 'people-hr'
+  if (groupKey==='people-hr') return itemKey && ['admissions-enrollment','students','parents-guardians','family-portal-access'].includes(itemKey) ? 'students' : 'people-hr'
   return navigationSectionDefinitions.find(definition=>definition.sources.some(source=>source.groupKey===groupKey))?.key ?? 'data'
 }
 
