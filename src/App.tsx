@@ -42,7 +42,7 @@ export default function App(){
   const {user,loading,recoveryMode}=useAuth();const [route,setRoute]=useState(readRoute);const [toast,setToast]=useState<{message:string,error:boolean}|null>(null);const [online,setOnline]=useState(() => typeof navigator === 'undefined' || navigator.onLine)
   useEffect(()=>{const handler=()=>setRoute(readRoute());window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[])
   useEffect(()=>{
-    if(loading||user||route.screen==='portal-register'||!supabase)return
+    if(loading||user||route.screen==='portal-register'||route.screen==='login'||!supabase)return
     let active=true
     void supabase.auth.getUser().then(({data,error})=>{
       if(active&&!error&&data.user?.user_metadata?.portal_access_request===true)setRoute({screen:'portal-register'})
