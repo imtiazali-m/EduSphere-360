@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Clipboard, FileClock, RefreshCw, Save, ShieldCheck, UserPlus, Users } from 'lucide-react'
+import { ArrowRight, Clipboard, FileClock, RefreshCw, Save, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { invokePortalAccess } from '../lib/portalAccess'
