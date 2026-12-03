@@ -493,6 +493,11 @@ check('Bulk attendance uses class and section registers without a new Late statu
   assert.ok(attendance.includes('All present') && attendance.includes('All absent') && attendance.includes('All on approved leave') && attendance.includes('sectionName'))
   assert.ok(!attendance.includes("markAll('late')") && !attendance.includes('>All late</button>'), 'New attendance registers must not offer Late marking')
   assert.ok(attendance.includes('save_student_attendance_register') && attendance.includes('save_employee_attendance_register') && attendance.includes('Save whole register'), 'Student and employee registers must use their validated atomic save RPCs')
+   assert.ok(attendance.includes('shiftHistory') && attendance.includes('is_active:nextActive'), 'Employee shifts must support a retained active/inactive lifecycle')
+   assert.ok(attendance.includes('Deactivate') && attendance.includes('Reactivate'), 'Administrators must be able to deactivate and reactivate employee shifts')
+   assert.ok(attendance.includes('Existing attendance history will be preserved'), 'Shift deactivation must preserve historical attendance references')
+   assert.ok(attendance.includes("setShiftId('')"), 'The register must clear a selected shift when it is deactivated')
+
   const deviceAdmin = read('supabase/functions/attendance-device-admin/index.ts')
   const deviceWebhook = read('supabase/functions/attendance-device-webhook/index.ts')
   assert.ok(attendance.includes('Awaiting first signed event') && attendance.includes('last_synced_at'), 'Device sources must remain visibly awaiting their first authenticated event')
