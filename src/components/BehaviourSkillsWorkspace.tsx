@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Activity, Award, CheckCircle2, Download, FilePlus2, Filter, RefreshCw, Search, ShieldAlert } from 'lucide-react'
+import { Activity, Award, CheckCircle2, Download, FilePlus2, Filter, RefreshCw, Search, ShieldAlert, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { downloadCsv } from '../lib/csv'
@@ -146,6 +146,18 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
   if(updateError){onToast(updateError.message,true);return}
   onToast('Follow-up marked resolved.');await load()
  }
+ async function removeDevelopmentRecord(table:'student_behaviour_events'|'student_competency_records'|'classroom_activities',id:string,label:string){
+  if(!supabase||!user||!isAdmin)return
+  if(!window.confirm('Delete this '+label+'? This action cannot be undone.'))return
+  setSaving(true)
+  try{
+   const {error:deleteError}=await supabase.from(table).delete().eq('id',id).eq('institution_id',user.institutionId)
+   if(deleteError)throw deleteError
+   onToast(label.charAt(0).toUpperCase()+label.slice(1)+' deleted.')
+   await load()
+  }catch(e){onToast(e instanceof Error?e.message:'The record could not be deleted. Check the Owner/Administrator permission.',true)}
+  finally{setSaving(false)}
+ }
  function requestExport(name:string,title:string,rows:Record<string,unknown>[],columns:OfficeColumn[]){if(!rows.length){onToast('There are no records in this report to export.',true);return}setExportRequest({name,title,rows,columns})}
  function completeExport(format:'csv'|'xlsx'|'docx'|'print'){if(!exportRequest)return;const {name,title,rows,columns}=exportRequest,filename='edusphere-'+name+'-'+today();try{if(format==='csv')downloadCsv(filename+'.csv',rows,columns);else if(format==='xlsx')exportXlsx(filename+'.xlsx',title,rows,columns);else if(format==='docx')exportDocx(filename+'.docx',title,rows,columns);else printOfficeReport(title,rows,columns,user?.institutionName??'Institution name not set');setExportRequest(null)}catch(error){onToast(error instanceof Error?error.message:'The report could not be exported.',true)}}
  function exportEvents(){const rows=filteredEvents.map(row=>({date:row.event_date,student:studentsById.get(row.student_id)?.full_name??row.student_id,admission_no:studentsById.get(row.student_id)?.admission_no??'',type:row.event_type,category:row.category,severity:row.severity,summary:row.summary,status:row.status,action:row.action_taken,follow_up:row.follow_up_required?'Yes':'No'}));const columns:OfficeColumn[]=[{key:'date',label:'Date'},{key:'student',label:'Student'},{key:'admission_no',label:'Admission ID'},{key:'type',label:'Type'},{key:'category',label:'Category'},{key:'severity',label:'Severity'},{key:'summary',label:'Summary'},{key:'status',label:'Status'},{key:'action',label:'Action taken'},{key:'follow_up',label:'Follow-up required'}];requestExport('behaviour-records','Behaviour and Incident Report',rows,columns)}
@@ -159,8 +171,8 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
   {error&&<div className="ed360-behaviour-error">{error}</div>}
   {loading?<div className="ed360-behaviour-empty">Loading authorised student development records…</div>:<>
    <div className="ed360-behaviour-toolbar"><label><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search this page"/></label><label><Filter size={15}/><select value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="">All students</option>{students.map(s=><option key={s.id} value={s.id}>{s.full_name} · {s.admission_no}</option>)}</select></label>{meta.kind==='events'&&view==='records'&&<label><Filter size={15}/><select value={typeFilter} onChange={e=>setTypeFilter(e.target.value)}><option value="all">All record types</option>{['positive','incident','recognition','warning'].map(v=><option key={v} value={v}>{v}</option>)}</select></label>}</div>
-   {meta.kind==='dashboard'&&<><div className="ed360-behaviour-kpis"><article><span>Student behaviour records</span><strong>{events.length}</strong><small>Across the available institution period</small></article><article><span>Open follow-ups</span><strong>{unresolved}</strong><small>Require review or action</small></article><article><span>Competency assessments</span><strong>{competencies.length}</strong><small>Evidence-based assessments</small></article><article><span>Classroom activities</span><strong>{activities.length}</strong><small>Recorded co-curricular / classwork</small></article></div><section className="ed360-behaviour-panel"><div className="ed360-behaviour-section-title"><div><span>RECENT ACTIVITY</span><h2>Latest behaviour records</h2></div><button type="button" className="button button-outline" onClick={exportEvents}><Download size={14}/> Export</button></div><EventTable rows={events.slice(0,8)} studentsById={studentsById} onResolve={resolve} canWrite={canWrite}/></section></>}
-   {meta.kind==='events'&&<section className="ed360-behaviour-panel"><div className="ed360-behaviour-section-title"><div><span>REGISTER</span><h2>{meta.title}</h2></div><div className="ed360-behaviour-count">{eventCount} matching records</div></div><EventTable rows={filteredEvents} studentsById={studentsById} onResolve={resolve} canWrite={canWrite}/></section>}
+   {meta.kind==='dashboard'&&<><div className="ed360-behaviour-kpis"><article><span>Student behaviour records</span><strong>{events.length}</strong><small>Across the available institution period</small></article><article><span>Open follow-ups</span><strong>{unresolved}</strong><small>Require review or action</small></article><article><span>Competency assessments</span><strong>{competencies.length}</strong><small>Evidence-based assessments</small></article><article><span>Classroom activities</span><strong>{activities.length}</strong><small>Recorded co-curricular / classwork</small></article></div><section className="ed360-behaviour-panel"><div className="ed360-behaviour-section-title"><div><span>RECENT ACTIVITY</span><h2>Latest behaviour records</h2></div><button type="button" className="button button-outline" onClick={exportEvents}><Download size={14}/> Export</button></div><EventTable rows={events.slice(0,8)} studentsById={studentsById} onResolve={resolve} onDelete={row=>void removeDevelopmentRecord('student_behaviour_events',row.id,'behaviour record')} canWrite={canWrite} canDelete={isAdmin} busy={saving}/></section></>}
+   {meta.kind==='events'&&<section className="ed360-behaviour-panel"><div className="ed360-behaviour-section-title"><div><span>REGISTER</span><h2>{meta.title}</h2></div><div className="ed360-behaviour-count">{eventCount} matching records</div></div><EventTable rows={filteredEvents} studentsById={studentsById} onResolve={resolve} onDelete={row=>void removeDevelopmentRecord('student_behaviour_events',row.id,'behaviour record')} canWrite={canWrite} canDelete={isAdmin} busy={saving}/></section>}
    {meta.kind==='competencies' && (
     <section className="ed360-behaviour-panel">
      <div className="ed360-behaviour-section-title">
@@ -169,7 +181,7 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
      </div>
      <div className="ed360-behaviour-table-wrap">
       <table>
-       <thead><tr><th>Student</th><th>Competency</th><th>Area</th><th>Level</th><th>Method</th><th>Assessed</th></tr></thead>
+       <thead><tr><th>Student</th><th>Competency</th><th>Area</th><th>Level</th><th>Method</th><th>Assessed</th>{isAdmin&&<th>Action</th>}</tr></thead>
        <tbody>
         {filteredCompetencies.map(row => (
          <tr key={row.id}>
@@ -178,10 +190,10 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
           <td>{row.competency_area}</td>
           <td><span className="ed360-level">{row.proficiency_level}/5</span></td>
           <td>{String(row.assessment_method).replaceAll('_', ' ')}</td>
-          <td>{dateLabel(row.assessed_on)}</td>
+          <td>{dateLabel(row.assessed_on)}</td>{isAdmin&&<td><button type="button" className="ed360-behaviour-delete" disabled={saving} onClick={()=>void removeDevelopmentRecord('student_competency_records',row.id,'competency record')} title="Delete competency record"><Trash2 size={13}/> Delete</button></td>}
          </tr>
         ))}
-        {!filteredCompetencies.length && <EmptyRow text="No competency assessments match these filters." colSpan={6} />}
+        {!filteredCompetencies.length && <EmptyRow text="No competency assessments match these filters." colSpan={isAdmin?7:6} />}
        </tbody>
       </table>
      </div>
@@ -194,7 +206,7 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
      </div>
      <div className="ed360-behaviour-table-wrap">
       <table>
-       <thead><tr><th>Activity</th><th>Type</th><th>Class</th><th>Date</th><th>Visibility</th></tr></thead>
+       <thead><tr><th>Activity</th><th>Type</th><th>Class</th><th>Date</th><th>Visibility</th>{isAdmin&&<th>Action</th>}</tr></thead>
        <tbody>
         {filteredActivities.map(row => (
          <tr key={row.id}>
@@ -202,10 +214,10 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
           <td>{row.activity_type}</td>
           <td>{classes.find(item => item.id === row.class_id)?.name ?? 'Class'}</td>
           <td>{dateLabel(row.activity_date)}</td>
-          <td>{row.visibility?.replaceAll('_', ' ')}</td>
+          <td>{row.visibility?.replaceAll('_', ' ')}</td>{isAdmin&&<td><button type="button" className="ed360-behaviour-delete" disabled={saving} onClick={()=>void removeDevelopmentRecord('classroom_activities',row.id,'classroom activity')} title="Delete classroom activity"><Trash2 size={13}/> Delete</button></td>}
          </tr>
         ))}
-        {!filteredActivities.length && <EmptyRow text="No activities match these filters." colSpan={5} />}
+        {!filteredActivities.length && <EmptyRow text="No activities match these filters." colSpan={isAdmin?6:5} />}
        </tbody>
       </table>
      </div>
@@ -225,7 +237,7 @@ export function BehaviourSkillsWorkspace({initialWindow='dashboard',onToast}:{in
    {exportRequest&&<div className="ed360-behaviour-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setExportRequest(null)}}><section className="ed360-behaviour-modal" role="dialog" aria-modal="true" aria-labelledby="behaviour-export-heading"><header><div><span>DOCUMENT EXPORT</span><h2 id="behaviour-export-heading">{exportRequest.title}</h2><small>{exportRequest.rows.length} filtered records</small></div><button type="button" onClick={()=>setExportRequest(null)}>×</button></header><div className="ed360-behaviour-form-grid"><button type="button" className="button button-outline" onClick={()=>completeExport('csv')}>CSV</button><button type="button" className="button button-outline" onClick={()=>completeExport('xlsx')}>Excel (XLSX)</button><button type="button" className="button button-outline" onClick={()=>completeExport('docx')}>Word (DOCX)</button><button type="button" className="button button-primary" onClick={()=>completeExport('print')}>Print / Save as PDF</button></div><p>Print output uses a clean white A4 report. Choose Save as PDF in the print dialog to download a PDF copy.</p></section></div>}
  </main>
 }
-function EventTable({rows,studentsById,onResolve,canWrite}:{rows:EventRow[];studentsById:Map<string,Student>;onResolve:(row:EventRow)=>void;canWrite:boolean}){
- return <div className="ed360-behaviour-table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Type / category</th><th>Severity</th><th>Summary</th><th>Status</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{dateLabel(row.event_date)}</td><td>{studentsById.get(row.student_id)?.full_name??'Restricted student'}<small>{studentsById.get(row.student_id)?.admission_no??''}</small></td><td>{row.event_type}<small>{row.category}</small></td><td><span className={'ed360-severity severity-'+row.severity}>{row.severity}</span></td><td>{row.summary}<small>{row.description??''}</small></td><td>{row.status}</td><td>{canWrite&&row.status==='open'?<button type="button" className="ed360-resolve" onClick={()=>onResolve(row)}><CheckCircle2 size={13}/> Resolve</button>:'—'}</td></tr>)}{!rows.length&&<EmptyRow text="No records match these filters." />}</tbody></table></div>
+function EventTable({rows,studentsById,onResolve,onDelete,canWrite,canDelete,busy}:{rows:EventRow[];studentsById:Map<string,Student>;onResolve:(row:EventRow)=>void;onDelete:(row:EventRow)=>void;canWrite:boolean;canDelete:boolean;busy:boolean}){
+ return <div className="ed360-behaviour-table-wrap"><table><thead><tr><th>Date</th><th>Student</th><th>Type / category</th><th>Severity</th><th>Summary</th><th>Status</th><th>Action</th></tr></thead><tbody>{rows.map(row=><tr key={row.id}><td>{dateLabel(row.event_date)}</td><td>{studentsById.get(row.student_id)?.full_name??'Restricted student'}<small>{studentsById.get(row.student_id)?.admission_no??''}</small></td><td>{row.event_type}<small>{row.category}</small></td><td><span className={'ed360-severity severity-'+row.severity}>{row.severity}</span></td><td>{row.summary}<small>{row.description??''}</small></td><td>{row.status}</td><td><div className="ed360-behaviour-row-actions">{canWrite&&row.status==='open'&&<button type="button" className="ed360-resolve" onClick={()=>onResolve(row)}><CheckCircle2 size={13}/> Resolve</button>}{canDelete&&<button type="button" className="ed360-behaviour-delete" disabled={busy} onClick={()=>onDelete(row)} title="Delete behaviour record"><Trash2 size={13}/> Delete</button>}{!canWrite&&!canDelete?'—':null}</div></td></tr>)}{!rows.length&&<EmptyRow text="No records match these filters." />}</tbody></table></div>
 }
 function EmptyRow({text,colSpan=7}:{text:string;colSpan?:number}){return <tr><td colSpan={colSpan} className="ed360-behaviour-no-rows">{text}</td></tr>}
