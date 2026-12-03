@@ -268,6 +268,14 @@ Current measured baseline:
 
 The institution's planning target of approximately 2,000 additional admissions annually is not an immediate size problem based on these small current totals, but the sample is too small to make a defensible concurrency or long-term storage forecast. Attendance, audit events, finance history, documents and media may grow faster than student profiles.
 
+Read-only `EXPLAIN (ANALYZE, BUFFERS)` was captured for four institution-scoped query patterns on 4 December 2026:
+- Student directory ordered by creation time, 2 rows returned: 0.117 ms execution.
+- Attendance in the last 30 days ordered by attendance date, 2 rows returned: 0.908 ms execution.
+- Fee receivables by unpaid/partial/overdue status, 0 rows returned: 0.103 ms execution.
+- Examination results ordered by creation time, 1 row returned: 0.120 ms execution.
+
+All four plans used sequential scans on the current very small tables. These measured database execution times are a current baseline only; they do not establish API latency, p95/p99, concurrency capacity or performance at 2,000 annual admissions. Do not add indexes solely from these tiny-sample plans.
+
 Before claiming capacity for 2,000 annual admissions, use synthetic, non-production datasets to test:
 - admission and student search/pagination;
 - attendance register inserts and dashboard aggregation;
@@ -302,9 +310,9 @@ Not independently verified through connected tools:
 | Priority | Work | Exit criteria |
 |---|---|---|
 | P0 | Reconcile migration ledger with canonical SQL source | Clean non-production rebuild matches production schema |
-| P0 | Repair public GIDC data access safely | Anonymous public content works; private columns and student/finance data remain denied |
+| P0 | Implement fee-payment idempotency | Same request retried/concurrently submitted results in one payment, one allocation and one receipt |
 | P0 | Verify backup and restore | Encrypted DB + Storage backup restored successfully off production |
-| P1 | Complete 7-role CRUD/API permission matrix | Unauthorized API operations denied for every tested role/action |
+| P1 | Complete HTTP/PostgREST tests and 7-role CRUD/API matrix | Public pages and all supported roles pass real API permission tests |
 | P1 | Restrict public-media upload size and MIME types | Oversized/unsupported files rejected at storage/API level |
 | P1 | Inspect all JWT-disabled Edge Function handlers | State/signature/session validation and negative tests pass |
 | P1 | Enable leaked-password protection | Auth setting enabled and sign-in regression tests pass |
