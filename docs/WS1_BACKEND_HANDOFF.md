@@ -53,3 +53,15 @@ Before every migration: inspect current applied history; identify dependencies; 
 
 ## PR acceptance
 Submit a PR to main. Include migration review, exact files, test evidence, affected policies/functions, rollback plan and the coordinator's requested shared-contract changes. Do not deploy this branch directly.
+
+
+
+## Live source/deployment drift added 2026-12-03
+- Latest Supabase ledger: 105 applied migrations; latest main tree: 103 SQL migration files.
+- Five recent applied GIDC/portal migrations are not represented under matching version filenames in main: website content version history, atomic save, student/guardian portal access, verified portal claim and website unpublish. One same-topic file `20261203211000_claim_verified_portal_access.sql` exists in main, while Supabase recorded the applied claim version as `20261203190845`.
+- Supabase reports nine ACTIVE Edge Functions, including `portal-access` v2 with verify_jwt=true. The `portal-access` source directory is absent from the current main tree. Obtain the exact deployed source, tests and commit history before changing or redeploying it.
+- Live `portal_claim_access_request` is SECURITY DEFINER with `search_path=pg_catalog, public`; EXECUTE is granted only to service_role, not anon/authenticated.
+- `portal-registration-private` is private, 8 MiB, PDF/JPEG/PNG only; applicant/admin read and applicant-only upload policies are present.
+- `gidc-public-media` remains public and lacks a per-bucket size limit/MIME allowlist.
+- PR #102 (`docs/GIDC_BACKEND_INFRASTRUCTURE_AUDIT_2026-12-03.md`) contains a detailed audit of RLS, Storage, Free-plan backups and source/ledger drift. Reconcile it with this workstream rather than duplicating its read-only inspection.
+- Do not apply, roll back or recreate migrations that already exist in the live ledger. Complete a migration-to-source map first.
