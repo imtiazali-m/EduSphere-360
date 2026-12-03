@@ -206,6 +206,7 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
       student_name_entered: studentName,
       academic_session: clean(input.academicSession, 80),
       class_name_entered: clean(input.className, 80),
+      required_documents: Array.isArray(settings.required_document_types) ? settings.required_document_types : [],
       documents: [],
     },
   }).select("id").single();
