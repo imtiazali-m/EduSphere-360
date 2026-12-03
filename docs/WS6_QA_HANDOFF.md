@@ -50,3 +50,13 @@ Do not approve main or production merely because CI is green. Require all requir
 
 ## PR acceptance
 Submit evidence and register updates in a PR to main. The coordinator resolves conflicts, reconciles all workstream statuses and alone gives final production approval.
+
+
+
+## Additional live evidence — 2026-12-03
+- Supabase latest ledger count: 105; current main SQL migration files: 103. Reconcile version identity, not just counts.
+- Supabase reports nine ACTIVE Edge Functions; `portal-access` v2 is deployed but absent from current main function source tree.
+- The `portal_claim_access_request` RPC has SECURITY DEFINER, fixed search_path and service_role-only EXECUTE grant; no anon/authenticated EXECUTE.
+- `portal-registration-private` bucket is private with 8 MiB and PDF/JPEG/PNG restrictions; applicant/admin read and applicant-only upload policies inspected.
+- `gidc-public-media` bucket currently has no size/MIME restrictions. PR #102 reports zero public faculty profiles among six active GIDC staff.
+- See PR #102 for the detailed backend audit; validate its SQL role simulations with actual production API/browser tests before accepting.
