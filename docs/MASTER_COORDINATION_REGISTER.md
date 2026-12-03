@@ -1,0 +1,258 @@
+# GIDC Master Coordination and Production Acceptance Register
+
+**Register status:** Initial baseline recorded; active delivery not yet accepted  
+**Repository:** imtiazali-m/EduSphere-360  
+**Production site:** https://gidcbadin.pages.dev  
+**Cloudflare Pages project:** gidcbadin  
+**Source baseline:** main @ ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7  
+**Baseline date:** 2026-12-03 (PKT)  
+**Register owner:** Master Project Coordinator / Release Controller
+
+## 1. Executive status
+
+| Area | Current evidence | Status |
+|---|---|---|
+| GitHub repository access | Connected account has admin, maintain, pull and push permission | VERIFIED |
+| Common source baseline | main commit ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+| Six workstream branches | Created from the exact same main SHA | VERIFIED — branch creation only |
+| Public GIDC production deployment | GitHub Actions run 47171636222 completed successfully; Cloudflare Wrangler reports Deployment complete | VERIFIED — provider deployment result |
+| Live production HTTP/browser smoke | Direct origin and deployment URL were inaccessible from this inspection environment | UNVERIFIED / ACCESS BLOCKED |
+| Functional parent menus | Dashboard plus 14 groups from active navigationSectionDefinitions | SOURCE VERIFIED |
+| Original menu catalogue | 32 source catalogues / 448 submenu items preserved by navigation regression test | SOURCE TEST VERIFIED |
+| Role-visible destinations | 1,419 role/menu route evaluations; 0 unavailable, 0 unmapped in generated audit | SOURCE AUDIT VERIFIED |
+| Operational workspace acceptance | 187 linked role/workspace route evaluations are explicitly marked acceptance pending in the generated report | PENDING |
+| Database | edusphere360-dev Supabase project is ACTIVE_HEALTHY; 168 public tables, all with RLS enabled | INFRASTRUCTURE VERIFIED; production binding still needs confirmation |
+| Edge Functions | 8 functions reported ACTIVE | DEPLOYMENT STATUS VERIFIED; workflows require live integration tests |
+| Security review | Security and performance advisors return outstanding findings | ACTION REQUIRED |
+| Production release acceptance | Not approved by this register | NOT ACCEPTED |
+
+A successful GitHub workflow is evidence that the build and Cloudflare deployment command completed. It is not evidence that every live screen, account role, database operation, integration or notification works end to end.
+
+## 2. Current navigation authority
+
+The active application source is authoritative:
+- src/lib/navigationCatalog.ts
+- src/lib/institutionalCatalog.ts
+- src/lib/navigationRoutes.ts
+- src/lib/navigationAccess.ts
+
+The active 14 functional parent groups are:
+1. Administration
+2. Students & Admissions
+3. People & HR
+4. Academic Management
+5. Attendance & Student Care
+6. Examinations & Assessment
+7. Finance & Payments
+8. Communication & Engagement
+9. Library & Learning Resources
+10. Campus Operations
+11. Certificates & Documents
+12. Reports & Analytics
+13. AI Assistant
+14. Data Management & Integrations
+
+Dashboard is the separate landing destination. The seven role identifiers are owner, admin, teacher, student, parent, accountant and exam_officer.
+
+The previous docs/NAVIGATION_RECONCILIATION.md describes an eight-group arrangement and conflicts with the accepted 14-group source. It is classified as stale documentation and must be reconciled; it must not be used to remove or rename active routes.
+
+### 2.1 Route acceptance evidence
+
+Latest successful production build generated:
+- 32 source catalogues / 448 submenu items preserved.
+- 1,419 role-visible submenu links across seven roles.
+- 0 explicit unavailable routes.
+- 0 unmapped dispatchers and 0 unexpected route families in the route audit.
+- 187 linked workspace route evaluations marked for operational acceptance.
+
+This is source-level route mapping, not proof of authenticated CRUD, storage, RLS, role isolation or external provider delivery. Every one of the 187 linked workspace route evaluations remains in the acceptance queue until tested against the intended live role and data.
+
+### 2.2 Required route inventory record
+
+The generated detailed inventories are attached to GitHub Actions run 47171636222:
+- gidcbadin-functional-role-menu-audit (artifact ID 15757772686)
+- gidcbadin-exact-route-audit (artifact ID 15757668024)
+- gidcbadin-route-view-audit (artifact ID 15756954393)
+- gidcbadin-responsive-source-audit (artifact ID 15757757709)
+- gidcbadin-responsive-qa (artifact ID 15757887586)
+
+Artifacts are temporary and currently have a 14-day retention window. Preserve reviewed report copies in this repository before expiry. Re-run the source audit after every navigation/route change.
+
+## 3. Seven workstreams and file ownership
+
+All workstream branches start from the exact same baseline SHA. Each specialist must submit a pull request to main, update this register, provide test evidence and list any migration dependencies. No specialist branch may deploy directly to production.
+
+| Workstream | Branch | Primary ownership | Dependencies and restrictions | Initial status |
+|---|---|---|---|---|
+| WS1 Backend, database, architecture, infrastructure | redesign/platform-backend | supabase/migrations/**, supabase/config.toml, supabase/proposed/**, backend schema and migration documentation | Owns database migration review. Must inspect current schema, migration ledger, RLS, views, triggers, functions, storage, backups and backward compatibility before changes. No frontend secret exposure. | BASELINE CREATED; AUDIT PENDING |
+| WS2 Public website, Welcome page, Website Updater | redesign/public-experience | Public-only components: NewLandingPage.tsx, CollegeHomePage.tsx, PublicPages.tsx, CollegeWebsiteManager.tsx; corresponding public CSS and public assets | Do not edit App.tsx, AuthScreens.tsx, shared route catalogues or global theme tokens without coordinator approval. Preserve all public routes and actual approved college assets. | BASELINE CREATED; AUDIT PENDING |
+| WS3 Authentication, registration, guardian portal | redesign/auth-registration | AuthScreens.tsx, AuthContext.tsx, auth.ts, auth-experience.css, bootstrap-admin and create-user Edge Function source | Must preserve role model and invitation/account-linking contracts. Do not alter database schema directly; submit migration request to WS1. Do not expose bootstrap or service-role secrets. | BASELINE CREATED; AUDIT PENDING |
+| WS4 Dashboard, sidebar, top bar, 14 menu groups | redesign/dashboard-shell | Dashboard.tsx, RoleDashboard.tsx, navigationCatalog.ts, navigationAccess.ts, navigationRoutes.ts, institutionalCatalog.ts and shell-specific CSS | Must preserve stable item IDs and all existing route destinations. Shared navigation files have one owner only. Reconcile PR #98 and PR #69 before integration. | BASELINE CREATED; AUDIT PENDING |
+| WS5 Automation, Media Studio, analytics and integrations | redesign/automation-integrations | IntegrationManagementWorkspace.tsx, AI/calling/notification workspaces, provider Edge Functions and shared device-signature implementation | Database changes go through WS1. Provider status must reflect real tests, not configured keys or UI labels. Verify OAuth callback, token vault, notification delivery, AI quotas and device webhook security. | BASELINE CREATED; AUDIT PENDING |
+| WS6 Independent QA and security verification | qa/production-acceptance | scripts/**, test fixtures, acceptance evidence, docs/*AUDIT*, docs/*QA* and QA-only workflows | Independent verification only. Do not silently change application logic or migrations. Report reproducible steps, expected/actual result, role, route, environment and evidence. | BASELINE CREATED; INITIAL EVIDENCE CAPTURED |
+
+### Coordinator-controlled shared interfaces
+
+The coordinator controls integration changes to:
+- src/App.tsx and src/main.tsx
+- src/lib/supabase.ts and shared client/bootstrap composition
+- src/styles.css and global theme/design tokens
+- root package scripts and dependency/lockfile coordination
+- shared navigation/auth/theme/route/integration contracts
+- .github/workflows/cloudflare-pages-release.yml and production release settings
+
+A specialist may request a change to a coordinator-controlled file through a PR or written interface proposal. Do not let multiple workstreams edit the same shared files independently.
+
+## 4. Branch and pull request coordination
+
+### 4.1 Created workstream branches
+
+| Branch | Base commit | Branch creation |
+|---|---|---|
+| redesign/platform-backend | ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+| redesign/public-experience | ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+| redesign/auth-registration | ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+| redesign/dashboard-shell | ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+| redesign/automation-integrations | ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+| qa/production-acceptance | ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7 | VERIFIED |
+
+Branch creation is complete; no specialist implementation, PR or acceptance is implied.
+
+### 4.2 Existing open PRs requiring coordination
+
+The repository already has open GIDC/platform PRs. They must be reviewed before duplicating their work:
+- PR #98: 14 functional menu reorganization. It changes navigationCatalog.ts and navigationRoutes.ts, Dashboard.tsx and multiple workspaces.
+- PR #69: public GIDC website/portal redesign. It changes App.tsx, AuthScreens.tsx, Dashboard.tsx, institutionalCatalog.ts, navigationCatalog.ts and navigationRoutes.ts.
+- PR #100: Google Classroom OAuth response caching/security. It changes the Google OAuth Edge Function and its tests/workflow.
+- PRs #95, #96, #84, #85, #82, #79, #72, #65, #62 and #61 also remain open and require dependency/target-branch review.
+
+Conflict rule: PR #69 and PR #98 both change the dashboard/navigation shell. Do not merge them independently in an arbitrary order. Rebase/integrate against the same reviewed baseline, resolve shared-file conflicts in one coordinator-owned integration sequence and rerun all tests. PR #72 targets a non-main redesign branch and requires explicit base-branch reconciliation.
+
+## 5. Backend and infrastructure baseline
+
+Connected Supabase account reports:
+- Project name: edusphere360-dev
+- Project ref: osqhgsqrqhollxxtwrgy
+- Status: ACTIVE_HEALTHY
+- Region: ap-northeast-1
+- Postgres: 17.11.0.011
+- 217 tables reported across all inspected schemas, including Supabase-managed schemas.
+- 168 application tables in public; all 168 currently report RLS enabled.
+- 100 migration records were returned by the listing interface, with the latest observed entries including:
+  - 20261129101222_gidc_google_classroom_oauth_connections
+  - 20261203170923_restrict_public_qr_attendance_scan_execution
+  - 20261203171353_guard_timetable_publication_status_by_role
+- Eight Edge Functions reported ACTIVE: ai-assistant, openai-live-session, bootstrap-admin, google-classroom-oauth, attendance-device-webhook, attendance-device-admin, online-session-control and create-user.
+
+**Environment identity warning:** The connected Supabase project is named edusphere360-dev, while the production release workflow deploys GIDC to Cloudflare Pages project gidcbadin and the GIDC OAuth documentation references this Supabase ref. Verify that Cloudflare production variables intentionally point to this project and that the project naming does not indicate an accidental dev/production binding. Never change the live binding without a verified data migration and rollback plan.
+
+### 5.1 Outstanding Supabase advisory findings
+
+Security advisors:
+- 45 SECURITY DEFINER functions are callable by authenticated users. Review each function's caller checks, institution scoping, execution grants and search_path. The warning is not by itself proof of an exploit, but must be resolved or explicitly risk-accepted per function.
+- Leaked Password Protection is disabled.
+- public.platform_setup_control has RLS enabled but no policy (INFO); confirm intended access, including whether privileged backend-only access is correct.
+
+Performance advisors:
+- 307 foreign keys without covering indexes (INFO).
+- 26 RLS policies flagged for auth/current_setting init-plan inefficiency (WARN).
+- 136 indexes reported unused (INFO; do not drop without workload evidence).
+- 39 multiple permissive policy findings (WARN; review consolidation and semantics, not a blanket deletion).
+
+No public application table was reported with RLS disabled. This does not prove that the policies are correctly scoped or that views/functions cannot leak cross-institution data. Independent tenant-isolation testing remains required.
+
+## 6. Authentication and integration baseline
+
+The following function deployment metadata is confirmed, not end-to-end acceptance:
+- Google Classroom OAuth Edge Function is ACTIVE, verify_jwt=false at gateway, with its code implementing bearer-token user validation and owner/admin membership checks internally, hashed one-time OAuth state, nonce and PKCE. Required Google secrets and callback must still be tested in the actual production account flow.
+- Attendance device webhook is ACTIVE and uses device-specific Vault signing keys, HMAC-SHA256 and a five-minute timestamp window. Replay and identity-mapping tests remain required.
+- Attendance device admin is ACTIVE with gateway JWT verification and owner/admin authorization checks.
+- create-user is ACTIVE with gateway JWT verification and owner/admin membership checks.
+- bootstrap-admin is ACTIVE with gateway JWT verification disabled and an application-level one-time bootstrap secret/claim flow. Verify the live secret, claim race behavior and owner setup; never expose the secret.
+- AI Assistant, OpenAI live session and online session control are ACTIVE; conduct live provider/role/quota/authorization tests before marking connected.
+
+Integration status must be calculated from successful provider handshakes and an actual test action. A saved key, installed Edge Function or visible Connect button is not proof of a working integration.
+
+## 7. Production release evidence
+
+Latest verified release:
+- Workflow run: https://github.com/imtiazali-m/EduSphere-360/actions/runs/47171636222
+- Event: workflow_dispatch
+- Branch: main
+- Commit: ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7
+- Build job: success
+- Deployment job: success
+- Target: Cloudflare Pages project gidcbadin, production branch main
+- Wrangler log reported: Deployment complete; deployment URL https://7f9cda86.gidcbadin.pages.dev
+
+The build job ran and passed the source navigation audits, route-to-view audit, responsive source audit, modal audit, project verification, unit/regression suites, typecheck/build and public-browser responsive checks. The Playwright checks passed at 1440x1000, 1024x900, 768x1024, 390x844 and 360x800, covering 13 public pages, Events imagery, mobile navigation, role-based login and responsive overflow.
+
+**Verification boundary:** These Playwright results are generated in CI against the built app/test browser environment; they are not an independent live production smoke test against the deployed Cloudflare hostname. Direct access to the production and deployment URLs was unavailable to the inspection browser. Obtain production browser verification before final acceptance.
+
+## 8. Initial defects, risks and blockers
+
+| ID | Finding | Severity / type | Reproduction or evidence | Owner | Status |
+|---|---|---|---|---|---|
+| GIDC-001 | 187 linked workspace route evaluations have not passed operational acceptance | RELEASE BLOCKER | Generated functional route audit in run 47171636222 marks linked workspace routes acceptance pending; test with every applicable live role and real test record | WS4 + WS6 | OPEN |
+| GIDC-002 | Production hostname not independently reachable from inspection environment | Verification blocker, not confirmed site outage | Browser open attempts for gidcbadin.pages.dev and 7f9cda86.gidcbadin.pages.dev failed in inspection environment; GitHub deployment itself succeeded | WS6 / Coordinator | OPEN |
+| GIDC-003 | GIDC production workflow references Supabase variables but connected project is named edusphere360-dev | Environment/configuration risk | Repo OAuth docs reference project osqhgsqrqhollxxtwrgy; verify Cloudflare production variable target without exposing values | WS1 + Coordinator | OPEN |
+| GIDC-004 | 45 authenticated-executable SECURITY DEFINER function findings | Security review blocker | Supabase security advisor output; review every function for caller authorization, tenant scoping and grant scope | WS1 + WS6 | OPEN |
+| GIDC-005 | Leaked Password Protection disabled | Authentication security finding | Supabase Auth security advisor | WS3 + WS1 | OPEN |
+| GIDC-006 | platform_setup_control table has no RLS policy | Security configuration review | Supabase security advisor INFO finding; determine intended service-only access | WS1 | OPEN |
+| GIDC-007 | 307 unindexed foreign keys and 26 RLS init-plan warnings | Performance | Supabase performance advisor output; prioritize high-traffic tables | WS1 | OPEN |
+| GIDC-008 | 39 multiple permissive policy warnings | Performance/maintainability | Supabase performance advisor output; check policy semantics before consolidation | WS1 | OPEN |
+| GIDC-009 | Navigation reconciliation document still describes eight parent groups | Documentation defect | docs/NAVIGATION_RECONCILIATION.md conflicts with active 14-group navigation source and generated audit | WS4 + WS6 | OPEN |
+| GIDC-010 | Existing redesign/navigation PRs overlap shared Dashboard and navigation files | Integration risk | PR #69 and PR #98 changed-file lists overlap on Dashboard.tsx, navigationCatalog.ts and navigationRoutes.ts | Coordinator | OPEN |
+| GIDC-011 | Google Classroom external authorization and actual course-list test not proven | Integration acceptance | OAuth code/function deployed, but docs require live connection and courses.list test; PR #100 remains open | WS5 + WS6 | OPEN |
+| GIDC-012 | CI role-count summary in verify:project differs from the newer functional role audit | Evidence consistency issue | Latest logs show legacy menu group counts in verify:project alongside newer 14-parent role audit counts; document the distinct counting methods or reconcile stale report | WS4 + WS6 | OPEN |
+
+All issues remain open until evidence supports VERIFIED, or BLOCKED with a precise reason and owner. A source-level PASS cannot close an operational finding.
+
+## 9. Acceptance requirements
+
+Each submenu/workspace test must record:
+- Parent menu, exact submenu label, stable source key and route identifier.
+- Applicable role and institution.
+- Environment and build/commit.
+- Preconditions and test record.
+- Reproduction steps.
+- Expected result and actual result.
+- Read/list/create/edit/delete/archive behavior as applicable.
+- Database tables/RPCs/Edge Functions/Storage buckets used.
+- Permission and cross-institution isolation result.
+- Screenshots/log references without passwords, tokens or personal secrets.
+- Tester, date and VERIFIED / BLOCKED decision.
+
+Minimum gates:
+1. All 1,419 role-visible navigation evaluations remain valid after integration.
+2. Each of the 187 linked workspace route evaluations has role-appropriate operational acceptance, or a documented exclusion with approval.
+3. All seven roles are tested using separate test accounts and institution-scoped data.
+4. Create/edit/delete/archive actions are verified where applicable; no deletion may bypass financial, academic, audit or retention constraints.
+5. RLS, views, RPCs, Edge Functions, Storage and signed URL access are independently checked for tenant isolation.
+6. Public website, login, registration, guardian portal, mobile and desktop layouts are tested against the live production URL.
+7. All integration statuses match actual provider checks.
+8. All database migrations have precheck, review, non-production test, applied migration evidence, post-check and rollback/forward-fix plan.
+9. CI build, typecheck, regression, security and responsive tests pass.
+10. Coordinator confirms rollback readiness and approves production release.
+
+## 10. Release authority
+
+Only the Master Project Coordinator may approve a production release. Specialist branches are never deployed directly. Production changes must merge through reviewed PRs into main, pass required CI, use reviewed migration sequencing and have a recoverable previous deployment.
+
+**Current release decision: NOT ACCEPTED FOR FINAL PROJECT COMPLETION.** The latest main deployment succeeded, but the operational route acceptance, live production smoke, environment binding confirmation and outstanding security review remain open.
+
+---
+
+## 11. Update protocol
+
+Every workstream must update this file in its branch PR with:
+- Work completed and exact commit SHA.
+- PR number and target branch.
+- Files changed and migration identifiers.
+- Tests executed and results.
+- Evidence references.
+- Outstanding blockers and risk.
+- Rollback notes.
+- Acceptance requested.
+
+The coordinator reconciles all register updates into the QA branch and then into main only through an approved integration PR. Do not mark an item complete based solely on a specialist's narrative.
