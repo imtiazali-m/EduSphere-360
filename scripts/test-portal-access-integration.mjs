@@ -39,6 +39,8 @@ for (const action of ['get_settings','save_settings','issue_invitation','list_re
   assert.ok(admin.includes("'" + action + "'"), 'Admin workspace missing action ' + action)
 }
 assert.match(admin, /request_correction/)
+assert.match(admin, /createSignedUrl\(path,60\)/)
+assert.match(admin, /document_paths/)
 assert.match(admin, /documents_required/)
 assert.match(admin, /mark_duplicate/)
 assert.match(admin, /restore/)
