@@ -125,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: edusphere-responsive-qa
+          name: gidcbadin-responsive-qa
           path: artifacts/responsive-public/
           if-no-files-found: warn
           retention-days: 14
