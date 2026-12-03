@@ -747,6 +747,7 @@ body:has(.es-auth-page) .build-corner { display: none !important; }
   box-shadow: 0 20px 65px rgba(48,38,70,.08), 0 2px 10px rgba(48,38,70,.035);
 }
 .gidc-login-page .es-auth-mobile-signup {
+  display: block;
   margin-top: 16px;
   text-align: center;
   color: #6e7c71;
