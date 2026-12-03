@@ -30,7 +30,7 @@ const checks = [
   ['opening a workspace cannot make a window its own parent', dashboard.includes('options.parentId !== id')],
   ['active menu state highlights only the exact selected submenu, including child navigation', dashboard.includes('activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey') && !dashboard.includes('activeTab.route === route')],
   ['active menu state follows the parent workspace context for nested child windows', dashboard.includes('const activeNavigationTab = (() =>') && dashboard.includes('activeNavigationTab.groupKey === group.key')],
-  ['collapsed sidebar disclosure expands before showing the selected submenu', dashboard.includes('if (compactSidebar) {') && dashboard.includes('setExpandedGroups(current => current.includes(group.key) ? current : [...current, group.key])')],
+  ['collapsed sidebar disclosure expands the selected functional parent before showing its submenu', dashboard.includes('if (compactSidebar) {') && dashboard.includes('setExpandedGroups(current => current.includes(section.key) ? current : [...current, section.key])')],
   ['open-window tab bar and active-workspace context strip are permanently removed', !dashboard.includes('className="pro-workspace-tabs"') && !dashboard.includes('className="pro-active-workspace-context"')],
   ['workspace panels retain one active page at a time without visible window chrome', dashboard.includes('className="pro-window-panel"') && dashboard.includes('hidden={activeTabId !== tab.id}') && dashboard.includes('aria-label={tab.title}')],
   ['stage branding is removed from user-facing workspace titles', !dashboard.includes('Stage 7 · Student Care & Wellbeing')],
