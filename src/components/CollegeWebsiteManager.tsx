@@ -67,7 +67,7 @@ type WebsiteContentVersion = {
   id: string
   version_number: number
   website_setting_id: string | null
-  operation: 'save_draft' | 'publish' | 'restore'
+  operation: 'save_draft' | 'publish' | 'unpublish' | 'restore'
   snapshot: SiteContent
   is_public: boolean
   created_by: string | null
@@ -542,17 +542,20 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   }
 
   async function restoreWebsiteVersion(version: WebsiteContentVersion) {
-    const label = version.is_public ? 'restore and republish' : 'restore as a private draft'
+    const restoreUnpublish = version.operation === 'unpublish'
+    const label = restoreUnpublish ? 'restore and unpublish' : version.is_public ? 'restore and republish' : 'restore as a private draft'
     if (!window.confirm('Do you want to ' + label + ' version ' + version.version_number + '? The current content will remain in version history.')) return
     setSaving(true)
     setStatusMessage('')
     try {
-      await persistWebsiteContent(version.snapshot, version.is_public, 'restore')
+      await persistWebsiteContent(version.snapshot, version.is_public, restoreUnpublish ? 'unpublish' : 'restore')
       setContent({ ...emptyContent, ...version.snapshot })
-      setStatusMessage(version.is_public
-        ? 'The selected version has been restored and published as a new version.'
-        : 'The selected version has been restored as a private draft. The current public website remains unchanged.')
-      onToast(version.is_public ? 'Website version restored and published.' : 'Website draft version restored.')
+      setStatusMessage(restoreUnpublish
+        ? 'The selected version has been restored and the public site has been unpublished.'
+        : version.is_public
+          ? 'The selected version has been restored and published as a new version.'
+          : 'The selected version has been restored as a private draft. The current public website remains unchanged.')
+      onToast(restoreUnpublish ? 'Website unpublished.' : version.is_public ? 'Website version restored and published.' : 'Website draft version restored.')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'The website version could not be restored.'
       setStatusMessage(message)
@@ -571,6 +574,24 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       onToast(published ? 'Public website updated.' : 'Website draft saved.')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Website changes could not be saved.'
+      setStatusMessage(message)
+      onToast(message, true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+
+  async function unpublishWebsite() {
+    if (!window.confirm('Unpublish the GIDC public website now? Public visitors will no longer see the website content until it is published again. A version snapshot will be saved.')) return
+    setSaving(true)
+    setStatusMessage('')
+    try {
+      await persistWebsiteContent(content, false, 'unpublish')
+      setStatusMessage('The public website has been unpublished. Your saved content and version history are retained.')
+      onToast('Public website unpublished.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The public website could not be unpublished.'
       setStatusMessage(message)
       onToast(message, true)
     } finally {
@@ -672,7 +693,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     <div className="cwm-page">
       <div className="cwm-header">
         <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE CONTROL</span><h1>Website & Public Content</h1><p>Manage information that appears on the college's external website.</p></div>
-        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish' : 'Save draft'}</button></div>
+        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span>{published && <button type="button" className="cwm-unpublish" onClick={() => void unpublishWebsite()} disabled={saving || loading}>Unpublish</button>}<button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish' : 'Save draft'}</button></div>
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
       {statusMessage && <div className="cwm-status" role="status"><CheckCircle2 size={16}/>{statusMessage}</div>}
@@ -831,7 +852,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           )}
         </AdminSection>
 
-        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish website' : 'Save draft privately'}</button></div>
+        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><div className="cwm-bottom-actions">{published && <button type="button" className="cwm-unpublish" onClick={() => void unpublishWebsite()} disabled={saving || uploading}>Unpublish website</button>}<button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish website' : 'Save draft privately'}</button></div></div>
       </>}
     </div>
   )
