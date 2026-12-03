@@ -126,16 +126,27 @@ function allowedItems(group:WorkspaceMenuGroup,role:WorkspaceMenuGroup['roles'][
   return roleFiltered
 }
 
-export interface NavigationSectionDefinition { key:string; label:string; groupKeys:string[] }
+export interface NavigationSectionDefinition { key:string; label:string; icon:string; groupKeys:string[] }
 export type RoleNavigationGroup = Omit<WorkspaceMenuGroup,'items'> & { items:string[] }
-export interface RoleNavigationSection { key:string; label:string; groups:RoleNavigationGroup[] }
+export interface RoleNavigationSection extends NavigationSectionDefinition { groups:RoleNavigationGroup[] }
 
+// Fourteen functional parents replace the former twenty-five top-level menu groups.
+// Existing catalogue group keys and page routes remain unchanged beneath each parent.
 export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
-  {
-    key:'main',
-    label:'',
-    groupKeys:navigationMenuOrder,
-  },
+  {key:'dashboard',label:'Dashboard',icon:'LayoutDashboard',groupKeys:['dashboard']},
+  {key:'administration',label:'Administration & Governance',icon:'Building2',groupKeys:['administration','backup']},
+  {key:'people',label:'Admissions & People',icon:'Users',groupKeys:['people-hr']},
+  {key:'academics',label:'Academics & Learning',icon:'GraduationCap',groupKeys:['academic-management','curriculum','timetable','teaching']},
+  {key:'attendance',label:'Attendance & Student Wellbeing',icon:'CalendarCheck',groupKeys:['attendance','behaviour']},
+  {key:'assessment',label:'Examinations & Assessment',icon:'ClipboardCheck',groupKeys:['question-bank','examinations','class-tests']},
+  {key:'finance',label:'Finance & Accounts',icon:'Calculator',groupKeys:['fees','receivables','payments','receipts','accounts-finance','reconciliation']},
+  {key:'communication',label:'Communication & Engagement',icon:'MessageSquare',groupKeys:['communication']},
+  {key:'library',label:'Library & Learning Resources',icon:'Library',groupKeys:['library']},
+  {key:'campus',label:'Campus & Transport Operations',icon:'School',groupKeys:['transport','facilities','visitors']},
+  {key:'inventory',label:'Inventory & Procurement',icon:'Database',groupKeys:['inventory']},
+  {key:'certificates',label:'Certificates & Documents',icon:'Award',groupKeys:['certificates']},
+  {key:'reports',label:'Reports & Analytics',icon:'BarChart3',groupKeys:['reports']},
+  {key:'ai',label:'AI Intelligence',icon:'BrainCircuit',groupKeys:['ai']},
 ]
 const navigationGroupOrder=new Map<string,number>(
   navigationSectionDefinitions.flatMap(section=>section.groupKeys).map((key,index)=>[key,index] as const)
@@ -149,17 +160,18 @@ export function roleNavigationGroups(role:WorkspaceMenuGroup['roles'][number],ca
     .sort((left,right)=>(navigationGroupOrder.get(left.key)??Number.MAX_SAFE_INTEGER)-(navigationGroupOrder.get(right.key)??Number.MAX_SAFE_INTEGER))
 }
 
+export function navigationSectionKeyForGroup(groupKey:string):string{
+  return navigationSectionDefinitions.find(section=>section.groupKeys.includes(groupKey))?.key ?? ''
+}
+
 export function roleNavigationSections(role:WorkspaceMenuGroup['roles'][number],careAreas:ReadonlySet<string>=new Set()):RoleNavigationSection[]{
   const groups=roleNavigationGroups(role,careAreas)
   const groupByKey=new Map<string,RoleNavigationGroup>(groups.map(group=>[group.key,group] as const))
-  const sections=navigationSectionDefinitions.flatMap(section=>{
+  return navigationSectionDefinitions.flatMap(section=>{
     const sectionGroups=section.groupKeys.flatMap(key=>{
       const group=groupByKey.get(key)
       return group?[group]:[]
     })
-    return sectionGroups.length?[{key:section.key,label:section.label,groups:sectionGroups}]:[]
+    return sectionGroups.length?[{...section,groups:sectionGroups}]:[]
   })
-  const assigned=new Set(navigationSectionDefinitions.flatMap(section=>section.groupKeys))
-  const remaining=groups.filter(group=>!assigned.has(group.key))
-  return remaining.length?[...sections,{key:'other',label:'Other Workspaces',groups:remaining}]:sections
 }
