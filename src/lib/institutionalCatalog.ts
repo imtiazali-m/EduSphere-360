@@ -98,8 +98,8 @@ export const institutionalMenu:WorkspaceMenuGroup[]=[
  group('people-hr','People Management & Human Resources','A connected people lifecycle for learners, families, educators, employees, recruitment, contracts, performance, payroll and graduates.','Users','emerald','people_hr',all,[
     'Admissions & Enrollment',
     'Students',
-    'Family Portal Access',
     'Parents & Guardians',
+    'Family Portal Access',
     'Teachers',
     'Faculty & Staff',
     'HR & Recruitment',
