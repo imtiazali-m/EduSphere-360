@@ -60,3 +60,11 @@ Submit evidence and register updates in a PR to main. The coordinator resolves c
 - `portal-registration-private` bucket is private with 8 MiB and PDF/JPEG/PNG restrictions; applicant/admin read and applicant-only upload policies inspected.
 - `gidc-public-media` bucket currently has no size/MIME restrictions. PR #102 reports zero public faculty profiles among six active GIDC staff.
 - See PR #102 for the detailed backend audit; validate its SQL role simulations with actual production API/browser tests before accepting.
+
+
+## Newly tracked active implementation PRs — 2026-12-03
+- PR #108 is the public website/CMS implementation; its push build and 3 PR checks were successful. Its acceptance document lists required owner-supplied public content and remaining CMS work; do not treat as complete.
+- PR #109 is the guardian portal implementation; latest prior workflow attempts failed on older branch commits. Latest branch head and rerun status must be checked before acceptance.
+- PR #110 is Prompt-5 dashboard and attendance hardening; it adds an attendance migration and intentionally changes the verifier to permit Late marking. Resolve the conflict with the prior no-Late acceptance rule before approval.
+- PR #111 finance analytics push and PR checks passed at the inspected SHA. Revalidate latest head before merge.
+- QA updated the source verifier on this branch to check workspace search semantics and both the baseline and GIDC identity-first authentication models. Latest run is still in progress; only green required checks close this work.
