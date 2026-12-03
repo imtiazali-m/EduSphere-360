@@ -59,3 +59,8 @@ Recheck actual secrets/status only through safe existence checks and a real test
 
 ## PR acceptance
 Submit a PR to main with provider-by-provider state, successful test action evidence, safe error cases, RLS/tenant scope and any WS1 migration request. Do not deploy this branch directly.
+
+
+
+## Updated live Edge Function state — 2026-12-03
+Supabase now reports nine ACTIVE Edge Functions, adding `portal-access` v2 with verify_jwt=true. Its source is currently not in `supabase/functions/` on main, so treat this as deployed-but-unreconciled source, not a reproducible repository deployment. The handler validates the user Bearer token with auth.getUser and uses active owner/admin membership checks for institution management. Its service-role-only claim RPC and private registration Storage bucket have database-level grants/policies inspected, but workflow acceptance is still open. Coordinate with WS3 for auth and guardian flows and WS1 for the five recent portal/website migrations. Do not redeploy until exact source, dependency lock and environment contract are versioned.
