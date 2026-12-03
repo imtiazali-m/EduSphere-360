@@ -131,7 +131,10 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
   const guardianName = clean(input.guardianName, 160);
   const phone = clean(input.phone, 40);
   const relationship = clean(input.relationship, 60);
+  const academicSession = clean(input.academicSession, 80);
+  const className = clean(input.className, 80);
   if (!requestType || !token || !isEmail(email) || !applicantName || !studentName || !admissionNo || !dob || !guardianName ||
+      (requestType === "student" && (!academicSession || !className)) ||
       (requestType === "parent" && relationship.length < 2)) {
     return { success: false, message: GENERIC };
   }
@@ -158,9 +161,29 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
     return { success: false, message: GENERIC };
   }
   const { data: student, error: studentError } = await admin.from("students")
-    .select("id,institution_id,admission_no,full_name,date_of_birth,guardian_name,email,guardian_email,application_status,status,user_id")
+    .select("id,institution_id,admission_no,full_name,date_of_birth,guardian_name,email,guardian_email,application_status,status,user_id,class_name,section_name")
     .eq("id", invitation.student_id).eq("institution_id", invitation.institution_id).maybeSingle();
   if (studentError) throw studentError;
+
+  const studentRequired = Array.isArray(settings.required_student_fields) ? settings.required_student_fields as string[] : [];
+  const guardianRequired = Array.isArray(settings.required_guardian_fields) ? settings.required_guardian_fields as string[] : [];
+  const fieldValues: Record<string,string> = {
+    admission_no: admissionNo,
+    full_name: studentName,
+    date_of_birth: dob,
+    guardian_name: guardianName,
+    academic_session: academicSession,
+    class_name: className,
+    student_name: studentName,
+    applicant_full_name: applicantName,
+    email,
+    relationship,
+    phone,
+  };
+  const requiredFields = requestType === "student" ? studentRequired : guardianRequired;
+  if (requiredFields.some((field) => !fieldValues[field]?.trim())) {
+    return { success: false, message: GENERIC };
+  }
 
   if (!student ||
       student.admission_no !== admissionNo ||
@@ -171,7 +194,37 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
       student.status === "inactive" ||
       (student.status === "graduated" && !settings.allow_graduated_student_accounts) ||
       (requestType === "student" && student.user_id && student.user_id !== user.id) ||
-      (requestType === "student" && norm(applicantName) !== norm(student.full_name))) {
+      (requestType === "student" && norm(applicantName) !== norm(student.full_name)) ||
+      (requestType === "student" && norm(className) !== norm(student.class_name))) {
+    return { success: false, message: GENERIC };
+  }
+
+  const { data: activeSessions, error: sessionsError } = await admin.from("academic_sessions")
+    .select("session_name,name,is_active,is_current,status")
+    .eq("institution_id", invitation.institution_id);
+  if (sessionsError) throw sessionsError;
+  const matchedSession = (activeSessions ?? []).find((session) =>
+    (session.is_active === true || session.is_current === true || session.status === "active") &&
+    (norm(session.session_name) === norm(academicSession) || norm(session.name) === norm(academicSession))
+  );
+  if (!matchedSession) return { success: false, message: GENERIC };
+  const eligibleSessions = Array.isArray(settings.eligible_academic_sessions) ? settings.eligible_academic_sessions as string[] : [];
+  if (eligibleSessions.length && !eligibleSessions.some((value) => norm(value) === norm(academicSession))) {
+    return { success: false, message: GENERIC };
+  }
+
+  const { data: activeClasses, error: classesError } = await admin.from("classes")
+    .select("name,section,is_active")
+    .eq("institution_id", invitation.institution_id)
+    .eq("is_active", true);
+  if (classesError) throw classesError;
+  const matchedClass = (activeClasses ?? []).find((item) =>
+    norm(item.name) === norm(className) &&
+    (!student.section_name || !item.section || norm(item.section) === norm(student.section_name))
+  );
+  if (!matchedClass) return { success: false, message: GENERIC };
+  const eligibleClasses = Array.isArray(settings.eligible_classes) ? settings.eligible_classes as string[] : [];
+  if (eligibleClasses.length && !eligibleClasses.some((value) => norm(value) === norm(className))) {
     return { success: false, message: GENERIC };
   }
 
@@ -204,8 +257,8 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
     request_status: "contact_verification_pending",
     request_details: {
       student_name_entered: studentName,
-      academic_session: clean(input.academicSession, 80),
-      class_name_entered: clean(input.className, 80),
+      academic_session: academicSession,
+      class_name_entered: className,
       required_documents: Array.isArray(settings.required_document_types) ? settings.required_document_types : [],
       documents: [],
     },
@@ -313,8 +366,9 @@ Deno.serve(async (request: Request) => {
         institution_id: institutionId, registration_enabled: false, student_registration_enabled: false,
         guardian_registration_enabled: false, require_invitation_code: true, require_management_approval: true,
         allow_graduated_student_accounts: false, opening_at: null, closing_at: null,
-        required_student_fields: ["admission_no","full_name","date_of_birth","guardian_name","academic_session"],
+        required_student_fields: ["admission_no","full_name","date_of_birth","guardian_name","academic_session","class_name"],
         required_guardian_fields: ["admission_no","student_name","guardian_name","relationship","email"],
+        eligible_academic_sessions: [], eligible_classes: [], verification_method: "email",
         required_document_types: [], max_document_size_bytes: 8388608,
         allowed_document_mime_types: ["application/pdf","image/jpeg","image/png"], notification_rules: {},
       }});
@@ -340,8 +394,11 @@ Deno.serve(async (request: Request) => {
         allow_graduated_student_accounts: incoming.allow_graduated_student_accounts === true,
         opening_at: opening?.toISOString() ?? null,
         closing_at: closing?.toISOString() ?? null,
-        required_student_fields: toArray(incoming.required_student_fields, ["admission_no","full_name","date_of_birth","guardian_name","academic_session"]),
+        required_student_fields: toArray(incoming.required_student_fields, ["admission_no","full_name","date_of_birth","guardian_name","academic_session","class_name"]),
         required_guardian_fields: toArray(incoming.required_guardian_fields, ["admission_no","student_name","guardian_name","relationship","email"]),
+        eligible_academic_sessions: toArray(incoming.eligible_academic_sessions, []),
+        eligible_classes: toArray(incoming.eligible_classes, []),
+        verification_method: "email",
         required_document_types: toArray(incoming.required_document_types, []),
         notification_rules: incoming.notification_rules && typeof incoming.notification_rules === "object" ? incoming.notification_rules : {},
         updated_by: user.id, updated_at: new Date().toISOString(),
