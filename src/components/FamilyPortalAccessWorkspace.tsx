@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Clipboard, ClipboardCheck, FileClock, RefreshCw, Save, ShieldCheck, UserPlus, Users } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -76,7 +76,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
   },[loadSettings,loadStudents,loadRequests,loadAudit,onToast])
   useEffect(()=>{if(user?.role==='owner'||user?.role==='admin')void refresh();else setLoading(false)},[user?.id,user?.role,refresh])
 
-  async function saveSettings(event:React.FormEvent) {
+  async function saveSettings(event:FormEvent) {
     event.preventDefault();setBusy(true)
     try {
       await call('save_settings',{settings})
@@ -86,7 +86,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
     finally {setBusy(false)}
   }
 
-  async function issueInvitation(event:React.FormEvent) {
+  async function issueInvitation(event:FormEvent) {
     event.preventDefault();setBusy(true);setIssued(null)
     try {
       const result=await call<{invitation:{code:string;email:string;expiresAt:string}}>('issue_invitation',{
@@ -140,6 +140,8 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
               <button type="button" className="portal-secondary small" disabled={busy} onClick={()=>void reviewRequest(row.id,'request_correction')}>Request correction</button>
               <button type="button" className="portal-secondary small" disabled={busy} onClick={()=>void reviewRequest(row.id,'documents_required')}>Request documents</button>
               <button type="button" className="portal-danger small" disabled={busy} onClick={()=>void reviewRequest(row.id,'reject')}>Reject</button>
+              <button type="button" className="portal-danger small" disabled={busy} onClick={()=>void reviewRequest(row.id,'mark_duplicate')}>Mark duplicate</button>
+              {row.request_status==='suspended' && <button type="button" className="portal-secondary small" disabled={busy} onClick={()=>void reviewRequest(row.id,'restore')}>Restore access</button>}
               <button type="button" className="portal-danger small" disabled={busy} onClick={()=>void reviewRequest(row.id,'suspend')}>Suspend</button>
             </div>
           </article>)}
@@ -158,7 +160,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
         {issued && <div className="portal-invitation-result">
           <b>Invitation issued</b><small>For {issued.email} · expires {when(issued.expiresAt)}</small>
           <code>{issued.code}</code>
-          <button type="button" className="portal-secondary" onClick={()=>{void navigator.clipboard?.writeText(issued.code);onToast('Invitation code copied when clipboard access is available.')}}><Clipboard size={15}/> Copy invitation code</button>
+          <button type="button" className="portal-secondary" onClick={async()=>{try{if(!navigator.clipboard?.writeText)throw new Error('Clipboard access is unavailable. Select the invitation code to copy it manually.');await navigator.clipboard.writeText(issued.code);onToast('Invitation code copied.')}catch(err){onToast(err instanceof Error?err.message:'Select the invitation code to copy it manually.',true)}}}><Clipboard size={15}/> Copy invitation code</button>
           <p>This code is displayed only once. Send it privately to the intended recipient. Do not post it publicly or send it to an unverified contact.</p>
         </div>}
       </div>}
