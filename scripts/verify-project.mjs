@@ -431,10 +431,27 @@ check('The full institutional menu maps every submenu to a working destination',
 })
 
 
-check('Sidebar workspaces follow the approved parent-section sequence for every role', () => {
+check('Fourteen functional sidebar parents preserve the complete twenty-five-group route catalogue', () => {
   const expectedGroupOrder = ["dashboard","administration","academic-management","people-hr","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
+  const expectedSections = [
+    {key:"dashboard",groupKeys:["dashboard"]},
+    {key:"administration",groupKeys:["administration","backup"]},
+    {key:"people",groupKeys:["people-hr"]},
+    {key:"academics",groupKeys:["academic-management","curriculum","timetable","teaching"]},
+    {key:"attendance",groupKeys:["attendance","behaviour"]},
+    {key:"assessment",groupKeys:["question-bank","examinations","class-tests"]},
+    {key:"finance",groupKeys:["fees","receivables","payments","receipts","accounts-finance","reconciliation"]},
+    {key:"communication",groupKeys:["communication"]},
+    {key:"library",groupKeys:["library"]},
+    {key:"campus",groupKeys:["transport","facilities","visitors"]},
+    {key:"inventory",groupKeys:["inventory"]},
+    {key:"certificates",groupKeys:["certificates"]},
+    {key:"reports",groupKeys:["reports"]},
+    {key:"ai",groupKeys:["ai"]},
+  ]
   const completeCatalogOrder = ["dashboard","administration","institution-config","academic-sessions","classes-sections","subjects","people-hr","academic-management","curriculum","timetable","teaching","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
-  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), ['main'], 'The sidebar must use one continuous, unlabelled navigation list')
+  assert.equal(navigationSectionDefinitions.length, 14, 'The sidebar must contain exactly fourteen functional parent groups')
+  assert.deepEqual(navigationSectionDefinitions.map(section => ({key:section.key,groupKeys:section.groupKeys})), expectedSections)
   assert.deepEqual(navigationSectionDefinitions.flatMap(section => section.groupKeys), expectedGroupOrder)
   assert.deepEqual(navigationCatalog.map(group => group.key), expectedGroupOrder)
   assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Nested administration and academic destinations remain in the full route catalogue')
@@ -442,7 +459,8 @@ check('Sidebar workspaces follow the approved parent-section sequence for every 
     const groups = roleNavigationGroups(role)
     const sections = roleNavigationSections(role)
     assert.ok(sections.length > 0, `${role} has no visible navigation sections`)
-    assert.ok(sections.every(section => section.groups.length > 0), `${role} has an empty navigation heading`)
+    assert.ok(sections.every(section => section.groups.length > 0), `${role} has an empty functional parent`)
+    assert.ok(sections.every(section => Boolean(section.icon) && Boolean(section.label)), `${role} has an unlabeled functional parent`)
     assert.deepEqual(
       sections.flatMap(section => section.groups.map(group => group.key)),
       groups.map(group => group.key),
