@@ -492,8 +492,8 @@ set search_path = public, pg_temp
 as $function$
 begin
   if old.status is distinct from new.status
-     or old.arrival_time is distinct from new.arrival_time
-     or old.departure_time is distinct from new.departure_time then
+     or (old.arrival_time is not null and old.arrival_time is distinct from new.arrival_time)
+     or (old.departure_time is not null and old.departure_time is distinct from new.departure_time) then
     if auth.uid() is null then
       raise exception 'Sign in before changing a saved student attendance mark.';
     end if;
