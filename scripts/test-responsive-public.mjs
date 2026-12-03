@@ -133,10 +133,10 @@ async function inspectViewport({name,width,height}) {
     await page.locator('.gidc-public-login').click()
     await page.locator('.gidc-login-page').waitFor({state:'visible'})
     await page.locator('.es-auth-form').first().waitFor({state:'visible'})
-    assert.equal(await page.locator('.gidc-login-page .es-auth-brand-crest img').getAttribute('src'),'/gidc-badin-official-logo.svg',
-      `${name} login page does not use the official GIDC crest in its brand`)
+    assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').getAttribute('src'),'/gidc-badin-official-logo.svg',
+      `${name} centred login form does not use the official GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').count(),1,
-      `${name} login form does not display the GIDC crest`)
+      `${name} login form does not display one official GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),0,
       `${name} login still exposes a role selector`)
     assert.equal(await page.locator('.gidc-login-page .es-auth-visual').count(),0,
