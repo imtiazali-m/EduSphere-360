@@ -737,7 +737,7 @@ check('GIDC public login cannot assign owner, staff, student or guardian roles',
   assert.ok(authContext.includes("const mode = ONLINE_MODE"), 'Application must use its fixed online-only mode')
   assert.ok(!authContext.includes('signInLocal') && !authContext.includes('createLocalAdmin'), 'Local authentication fallback must be removed')
   assert.ok(!fs.existsSync(path.join(root, 'src/lib/localDb.ts')), 'Browser-local database must not ship in the online-only application')
-  assert.equal(read('src/lib/types.ts').match(/export type AppMode = ([^\\n]+)/)?.[1], "'cloud'", 'AppMode must only permit cloud operation')
+  assert.equal(read('src/lib/types.ts').match(/export type AppMode = ([^\n]+)/)?.[1], "'cloud'", 'AppMode must only permit cloud operation')
   assert.ok(authSource.includes('memberships') && authSource.includes("status"), 'Signed-in roles must resolve from institutional membership records')
   assert.ok(read('src/components/Dashboard.tsx').includes('Institution type:'), 'Profile menu must show institution type')
   assert.ok(authContext.includes("['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)"))
