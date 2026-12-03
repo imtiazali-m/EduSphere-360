@@ -27,7 +27,8 @@
     "test:navigation-reorganization": "node scripts/test-navigation-reorganization.mjs",
     "audit:functional-role-menus": "node scripts/generate-functional-role-menu-audit.mjs",
     "test:timetable-operations-security": "node scripts/test-timetable-operations-security.mjs",
-    "test:portal-access": "node scripts/test-portal-access-integration.mjs"
+    "test:portal-access": "node scripts/test-portal-access-integration.mjs",
+    "test:attendance-register-access": "node scripts/test-attendance-register-access.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.58.0",
