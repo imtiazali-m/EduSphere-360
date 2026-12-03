@@ -157,6 +157,18 @@ The repository already has open GIDC/platform PRs. They must be reviewed before 
 
 Conflict rule: PR #69 and PR #98 both change the dashboard/navigation shell. Do not merge them independently in an arbitrary order. Rebase/integrate against the same reviewed baseline, resolve shared-file conflicts in one coordinator-owned integration sequence and rerun all tests. PR #72 targets a non-main redesign branch and requires explicit base-branch reconciliation.
 
+### 4.4 Concurrent specialist branches discovered and registered
+
+These branches were active in the repository while this coordinator setup was in progress. They contain implementation work from parallel conversations and must be treated as the current specialist source of work, rather than duplicated in the newly created handoff-only branches.
+
+| Active implementation branch | Current draft PR | Scope observed | Comparison with current main | Workstream coordination |
+|---|---|---|---|---|
+| `auth-family-portal` | [#109](https://github.com/imtiazali-m/EduSphere-360/pull/109) | App route wiring, AuthScreens, PortalRegistrationScreen, PortalAccessWorkspace, AccountsModule, AuthContext, auth/Supabase/type services, auth/portal styles, portal-access Edge Function and student/guardian portal migration | 20 commits ahead, 1 behind; PR reports mergeable. Deployed Edge Function source matched this branch file exactly at inspection. | WS3 + WS5; WS1 migration sign-off; WS6 lifecycle and privacy acceptance |
+| `feature/gidc-prompt5-hardening-20261204` | [#110](https://github.com/imtiazali-m/EduSphere-360/pull/110) | Dashboard time, search and quick-access hardening in Dashboard.tsx | 1 commit ahead, 0 behind | WS4; resolve Dashboard.tsx ownership with redesign/dashboard-shell and PR #98/#69 |
+| `feat/gidc-prompt6-analytics-v1` | [#111](https://github.com/imtiazali-m/EduSphere-360/pull/111) | FinanceWorkspace, financeAnalytics, finance CSS and finance regression test | 7 commits ahead, 0 behind | WS4 + WS5; coordinate finance data contract and analytics verification |
+
+All three PRs are draft coordinator tracking PRs and must remain unmerged until their owners supply test evidence and shared-file/migration conflicts are resolved. The handoff-only branches `redesign/auth-registration`, `redesign/dashboard-shell` and `redesign/automation-integrations` must coordinate with these active implementation PRs instead of duplicating their code.
+
 ## 5. Backend and infrastructure baseline
 
 Connected Supabase account reports:
@@ -189,9 +201,9 @@ Latest live Supabase migration listing: **105 applied versions**. Current main r
 | 20261203190845 | claim_verified_portal_access | No — main contains a same-topic SQL file named 20261203211000_claim_verified_portal_access.sql |
 | 20261203191205 | gidc_website_content_unpublish_action | No |
 
-The live `portal-access` Edge Function is **ACTIVE v2, verify_jwt=true**, but `supabase/functions/portal-access/` is absent from the current main tree. The deployed function source was inspected through the Supabase function interface and shows explicit user-token validation, owner/admin membership checks for management actions, and server-side use of the claim RPC; however, no corresponding version-controlled source directory exists at the current main SHA. This must be reconciled from the exact deployed source before code edits or a release.
+The live `portal-access` Edge Function is **ACTIVE v2, verify_jwt=true**. Its source is absent from current main, but it is present on the active `auth-family-portal` branch. The branch source `supabase/functions/portal-access/index.ts` matches the deployed function byte-for-byte (28,496 characters / 469 lines) at the inspection timestamp. This is strong source identity evidence, but the branch is not merged. Reconcile and review that branch before release; do not redeploy another source version.
 
-The other current backend audit PR is [#102](https://github.com/imtiazali-m/EduSphere-360/pull/102), which reports a deeper catalog/RLS/Storage/backup inspection. It is documentation-only, still draft and not mergeable at this inspection. Reconcile its findings with this register; do not duplicate or blindly merge.
+The current backend audit PR is [#102](https://github.com/imtiazali-m/EduSphere-360/pull/102), a documentation-only draft containing deeper catalog/RLS/Storage/backup inspection. GitHub currently reports it mergeable, but it remains draft and needs coordinator review. Reconcile its findings with this register; do not duplicate or blindly merge.
 
 ### 5.2 Outstanding Supabase advisory findings
 
@@ -282,6 +294,9 @@ The build job ran and passed the source navigation audits, route-to-view audit, 
 | GIDC-030 | GIDC's second institution ID may be duplicate or distinct | DATA INTEGRITY RISK | PR #102 maps 20b0493c... to GOVERNMENT ISLAMIA DEGREE COLLEGE and 1df694ac... to Islamia degree college. Do not consolidate; map memberships, students, finance, historical records and content first | WS1 + WS2 + College Owner | OPEN |
 | GIDC-031 | Live guardian portal flow is deployed but has not passed end-to-end lifecycle testing | AUTH / STUDENT PRIVACY RELEASE BLOCKER | `portal-access` v2 and service-role-only claim RPC are deployed; test verified email, invitation expiry/reuse, exact student/admission match, guardian relationship, duplicate requests, approval/rejection, document upload/download, role activation and no cross-student/cross-tenant access | WS3 + WS5 + WS6 | OPEN |
 | GIDC-032 | Applied website content migrations are not yet versioned in current main source | DATABASE/CONTENT SOURCE DRIFT | Live ledger contains website version history, atomic save and unpublish migrations 20261203190304, 20261203190705 and 20261203191205, but current main tree contains no matching versioned SQL files. Reconcile exact deployed SQL into reviewed source control without replaying applied DDL | WS1 + WS2 + Coordinator | OPEN |
+| GIDC-033 | Active guardian portal implementation is not yet merged into main | INTEGRATION RELEASE BLOCKER | Branch auth-family-portal is 20 commits ahead/1 behind main with PR #109 draft; contains PortalRegistrationScreen, PortalAccessWorkspace, AccountsModule, auth wiring, deployed portal-access source and migration. The deployed Edge Function source matches this branch exactly. Review and merge only after migration mapping, route/auth tests and WS6 approval | WS3 + WS5 + WS1 + WS6 | OPEN |
+| GIDC-034 | Prompt-5 dashboard hardening overlaps WS4 shared Dashboard.tsx ownership | INTEGRATION CONFLICT RISK | Branch feature/gidc-prompt5-hardening-20261204 with PR #110 changes Dashboard.tsx and is 1 commit ahead of main. Reconcile with redesign/dashboard-shell and PR #98/#69 before merging | WS4 + Coordinator | OPEN |
+| GIDC-035 | Prompt-6 finance analytics overlaps FinanceWorkspace and finance test ownership | INTEGRATION CONFLICT RISK | Branch feat/gidc-prompt6-analytics-v1 with PR #111 is 7 commits ahead of main and changes FinanceWorkspace.tsx, financeAnalytics.ts, finance-workspace.css and test-finance.mjs. Review data correctness, tenant scoping and role access before merge | WS4 + WS5 + WS6 | OPEN |
 
 All issues remain open until evidence supports VERIFIED, or BLOCKED with a precise reason and owner. A source-level PASS cannot close an operational finding.
 
