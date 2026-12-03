@@ -47,6 +47,7 @@ requireText(attendance,/correction_reason:correctionReasons\[person\.id\]/,'Atte
 requireText(attendance,/attendanceStatusOptions:AttendanceMark\[\].*remote.*half_day/,'Employee attendance must offer only supported remote and half-day states.')
 requireText(attendance,/attendanceStatusOptions\.map/,'Attendance rows must use population-specific statuses.')
 requireText(attendance,/correction_reason:correctionReasons\[person\.id\]/,'Employee attendance corrections must send correction reasons.')
+requireText(attendance,/correction_reason:existing\.find/,'Attendance exports must preserve correction reasons.')
 requireText(attendance,/F\.R\. \'\+person\.fr_number/,'Attendance rows must display F.R. numbers when available.')
 
 requireText(modules,/name: 'fr_number'/,'Student record forms must capture F.R. number.')
