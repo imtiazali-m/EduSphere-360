@@ -197,3 +197,9 @@
 @media(prefers-reduced-motion:reduce){
  .pro-sidebar,.pro-nav-group,.pro-topbar-page-title,.pro-quick-link{transition:none!important;animation:none!important}
 }
+
+
+/* Do not label a mapped route as operationally connected before acceptance. */
+.pro-nav-pending,.pro-nav-unavailable{display:inline-block;flex:none;width:7px;height:7px;margin-left:auto;border-radius:50%}
+.pro-nav-pending{background:#d59a37;box-shadow:0 0 0 2px rgba(213,154,55,.14)}
+.pro-nav-unavailable{background:#c65c5c;box-shadow:0 0 0 2px rgba(198,92,92,.13)}
