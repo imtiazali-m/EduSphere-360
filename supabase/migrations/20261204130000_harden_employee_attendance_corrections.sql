@@ -9,8 +9,8 @@ set search_path = public, pg_temp
 as $function$
 begin
   if old.status is distinct from new.status
-     or old.check_in_time is distinct from new.check_in_time
-     or old.check_out_time is distinct from new.check_out_time then
+     or (old.check_in_time is not null and old.check_in_time is distinct from new.check_in_time)
+     or (old.check_out_time is not null and old.check_out_time is distinct from new.check_out_time) then
     if auth.uid() is null then
       raise exception 'Sign in before changing a saved employee attendance entry.';
     end if;
