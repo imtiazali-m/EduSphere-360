@@ -446,7 +446,7 @@ begin
       then greatest(0, extract(epoch from (v_shift_end-v_check_out))/60)::integer
       else 0
     end;
-    insert into public.employee_attendance (
+    insert into public.employee_attendance as saved_employee_attendance (
       institution_id,teacher_id,attendance_date,check_in_time,check_out_time,status,notes,recorded_by,
       register_id,source,campus_id,shift_id,minutes_late,early_departure_minutes
     ) values (
@@ -466,9 +466,9 @@ begin
       shift_id=excluded.shift_id,
       minutes_late=excluded.minutes_late,
       early_departure_minutes=excluded.early_departure_minutes,
-      correction_reason=coalesce(nullif(btrim(v_item->>'correction_reason'),''),public.employee_attendance.correction_reason),
-      corrected_by=case when nullif(btrim(v_item->>'correction_reason'),'') is not null then auth.uid() else public.employee_attendance.corrected_by end,
-      corrected_at=case when nullif(btrim(v_item->>'correction_reason'),'') is not null then now() else public.employee_attendance.corrected_at end,
+      correction_reason=coalesce(nullif(btrim(v_item->>'correction_reason'),''),saved_employee_attendance.correction_reason),
+      corrected_by=case when nullif(btrim(v_item->>'correction_reason'),'') is not null then auth.uid() else saved_employee_attendance.corrected_by end,
+      corrected_at=case when nullif(btrim(v_item->>'correction_reason'),'') is not null then now() else saved_employee_attendance.corrected_at end,
       updated_at=now();
   end loop;
 
