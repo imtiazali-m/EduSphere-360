@@ -60,7 +60,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const context = await getCloudUserContext(data.session.user.id)
             if (alive) setUser(context)
           } catch {
-            await supabase.auth.signOut()
+            const portalRegistrationRoute = typeof window !== 'undefined' && (
+              new URLSearchParams(window.location.search).get('portal') === 'register' ||
+              window.location.hash.startsWith('#/portal/register')
+            )
+            if (!portalRegistrationRoute) await supabase.auth.signOut()
             if (alive) setUser(null)
           }
         } else if (alive) setUser(null)
