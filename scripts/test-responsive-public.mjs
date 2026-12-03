@@ -34,12 +34,14 @@ async function assertNoHorizontalOverflow(page,label) {
     viewport:document.documentElement.clientWidth,
     document:document.documentElement.scrollWidth,
     body:document.body.scrollWidth,
-    offenders:Array.from(document.querySelectorAll('body *')).map(element=>{const rect=element.getBoundingClientRect();return {tag:element.tagName,classes:typeof element.className==='string'?element.className:'',left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width),scrollWidth:element.scrollWidth,text:(element.textContent||'').trim().slice(0,70)}}).filter(item=>item.right>document.documentElement.clientWidth+1||item.left< -1).sort((a,b)=>b.right-a.right).slice(0,15),
   }))
-  assert.ok(
-    size.document<=size.viewport+1 && size.body<=size.viewport+1,
-    `${label}: horizontal overflow (viewport=${size.viewport}, document=${size.document}, body=${size.body})`,
-  )
+  if (size.document > size.viewport + 1 || size.body > size.viewport + 1) {
+    const offenders=await page.evaluate(()=>Array.from(document.querySelectorAll('body *'))
+      .map(element=>{const rect=element.getBoundingClientRect();return {tag:element.tagName,classes:typeof element.className==='string'?element.className:'',left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width),scrollWidth:element.scrollWidth,text:(element.textContent||'').trim().slice(0,70)}})
+      .filter(item=>item.right>document.documentElement.clientWidth+1||item.left< -1)
+      .sort((a,b)=>b.right-a.right).slice(0,15))
+    assert.fail(`${label}: horizontal overflow (viewport=${size.viewport}, document=${size.document}, body=${size.body}); offenders=${JSON.stringify(offenders)}`)
+  }
 }
 
 const publicPages = [
