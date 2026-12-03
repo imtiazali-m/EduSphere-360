@@ -28,6 +28,10 @@ create table if not exists public.portal_registration_settings (
     check (max_document_size_bytes between 1024 and 20971520)
 );
 
+-- A composite key is needed so guardian records remain institution-scoped on portal requests.
+create unique index if not exists parent_guardians_id_institution_uq
+  on public.parent_guardians (id,institution_id);
+
 create table if not exists public.portal_access_invitations (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete cascade,
@@ -193,7 +197,7 @@ declare
   v_attempts integer;
 begin
   if p_key_hash is null or p_key_hash !~ '^[0-9a-f]{64}$'
-     or p_window_start is null or p_limit < 1 or p_limit > 100 then
+     or p_window_start is null or p_limit is null or p_limit < 1 or p_limit > 100 then
     raise exception 'Invalid rate-limit request' using errcode = '22023';
   end if;
 
@@ -335,7 +339,7 @@ begin
     v_guardian_id := coalesce(p_guardian_id, v_request.guardian_id);
 
     if v_guardian_id is null then
-      select count(*), min(g.id)
+      select count(*), min(g.id::text)::uuid
       into v_guardian_matches, v_guardian_id
       from public.parent_guardians g
       where g.institution_id = v_request.institution_id
