@@ -1,0 +1,577 @@
+import { createClient, type User } from "npm:@supabase/supabase-js@2";
+
+const BUCKET = "portal-registration-private";
+const GENERIC = "We could not verify the supplied details. Check the college-issued access code and information, or contact the college office. The official admission record is not changed.";
+
+function corsHeaders(request: Request) {
+  const origin = request.headers.get("origin") ?? "";
+  let allowed = "https://gidcbadin.pages.dev";
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol === "https:" && (parsed.hostname === "gidcbadin.pages.dev" || parsed.hostname.endsWith(".gidcbadin.pages.dev"))) allowed = origin;
+    if (parsed.origin === "http://localhost:5173") allowed = origin;
+  } catch { /* use production origin */ }
+  return {
+    "Access-Control-Allow-Origin": allowed,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+    "Vary": "Origin",
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  };
+}
+function reply(request: Request, value: unknown, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: corsHeaders(request) });
+}
+function clean(value: unknown, max = 160) {
+  return typeof value === "string" ? value.trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, max) : "";
+}
+function norm(value: unknown) {
+  return clean(value, 200).replace(/\s+/g, " ").toLocaleLowerCase("en");
+}
+function isEmail(value: string) {
+  return value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+async function hash(value: string) {
+  const result = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(result), b => b.toString(16).padStart(2, "0")).join("");
+}
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+}
+function windowStart() {
+  const width = 15 * 60 * 1000;
+  return new Date(Math.floor(Date.now() / width) * width).toISOString();
+}
+
+function clients(request: Request) {
+  const url = Deno.env.get("SUPABASE_URL") ?? "";
+  const secretJson = Deno.env.get("SUPABASE_SECRET_KEYS");
+  const secretKeys = secretJson ? JSON.parse(secretJson) : {};
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? secretKeys.default;
+  const publicJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  const publicKeys = publicJson ? JSON.parse(publicJson) : {};
+  const publicKey = Deno.env.get("SUPABASE_ANON_KEY") ?? Deno.env.get("SUPABASE_PUBLISHABLE_KEY") ?? publicKeys.default;
+  const authorization = request.headers.get("Authorization");
+  if (!url || !serviceKey || !publicKey || !authorization) throw new Error("Sign in to continue.");
+  const admin = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+  const caller = createClient(url, publicKey, {
+    global: { headers: { Authorization: authorization } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  return { admin, caller };
+}
+
+async function getUser(caller: ReturnType<typeof createClient>): Promise<User> {
+  const { data, error } = await caller.auth.getUser();
+  if (error || !data.user) throw new Error("Your sign-in session has expired. Sign in again.");
+  return data.user;
+}
+async function requireAdmin(admin: ReturnType<typeof createClient>, user: User, institutionId: string) {
+  const { data, error } = await admin.from("memberships")
+    .select("role,status")
+    .eq("institution_id", institutionId)
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data || !["owner", "admin"].includes(data.role)) throw new Error("Only an active institution owner or administrator can manage portal access.");
+  return data.role as "owner" | "admin";
+}
+async function audit(admin: ReturnType<typeof createClient>, row: Record<string, unknown>) {
+  const { error } = await admin.from("portal_access_audit_events").insert(row);
+  if (error) throw error;
+}
+async function limitAttempt(admin: ReturnType<typeof createClient>, key: string, max: number) {
+  const salt = Deno.env.get("PORTAL_RATE_LIMIT_SALT") ?? Deno.env.get("SUPABASE_URL") ?? "portal";
+  const digest = await hash(salt + "|" + key);
+  const { data, error } = await admin.rpc("portal_consume_registration_rate_limit", {
+    p_key_hash: digest, p_window_start: windowStart(), p_limit: max,
+  });
+  if (error) throw error;
+  return data === true;
+}
+async function settingsFor(admin: ReturnType<typeof createClient>, institutionId: string) {
+  const { data, error } = await admin.from("portal_registration_settings").select("*")
+    .eq("institution_id", institutionId).maybeSingle();
+  if (error) throw error;
+  if (!data || data.registration_enabled !== true) return null;
+  const now = Date.now();
+  if (data.opening_at && new Date(data.opening_at).getTime() > now) return null;
+  if (data.closing_at && new Date(data.closing_at).getTime() <= now) return null;
+  return data;
+}
+async function claim(
+  admin: ReturnType<typeof createClient>, user: User, requestId: string, claimToken: string,
+) {
+  if (!user.email || !user.email_confirmed_at) throw new Error("Confirm your email address before continuing.");
+  const { data, error } = await admin.rpc("portal_claim_access_request", {
+    p_request_id: requestId, p_auth_user_id: user.id, p_claim_token_hash: await hash(claimToken),
+  });
+  if (error) throw error;
+  const metadata = { ...(user.user_metadata ?? {}) };
+  delete metadata.portal_registration;
+  delete metadata.portal_registration_request_id;
+  delete metadata.portal_registration_claim_token;
+  await admin.auth.admin.updateUserById(user.id, { user_metadata: metadata });
+  return data;
+}
+
+async function submitRequest(admin: ReturnType<typeof createClient>, user: User, input: Record<string, unknown>, request: Request) {
+  if (!user.email || !user.email_confirmed_at) throw new Error("Confirm your email address before continuing.");
+  const requestType = input.requestType === "student" ? "student" : input.requestType === "parent" ? "parent" : "";
+  const token = clean(input.invitationCode, 128).replace(/\s/g, "").toLowerCase();
+  const email = clean(user.email, 254).toLowerCase();
+  const applicantName = clean(input.applicantFullName, 160);
+  const studentName = clean(input.studentFullName, 160);
+  const admissionNo = clean(input.admissionNo, 80);
+  const dob = clean(input.dateOfBirth, 20).slice(0, 10);
+  const guardianName = clean(input.guardianName, 160);
+  const phone = clean(input.phone, 40);
+  const relationship = clean(input.relationship, 60);
+  const academicSession = clean(input.academicSession, 80);
+  const className = clean(input.className, 80);
+  if (!requestType || !token || !isEmail(email) || !applicantName || !studentName || !admissionNo || !dob || !guardianName ||
+      (requestType === "student" && (!academicSession || !className)) ||
+      (requestType === "parent" && relationship.length < 2)) {
+    return { success: false, message: GENERIC };
+  }
+  if (norm(input.email) && norm(input.email) !== norm(email)) return { success: false, message: GENERIC };
+
+  const ip = requestIp(request);
+  const ipAllowed = await limitAttempt(admin, "ip:" + ip, 12);
+  const userAllowed = await limitAttempt(admin, "user:" + user.id, 5);
+  if (!ipAllowed || !userAllowed) return { success: false, rateLimited: true, message: "Too many attempts. Please try again later." };
+
+  const { data: invitation, error: inviteError } = await admin.from("portal_access_invitations")
+    .select("id,institution_id,student_id,request_type,invited_email,expires_at,consumed_at,revoked_at")
+    .eq("token_hash", await hash(token)).is("consumed_at", null).is("revoked_at", null).maybeSingle();
+  if (inviteError) throw inviteError;
+  if (!invitation || invitation.request_type !== requestType ||
+      new Date(invitation.expires_at).getTime() <= Date.now() ||
+      (invitation.invited_email && invitation.invited_email !== email)) {
+    return { success: false, message: GENERIC };
+  }
+
+  const settings = await settingsFor(admin, invitation.institution_id);
+  if (!settings || (requestType === "student" && !settings.student_registration_enabled) ||
+      (requestType === "parent" && !settings.guardian_registration_enabled)) {
+    return { success: false, message: GENERIC };
+  }
+  const { data: student, error: studentError } = await admin.from("students")
+    .select("id,institution_id,admission_no,full_name,date_of_birth,guardian_name,email,guardian_email,application_status,status,user_id,class_name,section_name")
+    .eq("id", invitation.student_id).eq("institution_id", invitation.institution_id).maybeSingle();
+  if (studentError) throw studentError;
+
+  const studentRequired = Array.isArray(settings.required_student_fields) ? settings.required_student_fields as string[] : [];
+  const guardianRequired = Array.isArray(settings.required_guardian_fields) ? settings.required_guardian_fields as string[] : [];
+  const fieldValues: Record<string,string> = {
+    admission_no: admissionNo,
+    full_name: studentName,
+    date_of_birth: dob,
+    guardian_name: guardianName,
+    academic_session: academicSession,
+    class_name: className,
+    student_name: studentName,
+    applicant_full_name: applicantName,
+    email,
+    relationship,
+    phone,
+  };
+  const requiredFields = requestType === "student" ? studentRequired : guardianRequired;
+  if (requiredFields.some((field) => !fieldValues[field]?.trim())) {
+    return { success: false, message: GENERIC };
+  }
+
+  if (!student ||
+      student.admission_no !== admissionNo ||
+      norm(student.full_name) !== norm(studentName) ||
+      norm(student.guardian_name) !== norm(guardianName) ||
+      String(student.date_of_birth ?? "").slice(0, 10) !== dob ||
+      !["approved", "enrolled"].includes(student.application_status) ||
+      student.status === "inactive" ||
+      (student.status === "graduated" && !settings.allow_graduated_student_accounts) ||
+      (requestType === "student" && student.user_id && student.user_id !== user.id) ||
+      (requestType === "student" && norm(applicantName) !== norm(student.full_name)) ||
+      (requestType === "student" && norm(className) !== norm(student.class_name))) {
+    return { success: false, message: GENERIC };
+  }
+
+  if (requestType === "student") {
+    const { data: activeSessions, error: sessionsError } = await admin.from("academic_sessions")
+      .select("session_name,name,is_active,is_current,status")
+      .eq("institution_id", invitation.institution_id);
+    if (sessionsError) throw sessionsError;
+    const matchedSession = (activeSessions ?? []).find((session) =>
+      (session.is_active === true || session.is_current === true || session.status === "active") &&
+      (norm(session.session_name) === norm(academicSession) || norm(session.name) === norm(academicSession))
+    );
+    if (!matchedSession) return { success: false, message: GENERIC };
+    const eligibleSessions = Array.isArray(settings.eligible_academic_sessions) ? settings.eligible_academic_sessions as string[] : [];
+    if (eligibleSessions.length && !eligibleSessions.some((value) => norm(value) === norm(academicSession))) {
+      return { success: false, message: GENERIC };
+    }
+
+    const { data: activeClasses, error: classesError } = await admin.from("classes")
+      .select("name,section,is_active")
+      .eq("institution_id", invitation.institution_id)
+      .eq("is_active", true);
+    if (classesError) throw classesError;
+    const matchedClass = (activeClasses ?? []).find((item) =>
+      norm(item.name) === norm(className) &&
+      (!student.section_name || !item.section || norm(item.section) === norm(student.section_name))
+    );
+    if (!matchedClass) return { success: false, message: GENERIC };
+    const eligibleClasses = Array.isArray(settings.eligible_classes) ? settings.eligible_classes as string[] : [];
+    if (eligibleClasses.length && !eligibleClasses.some((value) => norm(value) === norm(className))) {
+      return { success: false, message: GENERIC };
+    }
+  }
+
+  const { data: membership, error: membershipError } = await admin.from("memberships")
+    .select("role,status").eq("institution_id", invitation.institution_id).eq("user_id", user.id).maybeSingle();
+  if (membershipError) throw membershipError;
+  const expectedRole = requestType === "student" ? "student" : "parent";
+  if (membership && (membership.role !== expectedRole || membership.status === "suspended")) {
+    return { success: false, message: GENERIC };
+  }
+
+  const activeStatuses = ["contact_verification_pending","pending_management_review","correction_requested","documents_required","approved"];
+  const { data: duplicate, error: duplicateError } = await admin.from("portal_access_requests")
+    .select("id").eq("institution_id", invitation.institution_id).eq("student_id", invitation.student_id)
+    .eq("request_type", requestType).eq("applicant_email", email).in("request_status", activeStatuses).limit(1).maybeSingle();
+  if (duplicateError) throw duplicateError;
+  if (duplicate) return { success: false, message: "A request for this account is already on file. Use the same email to sign in and check its status." };
+
+  const claimToken = randomToken();
+  const { data: requestRow, error: insertError } = await admin.from("portal_access_requests").insert({
+    institution_id: invitation.institution_id,
+    student_id: invitation.student_id,
+    invitation_id: invitation.id,
+    request_type: requestType,
+    applicant_full_name: applicantName,
+    applicant_email: email,
+    applicant_phone: phone || null,
+    relationship: requestType === "parent" ? relationship : null,
+    claim_token_hash: await hash(claimToken),
+    request_status: "contact_verification_pending",
+    request_details: {
+      student_name_entered: studentName,
+      academic_session: academicSession,
+      class_name_entered: className,
+      required_documents: Array.isArray(settings.required_document_types) ? settings.required_document_types : [],
+      documents: [],
+    },
+  }).select("id").single();
+  if (insertError) {
+    if (insertError.code === "23505") return { success: false, message: GENERIC };
+    throw insertError;
+  }
+  const result = await claim(admin, user, requestRow.id, claimToken);
+  return { success: true, requestId: requestRow.id, requestStatus: "pending_management_review", claim: result };
+}
+function requestIp(request: Request) {
+  const direct = request.headers.get("cf-connecting-ip");
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return clean(direct || forwarded, 80) || "edge-client";
+}
+async function listRequests(admin: ReturnType<typeof createClient>, institutionId: string, status: string) {
+  let query = admin.from("portal_access_requests").select(
+    "id,institution_id,student_id,request_type,applicant_full_name,applicant_email,applicant_phone,relationship,guardian_id,auth_user_id,request_status,request_details,document_paths,contact_verified_at,reviewed_by,reviewed_at,review_notes,created_at,updated_at",
+  ).eq("institution_id", institutionId).order("created_at", { ascending: false }).limit(250);
+  if (status && status !== "all") query = query.eq("request_status", status);
+  const { data, error } = await query;
+  if (error) throw error;
+  const ids = Array.from(new Set((data ?? []).map((row) => row.student_id)));
+  const { data: students, error: studentError } = ids.length
+    ? await admin.from("students").select("id,admission_no,full_name,class_name,section_name,guardian_name,application_status,status,user_id").in("id", ids)
+    : { data: [], error: null };
+  if (studentError) throw studentError;
+  const byId = new Map((students ?? []).map((row) => [row.id, row]));
+  return (data ?? []).map((row) => ({ ...row, student: byId.get(row.student_id) ?? null }));
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(request) });
+  if (request.method !== "POST") return reply(request, { error: "Method not allowed." }, 405);
+  try {
+    const { admin, caller } = clients(request);
+    const user = await getUser(caller);
+    const body = await request.json() as Record<string, unknown>;
+    const action = clean(body.action, 48);
+
+    if (action === "submit_request") {
+      const input = body.registration && typeof body.registration === "object"
+        ? body.registration as Record<string, unknown>
+        : body;
+      const result = await submitRequest(admin, user, input, request);
+      if (result.success) return reply(request, result);
+      return reply(request, result, result.rateLimited ? 429 : 202);
+    }
+
+    if (action === "my_requests") {
+      const { data, error } = await admin.from("portal_access_requests")
+        .select("id,request_type,request_status,created_at,updated_at,reviewed_at,review_notes,request_details")
+        .eq("auth_user_id", user.id).order("created_at", { ascending: false }).limit(30);
+      if (error) throw error;
+      return reply(request, { requests: data ?? [] });
+    }
+
+    if (action === "register_document") {
+      const requestId = clean(body.requestId, 64);
+      const fileName = clean(body.fileName, 180);
+      const docType = clean(body.documentType, 60);
+      if (!/^[0-9a-f-]{36}$/i.test(requestId) || !/^[a-zA-Z0-9._-]{1,180}$/.test(fileName) || !docType) {
+        return reply(request, { error: "Select a valid request and document." }, 400);
+      }
+      const { data: registration, error } = await admin.from("portal_access_requests")
+        .select("id,institution_id,request_status,request_details,auth_user_id")
+        .eq("id", requestId).eq("auth_user_id", user.id).maybeSingle();
+      if (error) throw error;
+      if (!registration || !["pending_management_review","correction_requested","documents_required"].includes(registration.request_status)) {
+        return reply(request, { error: "This registration request is not accepting documents." }, 403);
+      }
+      const { data: storedFiles, error: storageError } = await admin.storage.from(BUCKET).list(requestId);
+      if (storageError) throw storageError;
+      const stored = (storedFiles ?? []).find((file) => file.name === fileName);
+      if (!stored) return reply(request, { error: "The uploaded document could not be verified." }, 400);
+      const settings = await admin.from("portal_registration_settings").select("required_document_types,allowed_document_mime_types,max_document_size_bytes")
+        .eq("institution_id", registration.institution_id).maybeSingle();
+      if (settings.error) throw settings.error;
+      const details = (registration.request_details ?? {}) as Record<string, unknown>;
+      const documents = Array.isArray(details.documents) ? details.documents as Record<string, unknown>[] : [];
+      const path = requestId + "/" + fileName;
+      const existingDoc = documents.find((document) => document.path === path);
+      const doc = { type: docType, path, fileName, uploadedAt: new Date().toISOString(), size: stored.metadata?.size ?? null, contentType: stored.metadata?.mimetype ?? null };
+      const nextDocuments = existingDoc ? documents.map((document) => document.path === path ? doc : document) : [...documents, doc];
+      const { error: updateError } = await admin.from("portal_access_requests").update({
+        request_details: { ...details, documents: nextDocuments },
+        document_paths: nextDocuments.map((document) => String(document.path)),
+        updated_at: new Date().toISOString(),
+      }).eq("id", requestId);
+      if (updateError) throw updateError;
+      await audit(admin, { institution_id: registration.institution_id, actor_user_id: user.id, target_user_id: user.id,
+        request_id: requestId, event_key: "portal_document.uploaded", event_metadata: { document_type: docType, file_name: fileName } });
+      return reply(request, { success: true, document: doc });
+    }
+
+    const institutionId = clean(body.institutionId, 64);
+    if (!/^[0-9a-f-]{36}$/i.test(institutionId)) return reply(request, { error: "Select a valid institution." }, 400);
+    const role = await requireAdmin(admin, user, institutionId);
+
+    if (action === "list_guardians") {
+      const { data, error } = await admin.from("parent_guardians")
+        .select("id,full_name,email,phone,relationship")
+        .eq("institution_id", institutionId)
+        .order("full_name", { ascending: true })
+        .limit(500);
+      if (error) throw error;
+      return reply(request, { guardians: data ?? [] });
+    }
+
+    if (action === "get_settings") {
+      const { data, error } = await admin.from("portal_registration_settings").select("*").eq("institution_id", institutionId).maybeSingle();
+      if (error) throw error;
+      return reply(request, { settings: data ?? {
+        institution_id: institutionId, registration_enabled: false, student_registration_enabled: false,
+        guardian_registration_enabled: false, require_invitation_code: true, require_management_approval: true,
+        allow_graduated_student_accounts: false, opening_at: null, closing_at: null,
+        required_student_fields: ["admission_no","full_name","date_of_birth","guardian_name","academic_session","class_name"],
+        required_guardian_fields: ["admission_no","student_name","guardian_name","relationship","email"],
+        eligible_academic_sessions: [], eligible_classes: [], verification_method: "email",
+        required_document_types: [], max_document_size_bytes: 8388608,
+        allowed_document_mime_types: ["application/pdf","image/jpeg","image/png"], notification_rules: {},
+      }});
+    }
+
+    if (action === "save_settings") {
+      const incoming = body.settings && typeof body.settings === "object" ? body.settings as Record<string, unknown> : {};
+      const opening = incoming.opening_at ? new Date(String(incoming.opening_at)) : null;
+      const closing = incoming.closing_at ? new Date(String(incoming.closing_at)) : null;
+      if ((opening && !Number.isFinite(opening.getTime())) || (closing && !Number.isFinite(closing.getTime())) ||
+          (opening && closing && closing.getTime() <= opening.getTime())) {
+        return reply(request, { error: "The registration closing date must be after the opening date." }, 400);
+      }
+      const toArray = (value: unknown, fallback: string[]) => Array.isArray(value)
+        ? value.map((item) => clean(item, 60)).filter(Boolean).slice(0, 20) : fallback;
+      const update = {
+        institution_id: institutionId,
+        registration_enabled: incoming.registration_enabled === true,
+        student_registration_enabled: incoming.student_registration_enabled === true,
+        guardian_registration_enabled: incoming.guardian_registration_enabled === true,
+        require_invitation_code: true,
+        require_management_approval: true,
+        allow_graduated_student_accounts: incoming.allow_graduated_student_accounts === true,
+        opening_at: opening?.toISOString() ?? null,
+        closing_at: closing?.toISOString() ?? null,
+        required_student_fields: toArray(incoming.required_student_fields, ["admission_no","full_name","date_of_birth","guardian_name","academic_session","class_name"]),
+        required_guardian_fields: toArray(incoming.required_guardian_fields, ["admission_no","student_name","guardian_name","relationship","email"]),
+        eligible_academic_sessions: toArray(incoming.eligible_academic_sessions, []),
+        eligible_classes: toArray(incoming.eligible_classes, []),
+        verification_method: "email",
+        required_document_types: toArray(incoming.required_document_types, []),
+        notification_rules: incoming.notification_rules && typeof incoming.notification_rules === "object" ? incoming.notification_rules : {},
+        updated_by: user.id, updated_at: new Date().toISOString(),
+      };
+      const { data, error } = await admin.from("portal_registration_settings").upsert(update, { onConflict: "institution_id" }).select("*").single();
+      if (error) throw error;
+      await audit(admin, { institution_id: institutionId, actor_user_id: user.id,
+        event_key: "portal_settings.updated", entity_type: "portal_registration_settings", entity_id: institutionId,
+        event_metadata: { role, registration_enabled: data.registration_enabled,
+          student_registration_enabled: data.student_registration_enabled, guardian_registration_enabled: data.guardian_registration_enabled } });
+      return reply(request, { settings: data });
+    }
+
+    if (action === "issue_invitation") {
+      const studentId = clean(body.studentId, 64);
+      const requestType = body.requestType === "parent" ? "parent" : body.requestType === "student" ? "student" : "";
+      if (!requestType || !/^[0-9a-f-]{36}$/i.test(studentId)) return reply(request, { error: "Select a valid student and portal type." }, 400);
+      const settings = await settingsFor(admin, institutionId);
+      if (!settings || (requestType === "student" && !settings.student_registration_enabled) ||
+          (requestType === "parent" && !settings.guardian_registration_enabled)) {
+        return reply(request, { error: "Registration is not open for this portal type." }, 409);
+      }
+      const { data: student, error } = await admin.from("students")
+        .select("id,admission_no,full_name,email,guardian_name,guardian_email,application_status,status,user_id")
+        .eq("id", studentId).eq("institution_id", institutionId).maybeSingle();
+      if (error) throw error;
+      if (!student || !["approved","enrolled"].includes(student.application_status) ||
+          student.status === "inactive" ||
+          (student.status === "graduated" && !settings.allow_graduated_student_accounts) ||
+          (requestType === "student" && student.user_id)) {
+        return reply(request, { error: "This student record is not eligible for a new portal invitation." }, 409);
+      }
+      const email = clean(body.email ?? (requestType === "student" ? student.email : student.guardian_email), 254).toLowerCase();
+      if (!isEmail(email)) return reply(request, { error: "Enter the intended student's or guardian's verified email address before issuing an invitation." }, 400);
+      const token = randomToken();
+      const { data: invitation, error: insertError } = await admin.from("portal_access_invitations").insert({
+        institution_id: institutionId, student_id: studentId, request_type: requestType,
+        invited_email: email, token_hash: await hash(token),
+        expires_at: new Date(Date.now() + Math.min(30, Math.max(1, Number(body.expiresInDays) || 14)) * 86400000).toISOString(),
+        created_by: user.id,
+      }).select("id,expires_at").single();
+      if (insertError) throw insertError;
+      await audit(admin, { institution_id: institutionId, actor_user_id: user.id,
+        event_key: "portal_invitation.issued", entity_type: "portal_access_invitation", entity_id: invitation.id,
+        event_metadata: { student_id: studentId, request_type: requestType, expires_at: invitation.expires_at } });
+      return reply(request, { invitation: { id: invitation.id, code: token, requestType, email, expiresAt: invitation.expires_at } });
+    }
+
+    if (action === "list_requests") {
+      const status = clean(body.status, 48) || "all";
+      return reply(request, { requests: await listRequests(admin, institutionId, status) });
+    }
+
+    if (action === "review_request") {
+      const requestId = clean(body.requestId, 64);
+      const decision = clean(body.decision, 48);
+      const notes = clean(body.notes, 500);
+      if (!/^[0-9a-f-]{36}$/i.test(requestId)) return reply(request, { error: "Select a valid registration request." }, 400);
+      if (decision === "approve") {
+        const { data, error } = await admin.rpc("portal_approve_access_request", {
+          p_request_id: requestId, p_actor_id: user.id,
+          p_guardian_id: /^[0-9a-f-]{36}$/i.test(clean(body.guardianId, 64)) ? clean(body.guardianId, 64) : null,
+        });
+        if (error) throw error;
+        return reply(request, { result: data });
+      }
+      if (decision === "unlink_relationship") {
+        if (target.request_type !== "parent" || target.request_status !== "approved" || !target.auth_user_id) {
+          return reply(request, { error: "Only an approved guardian-to-student link can be corrected here." }, 409);
+        }
+        const { error: studentLinkError } = await admin.from("student_guardians").delete()
+          .eq("institution_id", institutionId).eq("student_id", target.student_id)
+          .eq("parent_user_id", target.auth_user_id);
+        if (studentLinkError) throw studentLinkError;
+        if (target.guardian_id) {
+          const { error: contactLinkError } = await admin.from("guardian_students").delete()
+            .eq("institution_id", institutionId).eq("student_id", target.student_id)
+            .eq("guardian_id", target.guardian_id);
+          if (contactLinkError) throw contactLinkError;
+        }
+        const { count, error: remainingError } = await admin.from("student_guardians").select("student_id", { count: "exact", head: true })
+          .eq("institution_id", institutionId).eq("parent_user_id", target.auth_user_id);
+        if (remainingError) throw remainingError;
+        if (!count) {
+          const { error: membershipError } = await admin.from("memberships").update({ status: "suspended" })
+            .eq("institution_id", institutionId).eq("user_id", target.auth_user_id).eq("role", "parent");
+          if (membershipError) throw membershipError;
+        }
+        const { data: corrected, error: correctedError } = await admin.from("portal_access_requests")
+          .update({
+            request_status: "correction_requested",
+            review_notes: notes || "This guardian-to-student link was removed by college management for correction.",
+            reviewed_by: user.id,
+            reviewed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", requestId).eq("institution_id", institutionId)
+          .select("id,request_status,reviewed_at,review_notes").single();
+        if (correctedError) throw correctedError;
+        await audit(admin, { institution_id: institutionId, actor_user_id: user.id, target_user_id: target.auth_user_id,
+          request_id: requestId, event_key: "portal_access.relationship_unlinked",
+          event_metadata: { student_id: target.student_id, guardian_id: target.guardian_id, remaining_child_links: count ?? 0, notes: notes || null } });
+        return reply(request, { request: corrected, remainingChildLinks: count ?? 0 });
+      }
+
+      const decisionMap: Record<string,string> = {
+        reject: "rejected", request_correction: "correction_requested",
+        mark_duplicate: "duplicate", suspend: "suspended",
+        restore: "approved", documents_required: "documents_required",
+      };
+      if (!decisionMap[decision]) return reply(request, { error: "Unsupported review action." }, 400);
+      const { data: target, error: targetError } = await admin.from("portal_access_requests")
+        .select("id,institution_id,auth_user_id,request_status,request_type,student_id,guardian_id")
+        .eq("id", requestId).eq("institution_id", institutionId).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return reply(request, { error: "Registration request not found." }, 404);
+      if (decision === "restore") {
+        const { data: member, error } = await admin.from("memberships").select("id,role,status")
+          .eq("institution_id", institutionId).eq("user_id", target.auth_user_id).maybeSingle();
+        if (error) throw error;
+        const expectedRole = target.request_type === "student" ? "student" : "parent";
+        if (!member || member.status !== "suspended" || member.role !== expectedRole) {
+          return reply(request, { error: "No matching suspended portal account was found." }, 409);
+        }
+        const { error: restoreError } = await admin.from("memberships").update({ status: "active" }).eq("id", member.id);
+        if (restoreError) throw restoreError;
+      } else if (["reject","mark_duplicate","suspend"].includes(decision) && target.auth_user_id) {
+        const { data: member, error } = await admin.from("memberships").select("id,status")
+          .eq("institution_id", institutionId).eq("user_id", target.auth_user_id).maybeSingle();
+        if (error) throw error;
+        if (member && (member.status === "invited" || decision === "suspend")) {
+          const { error: suspendError } = await admin.from("memberships").update({ status: "suspended" }).eq("id", member.id);
+          if (suspendError) throw suspendError;
+        }
+      }
+      const { data: updated, error: updateError } = await admin.from("portal_access_requests").update({
+        request_status: decisionMap[decision], review_notes: notes || null,
+        reviewed_by: user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      }).eq("id", requestId).eq("institution_id", institutionId)
+        .select("id,request_status,reviewed_at,review_notes").single();
+      if (updateError) throw updateError;
+      await audit(admin, { institution_id: institutionId, actor_user_id: user.id, target_user_id: target.auth_user_id,
+        request_id: requestId, event_key: "portal_access." + decision,
+        event_metadata: { request_type: target.request_type, student_id: target.student_id, notes: notes || null } });
+      return reply(request, { request: updated });
+    }
+
+    if (action === "audit_history") {
+      const { data, error } = await admin.from("portal_access_audit_events").select("*")
+        .eq("institution_id", institutionId).order("occurred_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      return reply(request, { events: data ?? [] });
+    }
+
+    return reply(request, { error: "Unknown portal access action." }, 400);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Portal access request failed.";
+    console.error("portal-access:", message);
+    const safe = /sign in|session has expired|authorised|administrator|unsupported|closing date|valid institution|select a valid|select an eligible|registration is not open|suspended portal account|confirm your email/i.test(message)
+      ? message
+      : "The portal access request could not be completed. Verify your details and try again, or contact the college office.";
+    return reply(request, { error: safe }, /sign in|session has expired/.test(safe) ? 401 : 400);
+  }
+});

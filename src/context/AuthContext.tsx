@@ -18,6 +18,7 @@ interface AuthContextValue {
   setMode: (mode: AppMode) => Promise<void>
   user: AppUser | null
   loading: boolean
+  refreshUserContext: () => Promise<AppUser | null>
   signIn: (email: string, password: string, expectedRole?: AppRole | 'employee' | 'owner_admin', rememberMe?: boolean) => Promise<void>
   registerAdmin: (input: { fullName: string; email: string; password: string; institutionName: string; institutionType: 'school' | 'college' | 'university' | 'multi_institution' }) => Promise<RegistrationResult>
   createAccount: (input: { fullName: string; email: string; password: string; role: AppRole; linkedStudentId?: string }) => Promise<void>
@@ -84,7 +85,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       window.setTimeout(() => {
-        void getCloudUserContext(session.user.id).then(setUser).catch(() => setUser(null))
+        void getCloudUserContext(session.user.id)
+          .then(setUser)
+          .catch(async () => {
+            // An authenticated identity without an active institutional membership
+            // must not retain an application session with an unknown access state.
+            await supabase?.auth.signOut()
+            setUser(null)
+          })
       }, 0)
     })
     return () => listener.subscription.unsubscribe()
@@ -95,9 +103,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     requireOnlineConfiguration()
   }
 
+  async function refreshUserContext(): Promise<AppUser | null> {
+    requireOnlineConfiguration()
+    const { data, error } = await supabase!.auth.getUser()
+    if (error) throw error
+    if (!data.user) {
+      setUser(null)
+      return null
+    }
+    const context = await getCloudUserContext(data.user.id)
+    setUser(context)
+    return context
+  }
+
   async function signIn(email: string, password: string, expectedRole?: AppRole | 'employee' | 'owner_admin', _rememberMe = true) {
     requireOnlineConfiguration()
-    const signedIn = await cloudSignIn(email, password)
+    const signedIn = await cloudSignIn(email, password, _rememberMe)
     const roleMatches = !expectedRole || (
       expectedRole === 'owner_admin' ? signedIn.role === 'owner' || signedIn.role === 'admin'
         : expectedRole === 'employee' ? ['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)
@@ -156,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const value = useMemo<AuthContextValue>(
-    () => ({ mode, setMode, user, loading, signIn, registerAdmin, createAccount, signOut, recoveryMode, requestPasswordReset, completePasswordReset, clearRecoveryMode }),
+    () => ({ mode, setMode, user, loading, refreshUserContext, signIn, registerAdmin, createAccount, signOut, recoveryMode, requestPasswordReset, completePasswordReset, clearRecoveryMode }),
     [user, loading, recoveryMode],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
