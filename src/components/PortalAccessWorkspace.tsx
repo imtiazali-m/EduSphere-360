@@ -151,13 +151,13 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
 
   async function review(row:PortalRequest,decision:string){
     const notes=(reviewNotes[row.id]??"").trim();
-    if(["request_correction","reject","mark_duplicate"].includes(decision)&&!notes){
+    if(["request_correction","reject","mark_duplicate","unlink_relationship"].includes(decision)&&!notes){
       onToast("Enter a review note before continuing.",true);return;
     }
     setBusy(true);
     try{
       await invoke("review_request",{requestId:row.id,decision,notes,guardianId:guardianSelections[row.id]||undefined});
-      onToast(decision==="approve"?"Portal account approved and linked to the existing record.":"Registration review updated.");
+      onToast(decision==="approve"?"Portal account approved and linked to the existing record.":decision==="unlink_relationship"?"The incorrect child relationship was removed. Other approved child links remain intact.":"Registration review updated.");
       await loadAll();
     }catch(problem){onToast(userFacingError(problem,"The registration review could not be completed."),true)}
     finally{setBusy(false)}
@@ -344,6 +344,15 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
                   <button type="button" className="button button-danger" disabled={busy} onClick={()=>void review(row,"mark_duplicate")}>Mark duplicate</button>
                 </div>
               </div>}
+            {row.request_status==="approved"&&row.request_type==="parent"&&<div className="es-portal-review-actions">
+              <label className="field-label">Reason for relationship correction
+                <input className="input-control" value={reviewNotes[row.id]??""} onChange={e=>setReviewNotes(old=>({...old,[row.id]:e.target.value}))} placeholder="Explain why this child link must be removed"/>
+              </label>
+              <button type="button" className="button button-danger" disabled={busy||!(reviewNotes[row.id]??"").trim()}
+                onClick={()=>{if(window.confirm("Remove this child from the guardian account? Other approved child links will remain.")) void review(row,"unlink_relationship")}}>
+                Correct / remove this child link
+              </button>
+            </div>}
             {row.request_status==="approved"&&<button type="button" className="button button-danger" disabled={busy} onClick={()=>void review(row,"suspend")}>Suspend portal membership</button>}
             {row.request_status==="suspended"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void review(row,"restore")}>Restore portal membership</button>}
           </article>)}
