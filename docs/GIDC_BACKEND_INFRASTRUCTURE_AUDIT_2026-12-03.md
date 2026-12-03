@@ -351,3 +351,18 @@ The counts above have been refreshed against the live project as of 4 December 2
 ### Current acceptance gates
 
 The database is healthy, key existing unique constraints remain in place, no sampled orphan/duplicate issues were found, and the public/private anonymous access split behaved as expected in SQL role simulation. That is meaningful progress, but **not 100% acceptance**. The production launch gate remains blocked on verified off-site DB + Storage backup/restore, migration source recovery, real HTTP and seven-role CRUD tests, `gidc-public-media` server-side size/MIME restrictions, Auth leaked-password protection, and a non-production capacity test.
+
+
+## 17. P0 finance issue discovered — payment retry idempotency
+
+A deeper review of the live fee-payment RPCs and their frontend caller found an important gap that was not visible from the earlier uniqueness/duplicate-row check.
+
+The live database has two authenticated `SECURITY DEFINER` overloads of `public.record_fee_payment`. Both lock an invoice row, validate the outstanding balance and create a new payment row with a freshly generated receipt number. The current frontend path in `src/lib/data.ts` calls the first overload but does not pass a stable request/idempotency key. The only unique indexes on `fee_payments` are the primary key and the institution-scoped receipt number index. There is no unique constraint on a request key or transaction reference.
+
+The live sample currently contains one fee payment with no external reference and no duplicate group. This is not proof of retry safety. For a partially paid invoice, a retried request after a lost response can execute again while balance remains, creating a second payment and receipt.
+
+**Required fix:** implement a stable client-generated idempotency UUID, a unique institution/idempotency index, an RPC that returns the already-created payment for an identical retry and rejects key reuse with a changed payload, plus a partial unique guard for non-empty external transaction references after preflight review. Migrate all payment write callers, not only the main FinanceWorkspace. Keep formal receipt issuance idempotent against the canonical payment ID.
+
+The full contract, proposed schema, front-end scope and mandatory concurrency tests are in `docs/finance/GIDC_FEE_PAYMENT_IDEMPOTENCY_REMEDIATION.md`.
+
+**Status:** source and callsite review completed; no duplicates found in current sample; implementation and tests remain incomplete. No production schema or payment function has been modified. This is a P0 acceptance gate before financial production sign-off.
