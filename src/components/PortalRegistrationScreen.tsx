@@ -75,6 +75,25 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
   const canSubmit = !user || isFamilyAccount;
   const typeLabel = requestType === "student" ? "Student portal" : "Parent / guardian portal";
 
+  async function resendVerification() {
+    if (!supabase || !sentTo) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: sentTo,
+        options: { emailRedirectTo: window.location.origin + "/" },
+      });
+      if (error) throw error;
+      setMessage("A fresh verification email has been sent. Open the newest link in the same browser, then sign in.");
+    } catch {
+      setError("The verification email could not be resent. Wait a moment and try again, or contact the college office.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setError("");
@@ -194,6 +213,12 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
               <p>Request access to an existing college admission record. The access code is issued by the college; this form cannot create an admission.</p>
             </div>
 
+            {sentTo && message && (
+              <button type="button" className="es-auth-text-button" disabled={busy}
+                onClick={() => void resendVerification()}>
+                {busy ? "Sending…" : "Resend verification email"}
+              </button>
+            )}
             {message && (
               <div className="es-auth-notice es-portal-feedback" role="status">
                 <CheckCircle2 size={17} />
