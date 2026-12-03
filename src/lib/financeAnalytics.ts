@@ -1,9 +1,23 @@
-export type FinancePaymentRecord = { amount?: unknown; payment_date?: unknown; payment_method?: unknown; status?: unknown; invoice_id?: unknown }
+export type FinancePaymentRecord = {
   [key: string]: unknown
-export type FinanceInvoiceRecord = { id?: unknown; paid_amount?: unknown; class_name?: unknown; academic_session?: unknown }
+  amount?: unknown
+  payment_date?: unknown
+  payment_method?: unknown
+  status?: unknown
+  invoice_id?: unknown
+}
+export type FinanceInvoiceRecord = {
   [key: string]: unknown
-export type FinanceRefundRecord = { amount?: unknown; status?: unknown }
+  id?: unknown
+  paid_amount?: unknown
+  class_name?: unknown
+  academic_session?: unknown
+}
+export type FinanceRefundRecord = {
   [key: string]: unknown
+  amount?: unknown
+  status?: unknown
+}
 export type FinanceSeriesItem = { key: string; label: string; amount: number; count: number }
 const numeric=(value:unknown)=>{const n=Number(value??0);return Number.isFinite(n)?n:0}
 const completed=(row:{status?:unknown})=>String(row.status??'').toLowerCase()==='completed'
