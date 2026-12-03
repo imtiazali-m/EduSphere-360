@@ -82,6 +82,10 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
     finally { setLoading(false) }
   },[loadSettings,loadStudents,loadRequests,loadAudit,onToast])
   useEffect(()=>{if(user?.role==='owner'||user?.role==='admin')void refresh();else setLoading(false)},[user?.id,user?.role,refresh])
+  useEffect(()=>{
+    if(tab!=='requests'||loading)return
+    void loadRequests().catch(err=>onToast(err instanceof Error?err.message:'Portal requests could not be refreshed.',true))
+  },[filter,tab,loading,loadRequests,onToast])
 
   async function saveSettings(event:FormEvent) {
     event.preventDefault();setBusy(true)
