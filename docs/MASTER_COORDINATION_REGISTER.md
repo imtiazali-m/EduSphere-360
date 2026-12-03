@@ -67,6 +67,30 @@ Latest successful production build generated:
 
 This is source-level route mapping, not proof of authenticated CRUD, storage, RLS, role isolation or external provider delivery. Every one of the 187 linked workspace route evaluations remains in the acceptance queue until tested against the intended live role and data.
 
+### 2.1A Menu-level inventory counts
+
+The owner role has 448 source submenu entries. The following counts are from the exact generated route matrix; the final column counts role-visible route evaluations across all seven roles (the same submenu may be evaluated for more than one role).
+
+| Functional parent menu | Owner source submenus | Role-visible evaluations across seven roles | Operational acceptance |
+|---|---:|---:|---|
+| Administration | 60 | 120 | PENDING |
+| Students & Admissions | 3 | 10 | PENDING |
+| People & HR | 7 | 19 | PENDING |
+| Academic Management | 54 | 231 | PENDING |
+| Attendance & Student Care | 34 | 94 | PENDING |
+| Examinations & Assessment | 37 | 161 | PENDING |
+| Finance & Payments | 75 | 239 | PENDING |
+| Communication & Engagement | 29 | 121 | PENDING |
+| Library & Learning Resources | 13 | 51 | PENDING |
+| Campus Operations | 74 | 173 | PENDING |
+| Certificates & Documents | 18 | 71 | PENDING |
+| Reports & Analytics | 16 | 54 | PENDING |
+| AI Assistant | 13 | 47 | PENDING |
+| Data Management & Integrations | 15 | 28 | PENDING |
+| **Total** | **448** | **1,419** | **PENDING** |
+
+Dashboard is a separate landing destination and has no counted submenu links in this table. These counts establish an inventory baseline, not successful operation.
+
 ### 2.2 Required route inventory record
 
 The generated detailed inventories are attached to GitHub Actions run 47171636222:
@@ -216,6 +240,8 @@ The build job ran and passed the source navigation audits, route-to-view audit, 
 | GIDC-017 | Owner registration/setup screen is not wired into the active route dispatcher | Authentication route gap; product-policy decision required | App.tsx maps #/setup to the login route and renders LoginScreen; SetupScreen is exported by AuthScreens.tsx but not imported/rendered by App.tsx. Confirm whether public registration is intentionally disabled for the single-college GIDC deployment; do not expose generic multi-institution signup without approval | WS3 + Coordinator | OPEN |
 | GIDC-018 | Public site and Website Manager duplicate two hard-coded GIDC institution IDs | Data-source integrity risk | CollegeHomePage.tsx uses PUBLIC_INSTITUTION_IDS; CollegeWebsiteManager.tsx repeats them as GIDC_IDS. Confirm both IDs identify approved GIDC records and that public content cannot select stale/foreign tenant data; consolidate to one verified identity source | WS1 + WS2 + WS6 | OPEN |
 | GIDC-019 | Approved-photo ZIP import has no dedicated automated regression test in the current scripts inventory | Unverified upload workflow | CollegeWebsiteManager.tsx contains a custom ZIP central-directory parser and photo import flow; add fixtures for stored/deflated images, nested paths, hidden files, invalid/password ZIPs and file limits, then test actual storage upload and publish | WS2 + WS6 | OPEN |
+| GIDC-020 | Repository merge protection and production environment approval rules are not fully verifiable | Release governance blocker | Repository rulesets endpoint returned an empty list; classic main branch protection lookup returned 403 Resource not accessible by integration. Confirm required PR reviews, checks and production environment reviewers in GitHub settings | Coordinator | OPEN |
+| GIDC-021 | Detailed generated route inventories are stored only as temporary Actions artifacts | Evidence-retention gap | Run 47171636222 artifacts currently show a 14-day expiration window. Persist the complete generated role/submenu and exact route matrix into versioned docs or regenerate and attach them to each acceptance PR | WS6 | OPEN |
 
 All issues remain open until evidence supports VERIFIED, or BLOCKED with a precise reason and owner. A source-level PASS cannot close an operational finding.
 
