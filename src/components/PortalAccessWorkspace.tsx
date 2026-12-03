@@ -24,7 +24,9 @@ type Settings = {
   institution_id: string; registration_enabled: boolean; student_registration_enabled: boolean;
   guardian_registration_enabled: boolean; allow_graduated_student_accounts: boolean;
   opening_at: string | null; closing_at: string | null; required_student_fields: string[];
-  required_guardian_fields: string[]; required_document_types: string[]; notification_rules?: Record<string,unknown>;
+  required_guardian_fields: string[]; required_document_types: string[];
+  eligible_academic_sessions: string[]; eligible_classes: string[];
+  verification_method: "email"; notification_rules?: Record<string,unknown>;
 };
 type Invitation = { id: string; code: string; requestType: string; email: string | null; expiresAt: string };
 
@@ -34,6 +36,7 @@ const settingDefaults = (institutionId: string): Settings => ({
   opening_at: null, closing_at: null,
   required_student_fields: ["admission_no","full_name","date_of_birth","guardian_name","academic_session"],
   required_guardian_fields: ["admission_no","student_name","guardian_name","relationship","email"],
+  eligible_academic_sessions: [], eligible_classes: [], verification_method: "email",
   required_document_types: [], notification_rules: {},
 });
 const statuses: { key: string; label: string }[] = [
@@ -226,11 +229,38 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
           <label className="field-label">Registration opens<input className="input-control" type="datetime-local" value={localDateTime(settings.opening_at)} onChange={e=>setSettings(old=>({...old,opening_at:e.target.value?new Date(e.target.value).toISOString():null}))}/></label>
           <label className="field-label">Registration closes<input className="input-control" type="datetime-local" value={localDateTime(settings.closing_at)} onChange={e=>setSettings(old=>({...old,closing_at:e.target.value?new Date(e.target.value).toISOString():null}))}/></label>
         </div>
+        <div className="es-portal-field-grid">
+          <label className="field-label">Eligible academic sessions (comma-separated; empty = all active sessions)
+            <input className="input-control" value={settings.eligible_academic_sessions.join(", ")}
+              onChange={e=>setSettings(old=>({...old,eligible_academic_sessions:e.target.value.split(",").map(v=>v.trim()).filter(Boolean)}))}
+              placeholder="e.g. Batch 2026-27"/>
+          </label>
+          <label className="field-label">Eligible classes / programmes (comma-separated; empty = all active classes)
+            <input className="input-control" value={settings.eligible_classes.join(", ")}
+              onChange={e=>setSettings(old=>({...old,eligible_classes:e.target.value.split(",").map(v=>v.trim()).filter(Boolean)}))}
+              placeholder="e.g. 12th"/>
+          </label>
+        </div>
+        <div className="es-portal-field-grid">
+          <label className="field-label">Required student fields (comma-separated)
+            <input className="input-control" value={settings.required_student_fields.join(", ")}
+              onChange={e=>setSettings(old=>({...old,required_student_fields:e.target.value.split(",").map(v=>v.trim()).filter(Boolean)}))}
+              placeholder="admission_no, full_name, date_of_birth, guardian_name, academic_session, class_name"/>
+          </label>
+          <label className="field-label">Required guardian fields (comma-separated)
+            <input className="input-control" value={settings.required_guardian_fields.join(", ")}
+              onChange={e=>setSettings(old=>({...old,required_guardian_fields:e.target.value.split(",").map(v=>v.trim()).filter(Boolean)}))}
+              placeholder="admission_no, student_name, guardian_name, relationship, email"/>
+          </label>
+        </div>
         <label className="field-label">Required document types (comma-separated)
           <input className="input-control" value={settings.required_document_types.join(", ")}
             onChange={e=>setSettings(old=>({...old,required_document_types:e.target.value.split(",").map(v=>v.trim()).filter(Boolean)}))}
             placeholder="e.g. B-Form, Previous marksheet"/>
         </label>
+        <div className="es-portal-email-verification">
+          <b>Verification method</b><span>Email confirmation (Supabase Auth). Phone/SMS verification is not enabled, so no paid SMS service is used.</span>
+        </div>
         <div className="es-portal-locked-rules"><ShieldCheck size={17}/><span><b>Always enforced</b> College-issued single-use invitation, verified email, server-side student record matching, and owner/administrator approval. These mandatory controls cannot be disabled.</span></div>
         <div className="modal-actions"><button type="button" className="button button-primary" disabled={busy} onClick={()=>void saveSettings()}>{busy?"Saving…":"Save registration rules"}</button></div>
       </section>
