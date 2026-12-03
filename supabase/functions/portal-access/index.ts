@@ -523,7 +523,7 @@ Deno.serve(async (request: Request) => {
       };
       if (!decisionMap[decision]) return reply(request, { error: "Unsupported review action." }, 400);
       const { data: target, error: targetError } = await admin.from("portal_access_requests")
-        .select("id,institution_id,auth_user_id,request_status,request_type,student_id")
+        .select("id,institution_id,auth_user_id,request_status,request_type,student_id,guardian_id")
         .eq("id", requestId).eq("institution_id", institutionId).maybeSingle();
       if (targetError) throw targetError;
       if (!target) return reply(request, { error: "Registration request not found." }, 404);
