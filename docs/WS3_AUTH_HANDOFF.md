@@ -41,3 +41,12 @@ Do not independently edit src/App.tsx, src/main.tsx, src/lib/supabase.ts, naviga
 
 ## PR acceptance
 Submit a PR to main with exact route behavior, role matrix, safe test evidence, function changes, migration dependencies and rollback notes. Coordinate shared routing edits centrally. Do not deploy this branch directly.
+
+
+
+## Live guardian portal findings added 2026-12-03
+- Supabase has an ACTIVE `portal-access` Edge Function v2 with verify_jwt=true. It calls auth.getUser, uses a service-role server client and checks active owner/admin membership for management operations.
+- The `portal_claim_access_request` SECURITY DEFINER RPC has a fixed search_path and is executable only by service_role; authenticated and anon EXECUTE grants are false.
+- The `portal-registration-private` bucket is private, limited to 8 MiB and PDF/JPEG/PNG; policies allow an applicant to upload into their own eligible registration-request folder and the applicant or institution owner/admin to read it.
+- The deployed `portal-access` function source and four associated applied migration scripts are not all present in the current main repository tree. Do not treat a live function as source-controlled; coordinate exact source import with WS1/WS5 before edits or redeploy.
+- End-to-end tests remain mandatory: invitation issue/expiry/reuse, email confirmation, student/admission/DOB/guardian matching, duplicate request, review and account activation, file upload and download, audit trail and cross-tenant isolation.
