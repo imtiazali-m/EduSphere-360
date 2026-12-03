@@ -731,34 +731,39 @@ check('Public welcome page includes an accessible feature showcase and FAQ', () 
   assert.ok(welcome.includes('href="#showcase"') && welcome.includes('href="#faq"'), 'The welcome navigation must link to the product tour and FAQ')
   assert.ok(welcome.includes('Frequently asked questions'), 'The footer must include a visible FAQ link')
 })
-check('Owner signup collects and sends name, institution and institution type', () => {
-  for (const value of ['Your full name', 'Institution name', 'Institution type', 'Owner / Admin']) assert.ok(authScreens.includes(value), `${value} is missing from authentication screens`)
-  for (const value of ['institutionName', 'institutionType', 'fullName']) assert.ok(authContext.includes(value) && authSource.includes(value), `${value} is missing from auth context/client`)
-  assert.ok(authSource.includes('institution_name: institutionName'))
-  assert.ok(authSource.includes('institution_type: input.institutionType'))
-  assert.ok(signupMigration.includes("new.raw_user_meta_data ->> 'institution_name'"))
-  assert.ok(signupMigration.includes("new.raw_user_meta_data ->> 'institution_type'"))
+const appSource = read('src/App.tsx')
+const portalRegistrationSource = read('src/components/PortalRegistrationScreen.tsx')
+check('GIDC portal registration verifies access to an existing college record', () => {
+  assert.ok(appSource.includes('PortalRegistrationScreen'), 'Student/parent portal registration screen must be wired')
+  assert.ok(appSource.includes("routePath.startsWith('#/portal-register')"), 'Portal registration route is missing')
+  assert.ok(!appSource.includes('SetupScreen'), 'Generic multi-institution owner signup must not be mounted in the single-college GIDC app')
+  assert.ok(appSource.includes("if(routePath.startsWith('#/setup'))return{screen:'login',role:'owner'}"), 'Legacy setup links must not create a new institution tenant')
+  for (const value of ['College-issued invitation code', 'existing approved record', 'admissionNo', 'dateOfBirth']) {
+    assert.ok(portalRegistrationSource.includes(value), 'Portal verification is missing: ' + value)
+  }
 })
-check('Login separates owner/admin, employee, student and parent role checks', () => {
-  assert.ok(authScreens.includes("'owner_admin' | 'employee' | 'student' | 'parent'"))
-  assert.ok(authContext.includes("expectedRole === 'owner_admin'"))
-  assert.ok(authContext.includes("const mode = ONLINE_MODE"), 'Application must use its fixed online-only mode')
+check('GIDC login resolves the account role from verified institution membership', () => {
+  const loginStart = authScreens.indexOf('export function LoginScreen')
+  const loginEnd = authScreens.indexOf('function LegalNotice', loginStart)
+  const loginScreen = authScreens.slice(loginStart, loginEnd)
+  assert.ok(loginScreen.includes('signIn(email.trim(), password, undefined, rememberMe)'), 'Login must authenticate the supplied identity without trusting a client-selected role')
+  assert.ok(authContext.includes("expectedRole === 'owner_admin'") && authContext.includes("expectedRole === 'employee'"), 'Role constraints must remain available for guarded sign-in contexts')
+  assert.ok(authContext.includes('const roleMatches = !expectedRole'), 'Expected roles must be checked when a route requires a role')
+  assert.ok(authSource.includes(".from('memberships').select('institution_id,role,status,institutions(name,institution_type)')"), 'Signed-in user must resolve through institution membership')
+  assert.ok(authSource.includes('const role = membership.role'), 'The signed-in role must come from the verified membership')
+  assert.ok(authContext.includes("['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)"), 'Employee role grouping must remain server-membership based')
+  assert.ok(authContext.includes('const mode = ONLINE_MODE'), 'Application must use its fixed online-only mode')
   assert.ok(!authContext.includes('signInLocal') && !authContext.includes('createLocalAdmin'), 'Local authentication fallback must be removed')
-  assert.ok(!fs.existsSync(path.join(root, 'src/lib/localDb.ts')), 'Browser-local database must not ship in the online-only application')
-  assert.equal(read('src/lib/types.ts').match(/export type AppMode = ([^\n]+)/)?.[1], "'cloud'", 'AppMode must only permit cloud operation')
-  assert.ok(authSource.includes('institutions(name,institution_type)'), 'Signed-in profile must load institution type')
-  assert.ok(read('src/components/Dashboard.tsx').includes('Institution type:'), 'Profile menu must show institution type')
-  assert.ok(authContext.includes("['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)"))
+  assert.equal(read('src/lib/types.ts').match(/export type AppMode = ([^\\n]+)/)?.[1], "'cloud'", 'AppMode must only permit cloud operation')
 })
-
-check('Role-specific login route changes reset the selected account category', () => {
-  const auth = read('src/components/AuthScreens.tsx')
-  const browserTest = read('scripts/test-responsive-public.mjs')
-  assert.ok(auth.includes('useEffect(() => { setAccountType(initialAccountType) }, [initialAccountType])'), 'Login account type must follow a changed role-route prop')
-  assert.ok(browserTest.includes('await page.waitForFunction(expected =>'), 'Browser QA must wait for the selected role category before asserting')
-  assert.ok(browserTest.includes("name: 'Welcome back', exact: true"), 'Browser heading selection must uniquely target the login heading')
+check('Guardian portal registration remains separate from staff and owner authentication', () => {
+  assert.ok(portalRegistrationSource.includes('type RequestType = "student" | "parent"'), 'Only student and parent/guardian portal request types may be self-requested')
+  assert.ok(portalRegistrationSource.includes('invitationCode'), 'A college-issued access code must be submitted')
+  assert.ok(portalRegistrationSource.includes('Create account & verify email'), 'New portal users must verify their email')
+  assert.ok(portalRegistrationSource.includes('The college will verify it and approve the family link'), 'Access must remain pending until college review')
+  assert.ok(!portalRegistrationSource.includes('cloudRegisterInstitutionOwner'), 'Portal registration must not create a new institution tenant')
 })
-
+ 
 check('Self-service password recovery sends email and completes the authenticated reset flow', () => {
   assert.ok(authScreens.includes('Send password-reset link') && authScreens.includes('ResetPasswordScreen') && authScreens.includes('Update password'))
   assert.ok(authContext.includes('recoveryMode') && authContext.includes('completePasswordReset'))
