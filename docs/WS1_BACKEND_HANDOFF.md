@@ -39,11 +39,20 @@ Before every migration: inspect current applied history; identify dependencies; 
 - Query/performance and backup/restore evidence.
 - Migration IDs, test environment, commit SHA, PR and rollback notes.
 
-## Current priority findings
-- 168 public application tables were reported, all with RLS enabled.
-- Supabase advisors report 45 authenticated-executable SECURITY DEFINER functions, disabled leaked-password protection, 307 unindexed foreign keys, 26 RLS init-plan warnings and 39 multiple-permissive-policy warnings.
-- Repository has 102 SQL migration files; the connected migration listing returned 100 records. Reconcile full history before schema changes.
-- Verify that Cloudflare production uses the intended Supabase project.
+## Current priority findings — refreshed 4 December 2026
+
+- Live project: `osqhgsqrqhollxxtwrgy`, project label `edusphere360-dev`, status `ACTIVE_HEALTHY`, PostgreSQL 17.11.0.011, Free plan.
+- Current `public` schema: 174 tables, 651 foreign keys, 686 indexes, 788 RLS policies, 50 triggers, 108 functions, 69 SECURITY DEFINER functions, 0 views and 0 materialized views.
+- All 174 public tables have RLS enabled. Two policy-less tables (`platform_setup_control`, `portal_access_rate_limits`) have no client SELECT/INSERT privileges for anon or authenticated and are service-only.
+- Current warnings: leaked-password protection disabled (1 Auth setting); 27 RLS init-plan findings; 39 multiple-permissive-policy table/action pairs; 46 SECURITY DEFINER functions executable by authenticated; 0 SECURITY DEFINER functions executable by anon; 0 SECURITY DEFINER functions without a fixed search_path. A code-body heuristic found no unguarded candidates; per-function negative tests remain required.
+- Storage: 6 buckets, 20 `storage.objects` policies. Five are private and scoped; `gidc-public-media` is public without size/MIME limits. 19 objects, ~7.44 MB total.
+- Edge Functions: 9 ACTIVE. `portal-access` v3 requires JWT and its deployed source matches `auth-family-portal`. Three other JWT-disabled handlers (bootstrap, OAuth callback, device webhook) have additional in-handler secret/state/signature controls but still need negative-request penetration tests.
+- Read-only data integrity checks found no sampled duplicate admission numbers, duplicate guardian links, duplicate fee receipt numbers, orphan invoice/payment/allocation references, orphan attendance/results/placements/documents, or missing admission numbers. Only 4 student rows exist; this is not a load or capacity test.
+- Anonymous SQL-role simulation allows only the selected public columns for site settings, published announcements and published faculty; student, guardian, fee and private teacher contact data were denied. Public faculty profile count is currently zero although six GIDC staff records are active.
+- Remote ledger: 105 applied versions. Current main: 103 migration SQL files (92 timestamped, 11 legacy). 80 exact version-prefix matches + 11 normalized-name matches; 14 remote-applied versions lack a source file in main; one timestamped local file has no remote version/name match. Several missing migrations exist on workstream branches; 10 earlier Nov 14 files were not found in the current main/workstream branches inspected.
+- Supabase quotes $0.01344/hour for a development branch; no branch was created under the zero-budget constraint.
+- Free-plan automatic daily backup/PITR was not verified as available. No encrypted off-site backup or successful restore has been confirmed.
+- Successful GIDC Cloudflare production build and deployment were verified in GitHub Actions run 47171636222 (3 December 2026). This does not prove every module/role is live-functional.
 
 ## Constraints
 - Keep the project online/cloud-first; do not introduce offline/local database modes.
@@ -56,12 +65,33 @@ Submit a PR to main. Include migration review, exact files, test evidence, affec
 
 
 
-## Live source/deployment drift added 2026-12-03
-- Latest Supabase ledger: 105 applied migrations; latest main tree: 103 SQL migration files.
-- Five recent applied GIDC/portal migrations are not represented under matching version filenames in main: website content version history, atomic save, student/guardian portal access, verified portal claim and website unpublish. One same-topic file `20261203211000_claim_verified_portal_access.sql` exists in main, while Supabase recorded the applied claim version as `20261203190845`.
-- Supabase reports nine ACTIVE Edge Functions, including `portal-access` v2 with verify_jwt=true. The `portal-access` source directory is absent from the current main tree. Obtain the exact deployed source, tests and commit history before changing or redeploying it.
-- Live `portal_claim_access_request` is SECURITY DEFINER with `search_path=pg_catalog, public`; EXECUTE is granted only to service_role, not anon/authenticated.
-- `portal-registration-private` is private, 8 MiB, PDF/JPEG/PNG only; applicant/admin read and applicant-only upload policies are present.
-- `gidc-public-media` remains public and lacks a per-bucket size limit/MIME allowlist.
-- PR #102 (`docs/GIDC_BACKEND_INFRASTRUCTURE_AUDIT_2026-12-03.md`) contains a detailed audit of RLS, Storage, Free-plan backups and source/ledger drift. Reconcile it with this workstream rather than duplicating its read-only inspection.
-- Do not apply, roll back or recreate migrations that already exist in the live ledger. Complete a migration-to-source map first.
+
+## Live source/deployment drift refreshed 2026-12-04
+
+### Migration reconciliation
+
+The latest read-only comparison is 105 remote applied migrations against 103 SQL files on `main` (92 timestamped + 11 legacy). The 92 timestamped files map to 80 exact version prefixes plus 11 additional matches by normalized migration name. Fourteen applied remote migrations have no matching version/name file on main; one timestamped main file (`20261115060000_attendance_device_event_review_approval.sql`) has no remote version/name match.
+
+Do not replay or mark any migration as applied merely to align filenames. Three applied website-content migrations exist on `feat/gidc-public-website-portal`; the student/guardian portal-access migration exists on `auth-family-portal` with a different version prefix; the verified-portal-claim migration exists by name on main but uses a different version than the remote ledger. Ten earlier November 14 migration names were not found in main or the current workstream branches inspected. Recover their authoritative SQL from the original integration commits, deployed migration records or backups. Compare the local-only attendance-device-review SQL with the current live RPC/trigger definitions before classifying it.
+
+### Current Edge Functions
+
+Nine functions are ACTIVE. `portal-access` is v3 with `verify_jwt=true`; the deployed source matches `auth-family-portal/supabase/functions/portal-access/index.ts`. Keep its owning branch as the source of truth until coordinator-approved integration merges it into main. Do not redeploy it from main while the source path is absent there.
+
+### Safe hardening queue
+
+1. Recover missing applied migration source and record content hashes/owners.
+2. Configure and verify encrypted database and Storage exports to an approved off-site destination; restore into an isolated non-production target and record evidence.
+3. Test Storage and public/private RLS behavior using real HTTP/API clients and the actual roles.
+4. Propose a bounded MIME/size policy for `gidc-public-media` that matches all current uploader types; test upload, overwrite, read and delete in non-production.
+5. Enable Auth leaked-password protection after coordinating sign-in regression testing.
+6. Tune the 27 RLS init-plan findings and 39 permissive-policy warnings only after policy-semantic and EXPLAIN review; do not bulk rewrite security logic.
+7. Execute synthetic admissions, attendance, examination, finance and concurrency tests outside production.
+
+### Budget/test-environment limitation
+
+Supabase quoted the development-branch price at **$0.01344/hour**. No Supabase branch was created because this adds recurring cost and conflicts with the zero-budget constraint. No non-production Supabase environment is currently available through this connected account for validating production DDL, bucket settings, restore behavior or load tests.
+
+### Current release gate
+
+No new production migration, grant, RLS policy, Storage setting, secret or Edge Function was modified by the WS1 audit. The production database remains unchanged by this workstream. Coordinator approval and real non-production acceptance evidence are required before any of these hardening changes are deployed.
