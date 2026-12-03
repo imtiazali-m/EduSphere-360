@@ -199,33 +199,35 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
     return { success: false, message: GENERIC };
   }
 
-  const { data: activeSessions, error: sessionsError } = await admin.from("academic_sessions")
-    .select("session_name,name,is_active,is_current,status")
-    .eq("institution_id", invitation.institution_id);
-  if (sessionsError) throw sessionsError;
-  const matchedSession = (activeSessions ?? []).find((session) =>
-    (session.is_active === true || session.is_current === true || session.status === "active") &&
-    (norm(session.session_name) === norm(academicSession) || norm(session.name) === norm(academicSession))
-  );
-  if (!matchedSession) return { success: false, message: GENERIC };
-  const eligibleSessions = Array.isArray(settings.eligible_academic_sessions) ? settings.eligible_academic_sessions as string[] : [];
-  if (eligibleSessions.length && !eligibleSessions.some((value) => norm(value) === norm(academicSession))) {
-    return { success: false, message: GENERIC };
-  }
+  if (requestType === "student") {
+    const { data: activeSessions, error: sessionsError } = await admin.from("academic_sessions")
+      .select("session_name,name,is_active,is_current,status")
+      .eq("institution_id", invitation.institution_id);
+    if (sessionsError) throw sessionsError;
+    const matchedSession = (activeSessions ?? []).find((session) =>
+      (session.is_active === true || session.is_current === true || session.status === "active") &&
+      (norm(session.session_name) === norm(academicSession) || norm(session.name) === norm(academicSession))
+    );
+    if (!matchedSession) return { success: false, message: GENERIC };
+    const eligibleSessions = Array.isArray(settings.eligible_academic_sessions) ? settings.eligible_academic_sessions as string[] : [];
+    if (eligibleSessions.length && !eligibleSessions.some((value) => norm(value) === norm(academicSession))) {
+      return { success: false, message: GENERIC };
+    }
 
-  const { data: activeClasses, error: classesError } = await admin.from("classes")
-    .select("name,section,is_active")
-    .eq("institution_id", invitation.institution_id)
-    .eq("is_active", true);
-  if (classesError) throw classesError;
-  const matchedClass = (activeClasses ?? []).find((item) =>
-    norm(item.name) === norm(className) &&
-    (!student.section_name || !item.section || norm(item.section) === norm(student.section_name))
-  );
-  if (!matchedClass) return { success: false, message: GENERIC };
-  const eligibleClasses = Array.isArray(settings.eligible_classes) ? settings.eligible_classes as string[] : [];
-  if (eligibleClasses.length && !eligibleClasses.some((value) => norm(value) === norm(className))) {
-    return { success: false, message: GENERIC };
+    const { data: activeClasses, error: classesError } = await admin.from("classes")
+      .select("name,section,is_active")
+      .eq("institution_id", invitation.institution_id)
+      .eq("is_active", true);
+    if (classesError) throw classesError;
+    const matchedClass = (activeClasses ?? []).find((item) =>
+      norm(item.name) === norm(className) &&
+      (!student.section_name || !item.section || norm(item.section) === norm(student.section_name))
+    );
+    if (!matchedClass) return { success: false, message: GENERIC };
+    const eligibleClasses = Array.isArray(settings.eligible_classes) ? settings.eligible_classes as string[] : [];
+    if (eligibleClasses.length && !eligibleClasses.some((value) => norm(value) === norm(className))) {
+      return { success: false, message: GENERIC };
+    }
   }
 
   const { data: membership, error: membershipError } = await admin.from("memberships")
