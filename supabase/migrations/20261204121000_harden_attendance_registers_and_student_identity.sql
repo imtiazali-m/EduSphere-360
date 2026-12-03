@@ -491,7 +491,9 @@ language plpgsql
 set search_path = public, pg_temp
 as $function$
 begin
-  if old.status is distinct from new.status then
+  if old.status is distinct from new.status
+     or old.arrival_time is distinct from new.arrival_time
+     or old.departure_time is distinct from new.departure_time then
     if auth.uid() is null then
       raise exception 'Sign in before changing a saved student attendance mark.';
     end if;
@@ -510,7 +512,7 @@ $function$;
 
 drop trigger if exists attendance_require_student_correction on public.attendance;
 create trigger attendance_require_student_correction
-before update of status on public.attendance
+before update of status, arrival_time, departure_time on public.attendance
 for each row execute function public.guard_student_attendance_correction();
 
 revoke all on function public.guard_student_attendance_correction() from public, anon;
