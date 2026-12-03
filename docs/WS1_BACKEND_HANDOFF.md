@@ -88,6 +88,14 @@ Nine functions are ACTIVE. `portal-access` is v3 with `verify_jwt=true`; the dep
 6. Tune the 27 RLS init-plan findings and 39 permissive-policy warnings only after policy-semantic and EXPLAIN review; do not bulk rewrite security logic.
 7. Execute synthetic admissions, attendance, examination, finance and concurrency tests outside production.
 
+### WS1 artefacts added in this refresh
+
+- `docs/recovered-applied-migrations/MANIFEST.md` and three SQL source copies preserve recovered applied migration provenance outside the CLI migration directory. They must not be replayed.
+- `supabase/proposed/P003_gidc_public_media_limits.sql` proposes (but does not apply) a 20 MiB cap and JPEG/PNG/WebP allowlist for `gidc-public-media`. It verifies existing object metadata and preserves public read visibility. Frontend uploaders must be aligned and the policy tested before approval.
+- `docs/GIDC_BACKUP_AND_RECOVERY_RUNBOOK.md` documents database dump, separate object export, encryption, off-site retention and non-production restore verification. It records that no backup/restore has yet been executed.
+- `supabase/migrations/README.md` now contains the current December 4 ledger/source reconciliation, while retaining historical migration notes.
+
+
 ### Budget/test-environment limitation
 
 Supabase quoted the development-branch price at **$0.01344/hour**. No Supabase branch was created because this adds recurring cost and conflicts with the zero-budget constraint. No non-production Supabase environment is currently available through this connected account for validating production DDL, bucket settings, restore behavior or load tests.
