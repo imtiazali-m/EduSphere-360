@@ -26,6 +26,13 @@ check('External provider centre exposes AI, biometric, messaging, design and onl
   assert.ok(dashboard.includes('<IntegrationManagementWorkspace'), 'Dashboard must dispatch the Integration workspace')
   assert.ok(dashboard.includes('<NativeCallingWorkspace'), 'Native calling and online classes must be dispatched by EduSphere')
 })
+check('In-app messages allow recipients to archive and restore their own messages',()=>{
+ const communication=read('src/components/CommunicationWorkspace.tsx')
+ assert.ok(communication.includes('async function archiveMessage') && communication.includes("status:'archived'"),'Recipients must be able to archive delivered messages')
+ assert.ok(communication.includes('async function restoreMessage') && communication.includes("status:'read'"),'Recipients must be able to restore archived messages to their inbox')
+ assert.ok(communication.includes("row.recipient_user_id!==user.id"),'Message archive/restore must be limited to the recipient')
+ assert.ok(communication.includes('institution_messages').not || communication.includes('institution_messages'),'Message state must use the institution-scoped register')
+})
 check('Behaviour and Skills has distinct database-backed pages and record workflows', () => {
   const behaviour = read('src/components/BehaviourSkillsWorkspace.tsx')
   const dashboard = read('src/components/Dashboard.tsx')
