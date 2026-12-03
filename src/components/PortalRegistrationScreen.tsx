@@ -146,6 +146,21 @@ export function PortalRegistrationScreen({ onBack }: { onBack: () => void }) {
     } finally { setBusy(false) }
   }
 
+  async function sendPasswordReset() {
+    if (!supabase) { setError('The college cloud service is not available.'); return }
+    if (!email.trim()) { setError('Enter your registered email address first.'); return }
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const result = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo: window.location.origin + '/',
+      })
+      if (result.error) throw result.error
+      setMessage('If this address has a portal account, a password-reset link has been sent. Open it on this site to choose a new password.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'A password-reset request could not be sent.')
+    } finally { setBusy(false) }
+  }
+
   async function submitRequest(event: FormEvent) {
     event.preventDefault()
     if (!authUser?.email_confirmed_at) {
@@ -231,6 +246,7 @@ export function PortalRegistrationScreen({ onBack }: { onBack: () => void }) {
           <label><span>Email address</span><input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="your email address"/></label>
           <label><span>Password</span><input type="password" autoComplete={mode==='signup'?'new-password':'current-password'} minLength={mode==='signup'?10:1} required value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='signup'?'At least 10 characters':'Your password'}/></label>
           <button className="portal-primary" type="submit" disabled={busy}>{busy?'Please wait…':mode==='signup'?'Create portal sign-in':'Sign in'} <ArrowRight size={16}/></button>
+          {mode==='signin' && <button type="button" className="portal-forgot-password" disabled={busy} onClick={()=>void sendPasswordReset()}>Forgot your password?</button>}
         </form>}
       </section> : <section className="portal-card">
         <div className="portal-card-heading"><span className="portal-icon"><GraduationCap size={19}/></span><div><h2>Student or parent access request</h2><p>Signed in as <b>{authUser.email}</b>. These details are compared with the approved college record.</p></div></div>
