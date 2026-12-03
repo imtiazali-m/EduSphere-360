@@ -180,6 +180,7 @@ export const institutionalMenu:WorkspaceMenuGroup[]=[
     'Teacher Attendance Cards',
     'Staff Attendance Cards',
     'Attendance History',
+    'Attendance Alerts',
     'Leave Applications',
     'Leave Review & Approvals',
     'Leave Balances',

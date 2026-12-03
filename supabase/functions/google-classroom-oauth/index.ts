@@ -402,6 +402,35 @@ async function handleCallback(req: Request) {
   }
 }
 
+async function connectionStatus(req: Request, body: Record<string, unknown>) {
+  const institutionId = String(body.institutionId ?? "");
+  await requireInstitutionAdmin(req, institutionId);
+
+  const { data, error } = await admin
+    .from("google_classroom_connections")
+    .select("connected_email,connected_name,scopes,access_token_expires_at,connected_at,last_tested_at,last_test_success,last_test_message,updated_at")
+    .eq("institution_id", institutionId)
+    .maybeSingle();
+
+  if (error) throw new HttpError(500, "The Google Classroom connection status could not be read.");
+  return jsonResponse(req, {
+    credentialsConfigured: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET),
+    redirectUri: REDIRECT_URI,
+    connected: Boolean(data),
+    connection: data ? {
+      email: data.connected_email,
+      name: data.connected_name,
+      scopes: data.scopes ?? [],
+      accessTokenExpiresAt: data.access_token_expires_at,
+      connectedAt: data.connected_at,
+      lastTestedAt: data.last_tested_at,
+      lastTestSuccess: data.last_test_success,
+      lastTestMessage: data.last_test_message,
+      updatedAt: data.updated_at,
+    } : null,
+  });
+}
+
 async function testConnection(req: Request, body: Record<string, unknown>) {
   assertGoogleCredentials();
   const institutionId = String(body.institutionId ?? "");
@@ -452,6 +481,7 @@ Deno.serve(async (req: Request) => {
   try {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const action = String(body.action ?? "");
+    if (action === "status") return await connectionStatus(req, body);
     if (action === "start") return await beginOAuth(req, body);
     if (action === "test") return await testConnection(req, body);
     if (action === "disconnect") return await disconnectConnection(req, body);

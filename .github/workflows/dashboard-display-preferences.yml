@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - 'src/components/Dashboard.tsx'
+      - 'src/lib/navigationCatalog.ts'
+      - 'scripts/test-navigation-reorganization.mjs'
+      - 'scripts/generate-functional-role-menu-audit.mjs'
       - 'src/lib/displayPreferences.js'
       - 'src/lib/displayPreferences.d.ts'
       - 'src/styles/dashboard-display-settings.css'
@@ -43,6 +46,10 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Test device-local display preference storage and validation
         run: npm run test:display-preferences
+      - name: Verify the reorganized functional menus and role boundaries
+        run: npm run test:navigation-reorganization
+      - name: Generate complete seven-role functional submenu audit
+        run: npm run audit:functional-role-menus
       - name: Generate exact role-aware route audit
         run: npm run audit:navigation
       - name: Generate role-aware route-to-view compatibility audit

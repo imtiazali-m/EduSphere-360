@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, AlertCircle, ArrowUpRight, CheckCircle2, CircleHelp, Cloud, ExternalLink, Fingerprint, GraduationCap, KeyRound, MessageCircle, Palette, RefreshCw, ShieldCheck, Unplug, Video, Youtube, type LucideIcon } from 'lucide-react'
+import { Activity, AlertCircle, ArrowUpRight, CircleHelp, Cloud, Fingerprint, GraduationCap, KeyRound, MessageCircle, Palette, RefreshCw, ShieldCheck, Video, Youtube, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import '../styles/integrations-workspace.css'
@@ -7,17 +7,7 @@ import '../styles/integrations-workspace.css'
 type PageKey = 'overview'|'ai-providers'|'biometric'|'whatsapp'|'canva'|'google-classroom'|'zoom'|'youtube'
 type ProviderKey = 'cloudflare'|'openai'|'anthropic'|'gemini'|'deepseek'|'xai'|'meta'|'perplexity'
 type ProviderState = Record<string,{configured:boolean}>
-type GoogleConnection = {
- id: string
- connected_email: string
- connected_name: string | null
- scopes: string[]
- connected_at: string
- last_tested_at: string | null
- last_test_success: boolean | null
- last_test_message: string | null
-}
-const GOOGLE_CALLBACK_URI = 'https://osqhgsqrqhollxxtwrgy.supabase.co/functions/v1/google-classroom-oauth'
+type GoogleConnection = {email:string;name:string|null;scopes:string[];accessTokenExpiresAt:string|null;connectedAt:string;lastTestedAt:string|null;lastTestSuccess:boolean|null;lastTestMessage:string|null;updatedAt:string}
 const providers:{key:ProviderKey;name:string;model:string;secret:string;purpose:string}[]=[
   {key:'cloudflare',name:'Cloudflare Workers AI · Free quota',model:'@cf/zai-org/glm-4.7-flash',secret:'CLOUDFLARE_AI_API_TOKEN + CLOUDFLARE_ACCOUNT_ID',purpose:'Free Workers AI daily allowance · automatic mode uses this provider only'},
  {key:'openai',name:'OpenAI',model:'gpt-6.1-sol',secret:'OPENAI_API_KEY',purpose:'Reasoning, document assistance and institutional insights'},
@@ -34,7 +24,7 @@ const pages:Record<PageKey,{title:string;eyebrow:string;intro:string}> = {
  biometric:{title:'Biometric Attendance Devices',eyebrow:'ATTENDANCE HARDWARE',intro:'Connect a supported fingerprint reader or attendance terminal. A phone’s built-in biometric sensor verifies its own user, not a room full of students.'},
  whatsapp:{title:'WhatsApp Business',eyebrow:'COMMUNICATION CHANNEL',intro:'Prepare official WhatsApp messaging for verified institution numbers, approved templates, inbound webhooks and delivery tracking.'},
  canva:{title:'Canva Connect',eyebrow:'DESIGN & DOCUMENTS',intro:'Connect Canva so approved institutional templates and design exports can be used inside the GIDC portal.'},
- 'google-classroom':{title:'Google Workspace & Classroom',eyebrow:'ACADEMIC CLOUD SERVICES',intro:'Connect the college Google account securely and verify read-only access to Classroom courses, class rosters, coursework, materials and student submissions.'},
+ 'google-classroom':{title:'Google Workspace & Classroom',eyebrow:'ACADEMIC CLOUD SERVICES',intro:'Plan the authorised Google connection for Classroom courses, rosters, assignments, course materials and grades.'},
  zoom:{title:'Zoom Meetings & Video',eyebrow:'LIVE TEACHING',intro:'Connect Zoom for scheduled meetings or embedded Video SDK sessions, including server-side token handling and meeting event webhooks.'},
  youtube:{title:'YouTube Education Media',eyebrow:'VIDEO LEARNING RESOURCES',intro:'Connect approved YouTube channels and videos for lesson libraries, embeds, channel metadata and permitted publishing workflows.'},
 }
@@ -61,11 +51,11 @@ const steps:Record<Exclude<PageKey,'overview'|'ai-providers'>,{number:string;hea
   {number:'05',heading:'Show the results in EduSphere',detail:'After OAuth and permission checks work, embed the authorised design picker and return saved/exported designs to the relevant certificate, ID-card or document page.'},
  ],
  'google-classroom':[
-  {number:'01',heading:'Prepare the Google Workspace project',detail:'Use the existing Google Cloud project and OAuth Client ID. The GIDC website origin is already registered; the server callback is the remaining redirect URI for live authorization.'},
-  {number:'02',heading:'Authorize the college Google account',detail:'An active GIDC owner or administrator starts the secure authorization flow. Google returns to the Supabase callback, not to a browser page that can read the client secret.'},
-  {number:'03',heading:'Store tokens securely',detail:'The access and refresh tokens are encrypted in Supabase Vault. The browser receives only connection metadata and never receives provider tokens.'},
-  {number:'04',heading:'Verify read-only Classroom access',detail:'The live test calls the Classroom courses endpoint and records whether Google granted usable access. Course creation, grade changes and roster edits are not requested.'},
-  {number:'05',heading:'Connect academic workflows',detail:'The OAuth connection is the secure foundation. Mapping courses and synchronising rosters, coursework, materials and student submissions remain separate workflow work.'},
+  {number:'01',heading:'Create the Google Cloud project',detail:'Create a project for EduSphere, enable the Google Classroom API and configure the OAuth consent screen for the college account.'},
+  {number:'02',heading:'Create a web OAuth client',detail:'Register the production portal origin and the server callback URL. Select only the Classroom, Drive or Calendar scopes needed for the feature being connected.'},
+  {number:'03',heading:'Authorise the college account',detail:'A college Google Workspace administrator approves the connection and the required scopes. Eligibility for some Classroom API features depends on the Workspace for Education licence.'},
+  {number:'04',heading:'Map academic records',detail:'Match EduSphere sessions, classes, subjects and enrolled learners to Google Classroom courses and rosters. Keep one-way or two-way sync rules explicit.'},
+  {number:'05',heading:'Test synchronisation and access',detail:'Test course creation, roster changes, assignments, course materials and grades with a pilot class before enabling institution-wide sync.'},
  ],
  zoom:[
   {number:'01',heading:'Choose the correct Zoom product',detail:'Use OAuth and REST APIs to schedule and manage meetings, or use the Video SDK to embed a separate video experience inside EduSphere. The Video SDK does not join ordinary Zoom Meetings.'},
@@ -91,6 +81,7 @@ const requiredSecrets:Record<Exclude<PageKey,'overview'|'ai-providers'>,string[]
  youtube:['YOUTUBE_API_KEY for public metadata only','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI for authorised channel access'],
 }
 const PageIcon:Record<PageKey,LucideIcon>={overview:Cloud,'ai-providers':Activity,biometric:Fingerprint,whatsapp:MessageCircle,canva:Palette,'google-classroom':GraduationCap,zoom:Video,youtube:Youtube}
+const defaultGoogleRedirectUri='https://osqhgsqrqhollxxtwrgy.supabase.co/functions/v1/google-classroom-oauth'
 export function IntegrationManagementWorkspace({initialWindow='overview',onToast,onNavigate}:{initialWindow?:string;onToast:(message:string,error?:boolean)=>void;onNavigate:(route:string)=>void}){
  const {user}=useAuth()
  const page=(initialWindow in pages?initialWindow:'overview') as PageKey
@@ -102,10 +93,12 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
  const [error,setError]=useState('')
  const [testResults,setTestResults]=useState<Record<string,string>>({})
  const [googleConnection,setGoogleConnection]=useState<GoogleConnection|null>(null)
+ const [googleCredentialsConfigured,setGoogleCredentialsConfigured]=useState<boolean|null>(null)
+ const [googleRedirectUri,setGoogleRedirectUri]=useState(defaultGoogleRedirectUri)
  const [googleChecking,setGoogleChecking]=useState(false)
- const [googleBusy,setGoogleBusy]=useState('')
+ const [googleAction,setGoogleAction]=useState<'connect'|'test'|'disconnect'|null>(null)
  const [googleError,setGoogleError]=useState('')
- const canManageGoogle = user?.role === 'owner' || user?.role === 'admin'
+ const [googleMessage,setGoogleMessage]=useState('')
 
  const refreshAI=useCallback(async()=>{
   if(!supabase||!user){setError('Sign in to check the institution AI connection.');return}
@@ -118,69 +111,83 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
   }catch(e){setError(e instanceof Error?e.message:'AI provider status could not be checked.');setProviderStatus({})}
   finally{setChecking(false)}
  },[user?.id,user?.institutionId])
- useEffect(()=>{if(page==='ai-providers'||page==='overview')void refreshAI()},[page,refreshAI])
-
  const refreshGoogle=useCallback(async()=>{
-  if(!supabase||!user){setGoogleConnection(null);setGoogleError('Sign in to view the college Google connection.');return}
+  if(!supabase||!user){setGoogleError('Sign in to the GIDC portal before checking Google Classroom.');return}
+  if(!['owner','admin'].includes(user.role)){setGoogleError('Only an active GIDC Owner or Administrator can view or manage this connection.');return}
   setGoogleChecking(true);setGoogleError('')
   try{
-   const {data,error:queryError}=await supabase.from('google_classroom_connections')
-    .select('connected_email,connected_name,scopes,connected_at,last_tested_at,last_test_success,last_test_message')
-    .eq('institution_id',user.institutionId).maybeSingle()
-   if(queryError)throw queryError
-   setGoogleConnection((data??null) as GoogleConnection|null)
-  }catch(e){
-   setGoogleConnection(null)
-   setGoogleError(e instanceof Error?e.message:'Google Classroom connection status could not be loaded.')
-  }finally{setGoogleChecking(false)}
- },[user?.id,user?.institutionId])
-
- useEffect(()=>{if(page==='google-classroom'||page==='overview')void refreshGoogle()},[page,refreshGoogle])
+   const {data,error:invokeError}=await supabase.functions.invoke('google-classroom-oauth',{body:{action:'status',institutionId:user.institutionId}})
+   if(invokeError)throw invokeError
+   if(data?.error)throw new Error(String(data.error))
+   setGoogleConnection((data?.connection??null) as GoogleConnection|null)
+   setGoogleCredentialsConfigured(Boolean(data?.credentialsConfigured))
+   setGoogleRedirectUri(String(data?.redirectUri??defaultGoogleRedirectUri))
+  }catch(e){setGoogleError(e instanceof Error?e.message:'Google Classroom connection status could not be checked.')}
+  finally{setGoogleChecking(false)}
+ },[user?.id,user?.institutionId,user?.role])
 
  async function connectGoogle(){
-  if(!supabase||!user)return
-  setGoogleBusy('connect');setGoogleError('')
+  if(!supabase||!user||!['owner','admin'].includes(user.role))return
+  setGoogleAction('connect');setGoogleError('');setGoogleMessage('')
   try{
    const {data,error:invokeError}=await supabase.functions.invoke('google-classroom-oauth',{body:{action:'start',institutionId:user.institutionId}})
    if(invokeError)throw invokeError
-   if(!data?.authorizationUrl)throw new Error(data?.error||'The Google authorization link was not returned.')
-   window.location.assign(String(data.authorizationUrl))
-  }catch(e){
-   const message=e instanceof Error?e.message:'Google connection could not be started.'
-   setGoogleError(message);onToast(message,true)
-  }finally{setGoogleBusy('')}
+   if(data?.error)throw new Error(String(data.error))
+   const target=new URL(String(data?.authorizationUrl??''))
+   if(target.protocol!=='https:'||target.hostname!=='accounts.google.com')throw new Error('Google returned an unexpected authorization address.')
+   window.location.assign(target.toString())
+  }catch(e){setGoogleError(e instanceof Error?e.message:'Google authorization could not be started.')}
+  finally{setGoogleAction(null)}
  }
 
  async function testGoogle(){
-  if(!supabase||!user)return
-  setGoogleBusy('test');setGoogleError('')
+  if(!supabase||!user||!['owner','admin'].includes(user.role))return
+  setGoogleAction('test');setGoogleError('');setGoogleMessage('')
   try{
    const {data,error:invokeError}=await supabase.functions.invoke('google-classroom-oauth',{body:{action:'test',institutionId:user.institutionId}})
    if(invokeError)throw invokeError
-   if(!data?.ok)throw new Error(data?.message||'Google Classroom live test failed.')
+   if(data?.ok){setGoogleMessage(String(data.message??'Google Classroom API test passed.'));onToast('Google Classroom live connection test passed.')}
+   else{const message=String(data?.message??data?.error??'Google Classroom API test failed.');setGoogleError(message);onToast(message,true)}
    await refreshGoogle()
-   onToast(data.message||'Google Classroom connection test passed.')
-  }catch(e){
-   const message=e instanceof Error?e.message:'Google Classroom live test failed.'
-   setGoogleError(message);await refreshGoogle();onToast(message,true)
-  }finally{setGoogleBusy('')}
+  }catch(e){const message=e instanceof Error?e.message:'Google Classroom live test failed.';setGoogleError(message);onToast(message,true)}
+  finally{setGoogleAction(null)}
  }
 
  async function disconnectGoogle(){
-  if(!supabase||!user)return
-  if(!window.confirm('Disconnect the college Google Classroom account and remove its encrypted refresh token?'))return
-  setGoogleBusy('disconnect');setGoogleError('')
+  if(!supabase||!user||!['owner','admin'].includes(user.role))return
+  if(!window.confirm('Disconnect Google Classroom from this GIDC institution? Stored OAuth tokens will be removed and the refresh token will be revoked.'))return
+  setGoogleAction('disconnect');setGoogleError('');setGoogleMessage('')
   try{
    const {data,error:invokeError}=await supabase.functions.invoke('google-classroom-oauth',{body:{action:'disconnect',institutionId:user.institutionId}})
    if(invokeError)throw invokeError
-   if(!data?.disconnected)throw new Error('No active Google Classroom connection was found.')
-   setGoogleConnection(null)
-   onToast('Google Classroom has been disconnected and its stored token removed.')
-  }catch(e){
-   const message=e instanceof Error?e.message:'Google connection could not be removed.'
-   setGoogleError(message);onToast(message,true)
-  }finally{setGoogleBusy('')}
+   if(data?.error)throw new Error(String(data.error))
+   setGoogleConnection(null);setGoogleMessage('Google Classroom has been disconnected.')
+   onToast('Google Classroom disconnected.')
+  }catch(e){const message=e instanceof Error?e.message:'Google Classroom could not be disconnected.';setGoogleError(message);onToast(message,true)}
+  finally{setGoogleAction(null)}
  }
+
+ useEffect(()=>{
+  if(page==='google-classroom'||page==='overview')void refreshGoogle()
+ },[page,refreshGoogle])
+
+ useEffect(()=>{
+  if(page!=='google-classroom')return
+  const url=new URL(window.location.href)
+  const outcome=url.searchParams.get('gidc_google_oauth')
+  if(!outcome)return
+  const reason=url.searchParams.get('reason')
+  if(outcome==='connected'){
+   setGoogleMessage('Google authorization returned to GIDC. Refresh the status below to confirm the saved connection and Classroom API test.')
+   onToast('Google authorization returned. Checking the college connection.')
+   void refreshGoogle()
+  }else{
+   const message='Google connection was not completed'+(reason?': '+reason.replaceAll('_',' '):'.')
+   setGoogleError(message);onToast(message,true)
+  }
+  url.searchParams.delete('gidc_google_oauth');url.searchParams.delete('reason')
+  window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash)
+ },[page,refreshGoogle,onToast])
  const configuredCount=useMemo(()=>providers.filter(p=>providerStatus[p.key]?.configured).length,[providerStatus])
 
  async function testProvider(provider:typeof providers[number]){
@@ -208,12 +215,12 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
  return <main className="page-content ed360-integration-workspace" data-integration-page={page}>
   <header className="ed360-integration-heading">
    <div><span>{(user?.institutionName||'Government Islamia Degree College, Badin').toUpperCase()} / {meta.eyebrow}</span><h1>{meta.title}</h1></div>
-   {(page==='ai-providers'||page==='overview'||page==='google-classroom')&&<button type="button" className="button button-primary" onClick={()=>{if(page==='google-classroom')void refreshGoogle();else{void refreshAI();if(page==='overview')void refreshGoogle()}}} disabled={checking||googleChecking}><RefreshCw size={15}/>{checking||googleChecking?'Refreshing…':'Refresh'}</button>}
+   {(page==='ai-providers'||page==='overview'||page==='google-classroom')&&<button type="button" className="button button-primary" onClick={()=>page==='google-classroom'?void refreshGoogle():void refreshAI()} disabled={page==='google-classroom'?googleChecking:checking}><RefreshCw size={15}/>{(page==='google-classroom'?googleChecking:checking)?'Refreshing…':'Refresh'}</button>}
   </header>
   {page==='overview'&&<section className="ed360-integration-grid">
    {(['ai-providers','biometric','whatsapp','canva','google-classroom','zoom','youtube'] as PageKey[]).map(key=>{const CardIcon=PageIcon[key];return <article className="ed360-integration-card" key={key}>
     <div className="ed360-integration-card-icon"><CardIcon size={20}/></div><div><span>{pages[key].eyebrow}</span><h2>{pages[key].title}</h2><p>{pages[key].intro}</p></div>
-    <div className="ed360-integration-card-foot">{key==='ai-providers'?<b className={configuredCount?'is-ready':'is-pending'}>{checking?'Checking…':configuredCount+' of '+providers.length+' credentials present'}</b>:key==='biometric'?<b className="is-pending">Hardware setup required</b>:key==='google-classroom'?<b className={googleConnection?'is-ready':'is-pending'}>{googleChecking?'Checking…':googleConnection?'Connected · '+googleConnection.connected_email:'Not connected'}</b>:<b className="is-pending">Not connected · setup required</b>}<button type="button" className="button button-outline" onClick={()=>onNavigate('integration:'+key)}>Open workspace <ArrowUpRight size={14}/></button></div>
+    <div className="ed360-integration-card-foot">{key==='ai-providers'?<b className={configuredCount?'is-ready':'is-pending'}>{checking?'Checking…':configuredCount+' of '+providers.length+' credentials present'}</b>:key==='google-classroom'?<b className={googleConnection?'is-ready':'is-pending'}>{googleChecking?'Checking…':googleConnection?'Connected · '+googleConnection.email:'Not connected'}</b>:key==='biometric'?<b className="is-pending">Hardware setup required</b>:<b className="is-pending">Not connected · setup required</b>}<button type="button" className="button button-outline" onClick={()=>onNavigate('integration:'+key)}>Open workspace <ArrowUpRight size={14}/></button></div>
    </article>})}
   </section>}
   {page==='ai-providers'&&<>
@@ -227,43 +234,33 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
    <aside className="ed360-integration-note"><ShieldCheck size={18}/><p>Add the Cloudflare account ID and API token only in <b>Supabase Dashboard → Edge Functions → Secrets</b>. Keep the Cloudflare account on its Free plan: its daily free AI allowance is capped, and EduSphere automatic mode will not switch to paid providers. Other providers are optional and may charge. Never paste keys into a website field, source file, GitHub commit or chat. A credential marked present must still pass the live test above before it is treated as working.</p></aside>
   </>}
   {page==='google-classroom'&&<>
-   <section className="ed360-google-connection">
-    <div className="ed360-google-connection-head">
-     <div className="ed360-google-brand"><span><GraduationCap size={22}/></span><div><b>College Google account</b><small>Read-only Google Classroom access</small></div></div>
-     <span className={googleConnection?.last_test_success?'ed360-google-pill is-ready':googleConnection?'ed360-google-pill is-pending':'ed360-google-pill'}>{googleChecking?'Checking…':googleConnection?.last_test_success?'Connected & verified':googleConnection?'Connected · test needed':'Not connected'}</span>
+   <div className="ed360-integration-status-card">
+    <div><span>GOOGLE WORKSPACE CONNECTION</span><strong className={googleConnection?'is-ready':'is-pending'}>{googleChecking?'Checking…':googleConnection?'Connected':'Not connected'}</strong>
+     <small>{googleConnection?googleConnection.email:'Connect the authorised GIDC Google Workspace account to enable Classroom course and roster access.'}</small>
+     {googleConnection?.name&&<small>{googleConnection.name}</small>}
+     {googleConnection?.connectedAt&&<small>Connected: {new Date(googleConnection.connectedAt).toLocaleString()}</small>}
+    </div><span className={googleConnection?'ed360-integration-pill is-ready':'ed360-integration-pill'}>{googleConnection?'Authorised':'OAuth setup required'}</span>
+   </div>
+   {googleError&&<div className="ed360-integration-alert"><AlertCircle size={16}/><span>{googleError}</span></div>}
+   {googleMessage&&<div className="ed360-integration-note"><ShieldCheck size={16}/><span>{googleMessage}</span></div>}
+   <section className="ed360-integration-google-controls">
+    <div><span className="ed360-google-eyebrow">SECURE ACCOUNT CONTROL</span><h2>Google Classroom account</h2><p>Only active GIDC owners and administrators can manage the college connection. Google tokens stay encrypted in Supabase Vault.</p></div>
+    <div className="ed360-google-actions">
+     <button type="button" className="button button-primary" disabled={googleAction!==null||googleChecking||googleCredentialsConfigured!==true||!['owner','admin'].includes(user?.role??'')} onClick={()=>void connectGoogle()}>{googleAction==='connect'?'Opening Google…':googleConnection?'Reconnect Google account':'Connect Google account'} <ArrowUpRight size={14}/></button>
+     <button type="button" className="button button-outline" disabled={googleAction!==null||googleChecking||!googleConnection} onClick={()=>void testGoogle()}>{googleAction==='test'?'Testing Classroom…':'Test Classroom API'}</button>
+     {googleConnection&&<button type="button" className="button button-outline" disabled={googleAction!==null||googleChecking} onClick={()=>void disconnectGoogle()}>{googleAction==='disconnect'?'Disconnecting…':'Disconnect'}</button>}
     </div>
-    {googleConnection?<div className="ed360-google-account">
-     <div><span>CONNECTED ACCOUNT</span><strong>{googleConnection.connected_name||googleConnection.connected_email}</strong><small>{googleConnection.connected_email}</small></div>
-     <div><span>CONNECTED ON</span><strong>{new Date(googleConnection.connected_at).toLocaleString()}</strong><small>{googleConnection.scopes?.length||0} Google permissions granted</small></div>
-     {googleConnection.last_tested_at&&<div><span>LAST LIVE TEST</span><strong>{googleConnection.last_test_success?'Passed':'Needs attention'}</strong><small>{new Date(googleConnection.last_tested_at).toLocaleString()}</small></div>}
-    </div>:<div className="ed360-google-empty"><div className="ed360-google-empty-icon"><ExternalLink size={20}/></div><div><b>No Google account connected</b><p>Connect the official college Google Workspace account. Google will ask the account holder to approve the requested read-only Classroom permissions.</p></div></div>}
-    {googleConnection?.last_test_message&&<div className={googleConnection.last_test_success?'ed360-google-test-result':'ed360-google-test-result is-warning'}>{googleConnection.last_test_success?<CheckCircle2 size={16}/>:<AlertCircle size={16}/>}<span>{googleConnection.last_test_message}</span></div>}
-    {googleError&&<div className="ed360-integration-alert"><AlertCircle size={16}/>{googleError}</div>}
-    {canManageGoogle?<div className="ed360-google-actions">
-     {!googleConnection?<button type="button" className="button button-primary" disabled={googleBusy!==''||googleChecking} onClick={()=>void connectGoogle()}>{googleBusy==='connect'?'Opening Google…':<>Connect Google account <ExternalLink size={15}/></>}</button>:<>
-      <button type="button" className="button button-primary" disabled={googleBusy!==''} onClick={()=>void testGoogle()}>{googleBusy==='test'?'Testing Classroom…':<>Test live connection <RefreshCw size={14}/></>}</button>
-      <button type="button" className="button button-outline" disabled={googleBusy!==''} onClick={()=>void disconnectGoogle()}><Unplug size={15}/>{googleBusy==='disconnect'?'Disconnecting…':'Disconnect'}</button>
-     </>}
-     <small>Only an active institution owner or administrator can manage this connection.</small>
-    </div>:<p className="ed360-google-readonly">Connection management is restricted to the institution owner and administrators.</p>}
+    {googleConnection&&<div className="ed360-google-test-result"><span>LAST CLASSROOM TEST</span><b className={googleConnection.lastTestSuccess===true?'is-ready':googleConnection.lastTestSuccess===false?'is-pending':''}>{googleConnection.lastTestedAt?new Date(googleConnection.lastTestedAt).toLocaleString():'Not tested yet'}</b><p>{googleConnection.lastTestMessage??'Run a live API test before enabling synchronisation.'}</p></div>}
    </section>
-   <section className="ed360-integration-steps">
-    <div className="ed360-integration-section-heading"><span>OAUTH CALLBACK</span><h2>Registered server callback URL</h2></div>
-    <p className="ed360-google-callback-help">This is the HTTPS callback endpoint used for Google authorization-code exchange. The website origin remains <code>https://gidcbadin.pages.dev</code>.</p>
-    <div className="ed360-google-callback-url"><code>{GOOGLE_CALLBACK_URI}</code><button type="button" className="button button-outline" onClick={()=>{void navigator.clipboard?.writeText(GOOGLE_CALLBACK_URI);onToast('Google callback URL copied.')}}>Copy URL</button></div>
+   {googleCredentialsConfigured===false&&<div className="ed360-integration-alert"><AlertCircle size={16}/><span>Google Client ID or Client Secret is not configured in Supabase Edge Function Secrets. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there, then refresh this page. Never enter the secret in the browser.</span></div>}
+   <section className="ed360-integration-secrets">
+    <div className="ed360-integration-section-heading"><span>ONE-TIME SERVER CONFIGURATION</span><h2>Google OAuth callback</h2></div>
+    <div className="ed360-integration-secret"><KeyRound size={15}/><span>Authorized JavaScript origin</span><code>https://gidcbadin.pages.dev</code></div>
+    <div className="ed360-integration-secret"><KeyRound size={15}/><span>Authorized redirect URI</span><code>{googleRedirectUri}</code></div>
+    <div className="ed360-integration-secret"><KeyRound size={15}/><span>Supabase Edge Function secrets</span><code>GOOGLE_CLIENT_ID · GOOGLE_CLIENT_SECRET · GOOGLE_REDIRECT_URI</code></div>
+    <p className="ed360-integration-google-footnote">Set the OAuth Client ID and Client Secret in Supabase Dashboard → Edge Functions → Secrets. Set GOOGLE_REDIRECT_URI to the exact callback shown above. Do not add the Client Secret to this website, a GitHub file or chat.</p>
    </section>
-   <section className="ed360-integration-steps">
-    <div className="ed360-integration-section-heading"><span>REQUESTED PERMISSIONS</span><h2>Read-only Classroom access</h2></div>
-    <div className="ed360-google-scope-grid">
-     {['Courses','Class rosters','Coursework','Course materials','Student submissions & grades'].map(label=><span key={label}><CheckCircle2 size={14}/>{label}</span>)}
-    </div>
-    <p className="ed360-google-callback-help">No Google Classroom create, edit, roster-management or delete permissions are requested. Full course and student-data synchronization will be built as separate academic workflows.</p>
-   </section>
-   <section className="ed360-integration-steps">
-    <div className="ed360-integration-section-heading"><span>IMPLEMENTATION STATUS</span><h2>What this connection enables</h2></div>
-    {steps['google-classroom'].map(step=><article className="ed360-integration-step" key={step.number}><b>{step.number}</b><div><h3>{step.heading}</h3><p>{step.detail}</p></div></article>)}
-   </section>
-   <aside className="ed360-integration-note"><ShieldCheck size={18}/><p>Google access and refresh tokens are stored encrypted in Supabase Vault. Only server-side functions can read or refresh them. The browser displays the connected account and test result only. Zoom, Canva and WhatsApp are not changed by this Google integration.</p></aside>
+   <section className="ed360-integration-steps"><div className="ed360-integration-section-heading"><span>CLASSROOM PERMISSIONS</span><h2>What this connection authorises</h2></div>{steps['google-classroom'].slice(2).map(step=><article className="ed360-integration-step" key={step.number}><b>{step.number}</b><div><h3>{step.heading}</h3><p>{step.detail}</p></div></article>)}</section>
   </>}
   {page!=='overview'&&page!=='ai-providers'&&page!=='google-classroom'&&<>
    <div className="ed360-integration-status-card"><div><span>CONNECTION STATUS</span><strong>Not connected</strong><small>{page==='biometric'?'No attendance terminal has passed the connection and identity-match test.':page==='whatsapp'?'The institution currently sends in-app messages only; no WhatsApp messages are being sent.':page==='canva'?'No Canva OAuth authorisation or design export has been verified.':page==='zoom'?'No Zoom OAuth account or embedded Video SDK session has passed a live test.':'No college YouTube channel has been authorised or synchronised.'}</small></div><span className="ed360-integration-pill">Setup required</span></div>

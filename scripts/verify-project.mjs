@@ -26,6 +26,28 @@ check('External provider centre exposes AI, biometric, messaging, design and onl
   assert.ok(dashboard.includes('<IntegrationManagementWorkspace'), 'Dashboard must dispatch the Integration workspace')
   assert.ok(dashboard.includes('<NativeCallingWorkspace'), 'Native calling and online classes must be dispatched by EduSphere')
 })
+check('Google Classroom OAuth is secured server-side and can be managed from the integration workspace',()=>{
+ const integration=read('src/components/IntegrationManagementWorkspace.tsx')
+ const oauth=read('supabase/functions/google-classroom-oauth/index.ts')
+ const migration=read('supabase/migrations/20261129101222_gidc_google_classroom_oauth_connections.sql')
+ for(const action of ["action:'status'","action:'start'","action:'test'","action:'disconnect'"])assert.ok(integration.includes(action),'Google workspace is missing '+action)
+ assert.ok(integration.includes('GOOGLE_CLIENT_SECRET') && integration.includes('googleRedirectUri'),'Google setup must name secret prerequisites and the exact callback')
+ assert.ok(integration.includes('window.location.assign(target.toString())'),'Connect must send the administrator to Google OAuth')
+ assert.ok(integration.includes("user.role") && integration.includes("!['owner','admin'].includes(user?.role??'')"),'Google connection controls must be restricted to owners/admins')
+ assert.ok(oauth.includes('async function connectionStatus') && oauth.includes('credentialsConfigured: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET)'),'The status endpoint must expose only a boolean credential readiness check')
+ assert.ok(oauth.includes('await requireInstitutionAdmin(req, institutionId)'),'Every Google connection management action must verify the active institution administrator')
+ assert.ok(oauth.includes('code_challenge_method') && oauth.includes('code_verifier') && oauth.includes('consumeOAuthState'),'OAuth must enforce PKCE and single-use state')
+ assert.ok(migration.includes('vault.create_secret') && migration.includes('vault.update_secret') && migration.includes('vault.decrypted_secrets'),'Google OAuth tokens must be encrypted in Supabase Vault')
+ assert.ok(oauth.includes('select("connected_email,connected_name,scopes,access_token_expires_at,connected_at,last_tested_at,last_test_success,last_test_message,updated_at")'),'Status must never select access or refresh tokens')
+ assert.ok(migration.includes('deny browser access to Google OAuth state') && migration.includes('from public, anon, authenticated'),'OAuth state and token RPCs must not be accessible to browsers')
+})
+check('In-app messages allow recipients to archive and restore their own messages',()=>{
+ const communication=read('src/components/CommunicationWorkspace.tsx')
+ assert.ok(communication.includes('async function archiveMessage') && communication.includes("status:'archived'"),'Recipients must be able to archive delivered messages')
+ assert.ok(communication.includes('async function restoreMessage') && communication.includes("status:'read'"),'Recipients must be able to restore archived messages to their inbox')
+ assert.ok(communication.includes("row.recipient_user_id!==user.id"),'Message archive/restore must be limited to the recipient')
+ assert.ok(communication.includes(".eq('institution_id',user.institutionId).eq('id',row.id)"),'Archive and restore updates must be scoped to the message institution and row')
+})
 check('Behaviour and Skills has distinct database-backed pages and record workflows', () => {
   const behaviour = read('src/components/BehaviourSkillsWorkspace.tsx')
   const dashboard = read('src/components/Dashboard.tsx')
@@ -36,6 +58,10 @@ check('Behaviour and Skills has distinct database-backed pages and record workfl
     assert.ok(behaviour.includes(table), 'Missing connected records table: ' + table)
   }
   assert.ok(behaviour.includes('student_care_access'), 'Teacher access must follow the care-area permission grant')
+  assert.ok(behaviour.includes('removeDevelopmentRecord'), 'Owner/Administrator deletion controls must exist for student development records')
+  assert.ok(behaviour.includes("if(!supabase||!user||!isAdmin)return"), 'Student development deletions must be restricted to Owner/Administrator')
+  assert.ok(behaviour.includes("removeDevelopmentRecord('student_behaviour_events'") && behaviour.includes("removeDevelopmentRecord('student_competency_records'") && behaviour.includes("removeDevelopmentRecord('classroom_activities'"), 'Behaviour, competency and activity tables must all have lifecycle delete actions')
+  assert.ok(behaviour.includes('canDelete={isAdmin}'), 'Staff care-area write grants must not imply deletion permission')
   assert.ok(dashboard.includes('<BehaviourSkillsWorkspace'), 'Dashboard must dispatch the Behaviour & Skills workspace')
 })
 check('Dedicated operational submenus dispatch to institution-scoped workspace components', () => {
@@ -220,7 +246,9 @@ const requiredFiles = [
   'src/components/TransportAttendanceWorkspace.tsx',
   'src/styles/data-management.css',
   'src/styles/library-reading.css',
-  'index.html', 'src/main.tsx', 'src/App.tsx', 'src/components/Dashboard.tsx', 'src/components/RoleDashboard.tsx', 'src/components/role-dashboard.css', 'src/components/WorkspaceUnavailable.tsx', 'src/components/BackupDataWorkspace.tsx', 'src/components/backup-data-workspace.css', 'src/components/IntegrationManagementWorkspace.tsx', 'src/styles/integrations-workspace.css', 'src/components/LocalQrCode.tsx', 'src/styles/local-qr.css', 'public/vendor/qrcode.min.js', 'public/vendor/qrcodejs.LICENSE.txt', 'src/styles/premium-institutional-theme.css', 'src/components/BehaviourSkillsWorkspace.tsx', 'src/styles/behaviour-skills-workspace.css',
+  'index.html', 'src/main.tsx', 'src/App.tsx', 'src/components/Dashboard.tsx', 'src/components/RoleDashboard.tsx', 'src/components/role-dashboard.css', 'src/components/WorkspaceUnavailable.tsx', 'src/components/BackupDataWorkspace.tsx', 'src/components/backup-data-workspace.css', 'src/components/IntegrationManagementWorkspace.tsx', 'src/styles/integrations-workspace.css',
+  'supabase/functions/google-classroom-oauth/index.ts',
+  'supabase/migrations/20261129101222_gidc_google_classroom_oauth_connections.sql', 'src/components/LocalQrCode.tsx', 'src/styles/local-qr.css', 'public/vendor/qrcode.min.js', 'public/vendor/qrcodejs.LICENSE.txt', 'src/styles/premium-institutional-theme.css', 'src/components/BehaviourSkillsWorkspace.tsx', 'src/styles/behaviour-skills-workspace.css',
   'src/components/FinanceWorkspace.tsx', 'src/styles/finance-workspace.css', 'src/styles/student-promotion-workspace.css', 'src/styles/navigation-refinement.css',
   'src/components/PayrollWorkspace.tsx', 'src/styles/payroll-workspace.css',
   'src/components/GovernanceWorkspace.tsx', 'src/components/AdministrationStage5Workspace.tsx', 'src/components/PeopleHRWorkspace.tsx', 'src/components/EmployeeQualificationsPanel.tsx', 'src/styles/people-hr-workspace.css', 'src/styles/governance-workspace.css',
@@ -251,7 +279,7 @@ check('Integrated frontend, authentication, modules and deployment files exist',
 
 const dashboardNavigationSource = read('src/components/Dashboard.tsx')
 check('Sidebar highlights only the exact selected submenu', () => {
-  assert.ok(dashboardNavigationSource.includes('const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey'))
+  assert.ok(dashboardNavigationSource.includes('const isActive = activeNavigationTab.groupKey === source.groupKey && activeNavigationTab.itemKey === source.itemKey'))
   assert.ok(!dashboardNavigationSource.includes('const isActive = activeTab.route === route ||'))
 })
 
@@ -372,9 +400,12 @@ check('The full institutional menu maps every submenu to a working destination',
   assert.equal(getNavigationRoute('attendance', 'Leave Balances'), 'care:leave-balances', 'Leave balances must open their entitlement register')
   assert.equal(getNavigationRoute('attendance', 'Leave Reports'), 'care:leave-reports', 'Leave reports must open period-based analytics')
   assert.equal(getNavigationRoute('attendance', 'Attendance Analytics'), 'reports:attendance', 'Attendance analytics must open the live attendance report')
-  assert.equal(getNavigationRoute('attendance', 'Attendance Alerts'), 'unavailable:attendance:attendance-alerts', 'Attendance alerts require a configured rules/notification workflow')
-  assert.equal(getNavigationRoute('timetable', 'Substitution Management'), 'unavailable:timetable:substitution-management', 'Teacher substitution must not be represented as unassigned timetable entries')
-  assert.equal(getNavigationRoute('timetable', 'Timetable Publishing'), 'unavailable:timetable:timetable-publishing', 'Timetable publication controls are not implemented yet')
+  assert.equal(getNavigationRoute('attendance', 'Attendance Alerts', 'owner'), 'attendance-alerts:board', 'Attendance Alerts must open the saved-record exception board')
+  assert.equal(getNavigationRoute('timetable', 'Substitution Management', 'owner'), 'timetable-ops:substitutions', 'Substitution Management must open the dedicated coverage assignment workspace')
+  assert.equal(getNavigationRoute('timetable', 'Timetable Publishing', 'owner'), 'timetable-ops:publishing', 'Timetable Publishing must open the dedicated publication controls')
+  assert.equal(getNavigationRoute('timetable', 'Teacher Availability', 'teacher'), 'timetable-ops:availability', 'Teacher Availability must show the teacher-scoped daily schedule')
+  assert.equal(getNavigationRoute('timetable', 'Class Coverage', 'teacher'), 'timetable-ops:coverage', 'Class Coverage must open the teacher-scoped cover register')
+  assert.equal(getNavigationRoute('timetable', 'Engaged Classes', 'teacher'), 'timetable-ops:engaged', 'Engaged Classes must open the teaching activity summary')
   assert.equal(getNavigationRoute('class-tests', 'Online Tests'), 'institutional:examinations:online-tests-and-quizzes', 'Online tests must open the timed assessment workspace')
   assert.equal(getNavigationRoute('examinations', 'Automatic Checking'), 'unavailable:examinations:automatic-checking', 'Automated marking is not configured')
   assert.equal(getNavigationRoute('reports', 'Custom Report Builder'), 'custom-reports:custom-report-builder', 'Custom Report Builder must open its dedicated multi-source builder')
@@ -401,14 +432,14 @@ check('The full institutional menu maps every submenu to a working destination',
   assert.equal(getNavigationRoute('dashboard', 'Tasks and Reminders', 'owner'), 'work_tasks:queue', 'Tasks and reminders must retain the task queue window')
   assert.equal(getNavigationRoute('dashboard', 'Academic Overview', 'student'), 'exams:calendar', 'Student academic overview must use the permitted assessment calendar')
   assert.equal(getNavigationRoute('dashboard', 'Financial Overview', 'teacher'), 'unavailable:dashboard:financial-overview', 'Teacher financial overview must remain restricted')
-  assert.equal(getNavigationRoute('timetable', 'Master Timetable', 'owner'), 'timetable:week', 'Master timetable must retain the weekly schedule window')
-  assert.equal(getNavigationRoute('timetable', 'Class Timetable', 'owner'), 'timetable:classes', 'Class Timetable must open the class schedule view')
-  assert.equal(getNavigationRoute('timetable', 'Class Timetable', 'student'), 'timetable:classes', 'Student Class Timetable must open the class schedule view')
-  assert.equal(getNavigationRoute('timetable', 'Teacher Timetable', 'teacher'), 'timetable:teachers', 'Teacher Timetable must open the teacher schedule view')
-  assert.equal(getNavigationRoute('timetable', 'Room Timetable', 'owner'), 'timetable:rooms', 'Room Timetable must open the room schedule view')
-  assert.equal(getNavigationRoute('timetable', 'Period Timetable', 'parent'), 'timetable:week', 'Period Timetable must remain on the weekly schedule because there is no separate period filter view')
-  assert.equal(getNavigationRoute('timetable', 'Timetable Conflicts', 'owner'), 'timetable:conflicts', 'Timetable conflicts must retain the conflict view')
-  assert.equal(getNavigationRoute('timetable', 'Timetable History', 'owner'), 'timetable:history', 'Timetable history must retain the history view')
+  assert.equal(getNavigationRoute('timetable', 'Master Timetable', 'owner'), 'timetable-ops:master', 'Master timetable must retain the weekly schedule window')
+  assert.equal(getNavigationRoute('timetable', 'Class Timetable', 'owner'), 'timetable-ops:classes', 'Class Timetable must open the class schedule view')
+  assert.equal(getNavigationRoute('timetable', 'Class Timetable', 'student'), 'timetable-ops:classes', 'Student Class Timetable must open the class schedule view')
+  assert.equal(getNavigationRoute('timetable', 'Teacher Timetable', 'teacher'), 'timetable-ops:teachers', 'Teacher Timetable must open the teacher schedule view')
+  assert.equal(getNavigationRoute('timetable', 'Room Timetable', 'owner'), 'timetable-ops:rooms', 'Room Timetable must open the room schedule view')
+  assert.equal(getNavigationRoute('timetable', 'Period Timetable', 'parent'), 'timetable-ops:periods', 'Period Timetable must remain on the weekly schedule because there is no separate period filter view')
+  assert.equal(getNavigationRoute('timetable', 'Timetable Conflicts', 'owner'), 'timetable-ops:conflicts', 'Timetable conflicts must retain the conflict view')
+  assert.equal(getNavigationRoute('timetable', 'Timetable History', 'owner'), 'timetable-ops:history', 'Timetable history must retain the history view')
   assert.equal(getNavigationRoute('dashboard', 'Employee Performance', 'owner'), 'unavailable:dashboard:employee-performance', 'Employee appraisal must not be confused with an HR headcount report')
   assert.equal(getNavigationRoute('dashboard', 'Employee Performance', 'teacher'), 'unavailable:dashboard:employee-performance', 'Employee appraisal must stay unavailable until a review workflow exists')
   assert.equal(getNavigationRoute('dashboard', 'Financial Overview', 'teacher'), 'unavailable:dashboard:financial-overview', 'Teacher navigation must not expose institutional finance totals')
@@ -431,24 +462,30 @@ check('The full institutional menu maps every submenu to a working destination',
 })
 
 
-check('Sidebar workspaces follow the approved parent-section sequence for every role', () => {
+check('Sidebar workspaces follow the approved 14 functional-group sequence for every role', () => {
   const expectedGroupOrder = ["dashboard","administration","academic-management","people-hr","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
   const completeCatalogOrder = ["dashboard","administration","institution-config","academic-sessions","classes-sections","subjects","people-hr","academic-management","curriculum","timetable","teaching","attendance","behaviour","question-bank","examinations","class-tests","library","certificates","fees","receivables","payments","receipts","accounts-finance","reconciliation","communication","transport","inventory","facilities","visitors","reports","ai","backup"]
-  assert.deepEqual(navigationSectionDefinitions.map(section => section.key), ['main'], 'The sidebar must use one continuous, unlabelled navigation list')
-  assert.deepEqual(navigationSectionDefinitions.flatMap(section => section.groupKeys), expectedGroupOrder)
-  assert.deepEqual(navigationCatalog.map(group => group.key), expectedGroupOrder)
-  assert.deepEqual(institutionalMenu.map(group => group.key), completeCatalogOrder, 'Nested administration and academic destinations remain in the full route catalogue')
+  const expectedFunctionalOrder = ["dashboard","administration","students","people-hr","academics","attendance-care","examinations","finance","communication","library","campus-operations","certificates","reports","ai","data"]
+  assert.deepEqual(navigationSectionDefinitions.map(group=>group.key),expectedFunctionalOrder,'Sidebar must contain Dashboard plus the 14 approved functional groups')
+  assert.equal(navigationSectionDefinitions.filter(group=>group.key!=='dashboard').length,14,'There must be exactly 14 functional parent groups')
+  assert.deepEqual(navigationCatalog.map(group=>group.key),expectedGroupOrder,'The legacy source catalogue must retain its 25 original top-level source groups for routing and audits')
+  assert.deepEqual(institutionalMenu.map(group=>group.key),completeCatalogOrder,'All seven nested catalogues must remain in the source route catalogue')
   for (const role of roles) {
     const groups = roleNavigationGroups(role)
     const sections = roleNavigationSections(role)
-    assert.ok(sections.length > 0, `${role} has no visible navigation sections`)
-    assert.ok(sections.every(section => section.groups.length > 0), `${role} has an empty navigation heading`)
-    assert.deepEqual(
-      sections.flatMap(section => section.groups.map(group => group.key)),
-      groups.map(group => group.key),
-      `${role} hierarchy must preserve every permitted group exactly once`,
-    )
-    assert.ok(!groups.some(group => ['institution-config','academic-sessions','classes-sections','subjects','curriculum','timetable','teaching'].includes(group.key)), `${role} must access nested setup/academic work through parent workspaces`)
+    assert.equal(sections.length,1,role+' must receive one continuous sidebar list')
+    assert.equal(sections[0].key,'main')
+    assert.equal(sections[0].label,'')
+    const displayGroups=sections.flatMap(section=>section.groups)
+    const expectedForRole=navigationSectionDefinitions
+      .filter(definition=>definition.key==='dashboard'||displayGroups.some(group=>group.key===definition.key))
+      .map(definition=>definition.key)
+    assert.deepEqual(displayGroups.map(group=>group.key),expectedForRole,role+' must follow the approved functional parent order')
+    const sourceItems=displayGroups.flatMap(group=>group.sourceItems??[])
+    assert.equal(new Set(sourceItems.map(item=>item.key)).size,sourceItems.length,role+' must not contain duplicate source destinations')
+    assert.ok(sourceItems.every(item=>item.category&&item.accessModules.length>0),role+' submenu destinations need category labels and permission mappings')
+    assert.ok(!displayGroups.some(group=>completeCatalogOrder.includes(group.key)&&group.key!=='dashboard'&&!expectedFunctionalOrder.includes(group.key)),role+' must not show legacy source groups as parent menus')
+    assert.ok(groups.some(group=>group.key==='dashboard'),role+' has no Dashboard source entry')
   }
 })
 
@@ -480,6 +517,11 @@ check('Bulk attendance uses class and section registers without a new Late statu
   assert.ok(attendance.includes('All present') && attendance.includes('All absent') && attendance.includes('All on approved leave') && attendance.includes('sectionName'))
   assert.ok(!attendance.includes("markAll('late')") && !attendance.includes('>All late</button>'), 'New attendance registers must not offer Late marking')
   assert.ok(attendance.includes('save_student_attendance_register') && attendance.includes('save_employee_attendance_register') && attendance.includes('Save whole register'), 'Student and employee registers must use their validated atomic save RPCs')
+   assert.ok(attendance.includes('shiftHistory') && attendance.includes('is_active:nextActive'), 'Employee shifts must support a retained active/inactive lifecycle')
+   assert.ok(attendance.includes('Deactivate') && attendance.includes('Reactivate'), 'Administrators must be able to deactivate and reactivate employee shifts')
+   assert.ok(attendance.includes('Existing attendance history will be preserved'), 'Shift deactivation must preserve historical attendance references')
+   assert.ok(attendance.includes("setShiftId('')"), 'The register must clear a selected shift when it is deactivated')
+
   const deviceAdmin = read('supabase/functions/attendance-device-admin/index.ts')
   const deviceWebhook = read('supabase/functions/attendance-device-webhook/index.ts')
   assert.ok(attendance.includes('Awaiting first signed event') && attendance.includes('last_synced_at'), 'Device sources must remain visibly awaiting their first authenticated event')
@@ -618,7 +660,7 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
-  assert.ok(dashboardSource.includes("getNavigationRoute(group.key, item, user!.role)"), 'Sidebar destinations must use their exact group and active role')
+  assert.ok(dashboardSource.includes('getNavigationRoute(source.groupKey,source.sourceLabel,user!.role)'), 'Sidebar destinations must resolve the original source ID under the active role')
   assert.ok(!dashboardSource.includes("group.key === 'dashboard' ? 'overview' : getNavigationRoute"), 'Dashboard submenu items must not all collapse to overview')
   assert.ok(!dashboardSource.includes('closeWorkspaceTab'), 'The visible close-window workflow must remain removed with the window bar')
   assert.ok(dashboardSource.includes('ed360-topbar-institution') && dashboardSource.includes('ed360-topbar-notice'), 'Approved institution topbar is missing')
@@ -658,14 +700,14 @@ check('Teacher account provisioning verifies and links one employee identity wit
   assert.ok(accountForm.includes('Teacher login creation verifies and links that employee record'), 'Account form does not explain the employee-first teacher login flow')
 })
 
-check('EduSphere 360 production deployment runs only from main after the verified build', () => {
+check('GIDC Badin production deployment runs only from main after the verified build', () => {
   const releaseWorkflow = read('.github/workflows/cloudflare-pages-release.yml')
   const productionJob = releaseWorkflow.slice(releaseWorkflow.indexOf('  deploy-production:'))
   assert.ok(productionJob.includes("github.ref == 'refs/heads/main'"), 'Production deployment must be restricted to main')
   assert.ok(!productionJob.includes("github.event_name == 'push'") && productionJob.includes("github.event_name == 'workflow_dispatch'") && productionJob.includes('inputs.deploy_production == true'), 'Production release must remain manual and explicitly approved after verification')
   assert.ok(productionJob.includes("github.event_name == 'workflow_dispatch'") && productionJob.includes('inputs.deploy_production == true'), 'A manual, explicitly approved redeploy must remain available')
-  assert.ok(productionJob.includes('Ensure the EduSphere 360 production Pages project exists') && productionJob.includes('for project in edusphere360; do'), 'Only the EduSphere 360 Pages project may be created or deployed by this workflow')
-  assert.ok(productionJob.includes('pages deploy dist --project-name=edusphere360 --branch=main') && !productionJob.includes('project-name=gidcbadin'), 'Production must deploy the verified build only to the EduSphere 360 Pages project')
+  assert.ok(productionJob.includes('Ensure the GIDC Badin production Pages project exists') && productionJob.includes('for project in gidcbadin; do'), 'Only the GIDC Badin Pages project may be created or deployed by this workflow')
+  assert.ok(productionJob.includes('pages deploy dist --project-name=gidcbadin --branch=main') && !productionJob.includes('project-name=edusphere360'), 'Production must deploy the verified build only to the GIDC Badin Pages project')
   assert.ok(!releaseWorkflow.includes('deploy-preview'), 'Pull requests must not publish a separate Cloudflare preview')
 })
 
@@ -1375,7 +1417,7 @@ check('Dashboard entry points resolve to the intended role-specific operational 
   assert.equal(getNavigationRoute('question-bank', 'Question Bank Dashboard', 'exam_officer'), 'operations:question-bank:pool')
   assert.equal(getNavigationRoute('students', 'Student Profiles', 'parent'), 'students:profile')
   assert.equal(getNavigationRoute('teaching', 'Homework', 'teacher'), 'assignments:open')
-  assert.equal(getNavigationRoute('timetable', 'Timetable Dashboard', 'student'), 'timetable:week')
+  assert.equal(getNavigationRoute('timetable', 'Timetable Dashboard', 'student'), 'timetable-ops:overview')
 })
 
 check('Teacher reporting routes expose only the teacher-permitted report datasets', () => {
@@ -1384,18 +1426,18 @@ check('Teacher reporting routes expose only the teacher-permitted report dataset
   assert.ok(reports.includes("'attendance'" ) && reports.includes("'exam_results'"), 'Teacher report workspace must include permitted attendance and examination datasets')
 })
  
-check('EduSphere 360 GitHub release pipeline verifies and deploys only its dedicated public website', () => {
+check('GIDC Badin GitHub release pipeline verifies and deploys only its dedicated public website', () => {
   const workflow = read('.github/workflows/cloudflare-pages-release.yml')
-  for (const phrase of ['workflow_dispatch', 'npm ci --no-audit --no-fund', 'npm run verify:project', 'npm run test:user-errors', 'npm run test:finance', 'npm run test:file-access', 'npm run build', 'edusphere360-cloudflare-direct-upload.zip', 'cloudflare/wrangler-action@v4']) {
+  for (const phrase of ['workflow_dispatch', 'npm ci --no-audit --no-fund', 'npm run verify:project', 'npm run test:user-errors', 'npm run test:finance', 'npm run test:file-access', 'npm run build', 'gidcbadin-cloudflare-direct-upload.zip', 'cloudflare/wrangler-action@v4']) {
     assert.ok(workflow.includes(phrase), `Release workflow is missing ${phrase}`)
   }
   assert.ok(workflow.includes('inputs.deploy_production == true'), 'Manual production redeployment must require explicit approval')
-  assert.ok(workflow.includes('Generate responsive source coverage audit') && workflow.includes('edusphere360-responsive-source-audit'), 'Responsive source evidence must be generated and uploaded in CI')
-  assert.ok(workflow.includes('edusphere360-dist') && workflow.includes('edusphere360-exact-route-audit') && workflow.includes('edusphere360-route-view-audit'), 'Production and audit artifacts must use the EduSphere 360 project name')
+  assert.ok(workflow.includes('Generate responsive source coverage audit') && workflow.includes('gidcbadin-responsive-source-audit'), 'Responsive source evidence must be generated and uploaded in CI')
+  assert.ok(workflow.includes('gidcbadin-dist') && workflow.includes('gidcbadin-exact-route-audit') && workflow.includes('gidcbadin-route-view-audit'), 'Production and audit artifacts must use the GIDC Badin project name')
   assert.ok(!workflow.includes('deploy-preview'), 'Pull requests must not create a Cloudflare preview deployment')
   assert.ok(!workflow.includes("github.event_name == 'push'") && workflow.includes("github.event_name == 'workflow_dispatch'") && workflow.includes("github.ref == 'refs/heads/main'") && workflow.includes('inputs.deploy_production == true'), 'Production deployment must remain manual and explicitly approved after main-branch verification')
   assert.ok(workflow.includes('secrets.CLOUDFLARE_API_TOKEN') && workflow.includes('secrets.CLOUDFLARE_ACCOUNT_ID'))
-  assert.ok(!workflow.includes('gidcbadin'), 'EduSphere release must never deploy to the separate GIDC Pages project')
+  assert.ok(workflow.includes('gidcbadin') && !workflow.includes('edusphere360'), 'GIDC release must target its own Pages project, not the legacy EduSphere project')
   assert.ok(workflow.includes('vars.VITE_SUPABASE_URL') && workflow.includes('vars.VITE_SUPABASE_PUBLISHABLE_KEY'))
   assert.ok(!workflow.includes('SUPABASE_SERVICE_ROLE_KEY'), 'A Supabase service-role key must never be a frontend build variable')
 })

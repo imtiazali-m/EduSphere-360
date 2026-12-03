@@ -42,3 +42,8 @@
 @media(max-width:560px){.ed360-behaviour-kpis,.ed360-behaviour-form-grid{grid-template-columns:1fr}.ed360-behaviour-toolbar label,.ed360-behaviour-toolbar input,.ed360-behaviour-toolbar select{width:100%;min-width:0}.ed360-behaviour-panel{padding:13px}.ed360-behaviour-modal{padding:15px}}
 [data-theme=dark] .ed360-behaviour-panel,[data-theme=dark] .ed360-behaviour-kpis article,[data-theme=dark] .ed360-behaviour-toolbar label,[data-theme=dark] .ed360-behaviour-empty,[data-theme=dark] .ed360-behaviour-modal{background:var(--surface,#17221c)}
 [data-theme=dark] .ed360-behaviour-error{background:#35211c;color:#f0c6b8}
+
+.ed360-behaviour-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.ed360-behaviour-delete{display:inline-flex;align-items:center;gap:4px;border:1px solid #efc5c5;background:#fff4f4;color:#a12e35;padding:6px 8px;border-radius:7px;font-size:10px;font-weight:700;cursor:pointer}
+.ed360-behaviour-delete:disabled{opacity:.55;cursor:not-allowed}
+.ed360-behaviour-delete:focus-visible{outline:2px solid #a12e35;outline-offset:2px}

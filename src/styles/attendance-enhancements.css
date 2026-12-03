@@ -125,3 +125,12 @@
 .ed360-attendance-workspace .ed360-attendance-method-note{margin:12px 2px;color:#71817a;font-size:11px;line-height:1.6}
 @media(max-width:900px){.ed360-attendance-summary-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.ed360-attendance-summary-top{grid-template-columns:1fr}.ed360-attendance-workspace .ed360-attendance-roster-meta{align-items:flex-start;flex-direction:column}}
 @media(max-width:600px){.ed360-attendance-workspace .ed360-attendance-register-summary{padding:15px}.ed360-attendance-summary-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ed360-attendance-summary-metrics article{padding:10px}.ed360-attendance-summary-metrics article>strong{font-size:21px}.ed360-attendance-workspace .ed360-attendance-filter{grid-template-columns:1fr;padding:13px}.ed360-attendance-workspace .ed360-attendance-roster-meta{padding:13px}.ed360-attendance-workspace .ed360-attendance-bulk button{flex:1 1 calc(50% - 7px)}.ed360-attendance-workspace .ed360-attendance-board-head{padding:15px}.ed360-attendance-workspace .ed360-attendance-board-footer{align-items:stretch;flex-direction:column}.ed360-attendance-workspace .ed360-attendance-board-footer>div:last-child{justify-content:flex-start}.ed360-attendance-workspace .ed360-attendance-board-footer>div:last-child>.button-primary{width:100%;min-height:46px}}
+
+.ed360-attendance-workspace .ed360-shift-management{margin-top:18px;padding-top:16px;border-top:1px solid #e6eee9}
+.ed360-attendance-workspace .ed360-shift-management h3{margin:0 0 8px;color:#193e4b;font-size:14px}
+.ed360-attendance-workspace .ed360-shift-management>p{color:#71817a;font-size:12px}
+.ed360-attendance-workspace .ed360-shift-management .table-scroll{max-height:250px;overflow:auto;border:1px solid #e4ece7;border-radius:10px}
+.ed360-attendance-workspace .ed360-shift-management table{width:100%;border-collapse:collapse;min-width:560px}
+.ed360-attendance-workspace .ed360-shift-management th,.ed360-attendance-workspace .ed360-shift-management td{padding:9px 10px;border-bottom:1px solid #edf2ef;text-align:left;font-size:11px}
+.ed360-attendance-workspace .ed360-shift-management th{background:#f7faf8;color:#62736d;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.ed360-attendance-workspace .ed360-shift-management tr:last-child td{border-bottom:0}

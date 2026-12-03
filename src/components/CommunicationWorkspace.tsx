@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { CheckCheck, Plus, RefreshCw, Search, Send } from 'lucide-react'
+import { Archive, CheckCheck, Plus, RefreshCw, Search, Send, Undo2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { createRecord, listRecords } from '../lib/data'
@@ -148,6 +148,22 @@ export function CommunicationWorkspace({workspaceKey,onToast}:{workspaceKey:stri
   if(error){onToast(error.message,true);return}
   setMessages(current=>current.map(m=>m.id===row.id?{...m,status:'read',read_at:new Date().toISOString()}:m))
  }
+ async function archiveMessage(row:Message){
+  if(!supabase||!user||row.recipient_user_id!==user.id||row.status==='archived')return
+  const now=new Date().toISOString()
+  const {error}=await supabase.from('institution_messages').update({status:'archived',read_at:row.read_at??now,updated_at:now}).eq('institution_id',user.institutionId).eq('id',row.id)
+  if(error){onToast(error.message,true);return}
+  setMessages(current=>current.map(m=>m.id===row.id?{...m,status:'archived',read_at:m.read_at??now}:m))
+  onToast('Message archived.')
+ }
+ async function restoreMessage(row:Message){
+  if(!supabase||!user||row.recipient_user_id!==user.id||row.status!=='archived')return
+  const now=new Date().toISOString()
+  const {error}=await supabase.from('institution_messages').update({status:'read',read_at:row.read_at??now,updated_at:now}).eq('institution_id',user.institutionId).eq('id',row.id)
+  if(error){onToast(error.message,true);return}
+  setMessages(current=>current.map(m=>m.id===row.id?{...m,status:'read',read_at:m.read_at??now}:m))
+  onToast('Message restored to your inbox.')
+ }
  function applyTemplate(event:ChangeEvent<HTMLSelectElement>){templateForForm(event.target.value)}
  if(!user)return null
  return <main className="page-content ed360-module-page ed360-communication-workspace">
@@ -165,6 +181,6 @@ export function CommunicationWorkspace({workspaceKey,onToast}:{workspaceKey:stri
    <label>Subject<input required maxLength={180} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Message<textarea required rows={5} maxLength={12000} value={body} onChange={e=>setBody(e.target.value)}/></label><button className="button button-primary" disabled={busy}><Send size={15}/>{busy?'Sending…':'Send in-app message'}</button>
   </form></section>}
   {(!admin&&!isProviderPage&&!isTemplatePage)&&<section className="ed360-data-card"><p>Recipient directory and broadcast controls are managed by your institution owner or administrator. You can review messages addressed to your account below.</p></section>}
-  {['delivery-history','communication-logs','communication-reports','complaints-helpdesk','individual-messages','internal-messages','bulk-messages','class-wise-messaging','employee-notifications','parent-communication','visitor-notifications'].includes(itemKey)&&<section className="ed360-data-card"><header><h2>{itemKey==='complaints-helpdesk'?'Institution helpdesk queue':itemKey==='communication-reports'?'Communication delivery summary':itemKey==='delivery-history'?'Message delivery history':'Institution message register'}</h2><p>Status is based on in-app recipient acknowledgements. External channel delivery is not included.</p></header><div className="ed360-data-toolbar"><label><Search size={14}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search messages…" aria-label="Search messages"/></label><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} aria-label="Filter message status"><option value="all">All status</option><option value="sent">Sent / unread</option><option value="read">Read</option><option value="archived">Archived</option></select></div>{loading?<p>Loading messages…</p>:filtered.length===0?<div className="ed360-workspace-empty">No messages match this view.</div>:<div className="table-scroll"><table><thead><tr><th>Sent</th><th>Type</th><th>Subject</th><th>Sender</th><th>Recipient</th><th>Message</th><th>Status</th><th>Action</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td>{displayDate(row.sent_at)}</td><td>{row.message_type}</td><td>{row.subject}</td><td>{row.sender_user_id===user.id?'You':members.find(x=>x.user_id===row.sender_user_id)?.full_name??'Institution member'}</td><td>{row.recipient_user_id===user.id?'You':members.find(x=>x.user_id===row.recipient_user_id)?.full_name??'Institution member'}</td><td className="ed360-message-body">{row.body}</td><td>{row.status}</td><td>{row.recipient_user_id===user.id&&row.status==='sent'&&<button type="button" className="button button-outline" onClick={()=>void markRead(row)}><CheckCheck size={13}/> Mark read</button>}</td></tr>)}</tbody></table></div>}</section>}
+  {['delivery-history','communication-logs','communication-reports','complaints-helpdesk','individual-messages','internal-messages','bulk-messages','class-wise-messaging','employee-notifications','parent-communication','visitor-notifications'].includes(itemKey)&&<section className="ed360-data-card"><header><h2>{itemKey==='complaints-helpdesk'?'Institution helpdesk queue':itemKey==='communication-reports'?'Communication delivery summary':itemKey==='delivery-history'?'Message delivery history':'Institution message register'}</h2><p>Status is based on in-app recipient acknowledgements. External channel delivery is not included.</p></header><div className="ed360-data-toolbar"><label><Search size={14}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search messages…" aria-label="Search messages"/></label><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} aria-label="Filter message status"><option value="all">All status</option><option value="sent">Sent / unread</option><option value="read">Read</option><option value="archived">Archived</option></select></div>{loading?<p>Loading messages…</p>:filtered.length===0?<div className="ed360-workspace-empty">No messages match this view.</div>:<div className="table-scroll"><table><thead><tr><th>Sent</th><th>Type</th><th>Subject</th><th>Sender</th><th>Recipient</th><th>Message</th><th>Status</th><th>Action</th></tr></thead><tbody>{filtered.map(row=><tr key={row.id}><td>{displayDate(row.sent_at)}</td><td>{row.message_type}</td><td>{row.subject}</td><td>{row.sender_user_id===user.id?'You':members.find(x=>x.user_id===row.sender_user_id)?.full_name??'Institution member'}</td><td>{row.recipient_user_id===user.id?'You':members.find(x=>x.user_id===row.recipient_user_id)?.full_name??'Institution member'}</td><td className="ed360-message-body">{row.body}</td><td>{row.status}</td><td>{row.recipient_user_id===user.id&&<div className="ed360-message-actions">{row.status==='sent'&&<button type="button" className="button button-outline" onClick={()=>void markRead(row)}><CheckCheck size={13}/> Mark read</button>}{row.status!=='archived'?<button type="button" className="button button-outline" onClick={()=>void archiveMessage(row)}><Archive size={13}/> Archive</button>:<button type="button" className="button button-outline" onClick={()=>void restoreMessage(row)}><Undo2 size={13}/> Restore</button>}</div>}</td></tr>)}</tbody></table></div>}</section>}
  </main>
 }

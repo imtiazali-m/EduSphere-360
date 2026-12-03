@@ -1,0 +1,54 @@
+.ed360-timetable-workspace{display:grid;gap:17px;color:#263649}
+.ed360-timetable-header{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:22px 24px;border:1px solid #e4e9f2;border-radius:18px;background:linear-gradient(135deg,#fff 0%,#f8faff 100%);box-shadow:0 6px 22px rgba(28,45,82,.045)}
+.ed360-timetable-header>div>span,.ed360-timetable-panel-head>div>span{color:#7462a8;font-size:10px;font-weight:850;letter-spacing:.12em}
+.ed360-timetable-header h1{margin:6px 0 5px;color:#25263a;font-size:23px;font-weight:850;letter-spacing:-.02em}
+.ed360-timetable-header p,.ed360-timetable-panel-head p{margin:0;color:#6c7485;font-size:12px;line-height:1.55}
+.ed360-timetable-refresh,.ed360-timetable-panel-head>button,.ed360-timetable-coverage-form>button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:0 13px;border:1px solid #6048a3;border-radius:10px;background:#6048a3;color:#fff;font-size:11px;font-weight:800;white-space:nowrap}
+.ed360-timetable-refresh:disabled,.ed360-timetable-panel-head>button:disabled,.ed360-timetable-coverage-form>button:disabled{opacity:.55;cursor:not-allowed}
+.ed360-timetable-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 7px;scrollbar-width:thin}
+.ed360-timetable-tabs button{flex:0 0 auto;min-height:36px;padding:0 12px;border:1px solid #e2e7ef;border-radius:10px;background:#fff;color:#596578;font-size:11px;font-weight:750}
+.ed360-timetable-tabs button.is-active{border-color:#c9bce8;background:#f3f0fa;color:#4e368d;box-shadow:inset 0 0 0 1px rgba(96,72,163,.06)}
+.ed360-timetable-error{padding:12px 14px;border:1px solid #efcdcd;border-radius:11px;background:#fff6f6;color:#a34040;font-size:12px}
+.ed360-timetable-loading{display:flex;align-items:center;gap:10px;padding:24px;border:1px solid #e4e9f2;border-radius:14px;background:#fff;color:#667184;font-size:12px}
+.ed360-timetable-loading span{width:16px;height:16px;border:2px solid #ded6ef;border-top-color:#6048a3;border-radius:50%;animation:ed360-timetable-spin .8s linear infinite}
+@keyframes ed360-timetable-spin{to{transform:rotate(360deg)}}
+.ed360-timetable-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ed360-timetable-metrics article{display:grid;grid-template-columns:26px 1fr;align-items:center;gap:5px 10px;padding:16px;border:1px solid #e4e9f2;border-radius:14px;background:#fff;box-shadow:0 4px 16px rgba(28,45,82,.035)}
+.ed360-timetable-metrics article svg{grid-row:span 2;width:22px;height:22px;color:#6651a7}
+.ed360-timetable-metrics article span{color:#7a8292;font-size:10px;font-weight:700}
+.ed360-timetable-metrics article strong{color:#25263a;font-size:24px;font-weight:850;font-variant-numeric:tabular-nums}
+.ed360-timetable-metrics.compact{grid-template-columns:repeat(2,minmax(0,1fr));margin:0 0 14px}
+.ed360-timetable-panel{overflow:hidden;border:1px solid #e3e8f0;border-radius:15px;background:#fff;box-shadow:0 5px 20px rgba(28,45,82,.035)}
+.ed360-timetable-panel-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;padding:19px 20px;border-bottom:1px solid #edf0f5;background:#fcfcfe}
+.ed360-timetable-panel-head h2{margin:5px 0;color:#292a3d;font-size:17px;font-weight:850}
+.ed360-timetable-panel-head label,.ed360-timetable-coverage-form label,.ed360-timetable-filter label{display:grid;gap:6px;color:#566176;font-size:10px;font-weight:800}
+.ed360-timetable-panel-head input,.ed360-timetable-panel-head select,.ed360-timetable-coverage-form select,.ed360-timetable-coverage-form textarea,.ed360-timetable-filter select,.ed360-timetable-filter input{min-height:38px;min-width:145px;padding:7px 10px;border:1px solid #dfe4ed;border-radius:9px;background:#fff;color:#364155;font:inherit;font-size:11px}
+.ed360-timetable-coverage-form{display:grid;grid-template-columns:1.3fr 1fr 1.2fr auto;align-items:end;gap:12px;padding:16px 18px;border-bottom:1px solid #edf0f5;background:#f9f8fc}
+.ed360-timetable-coverage-form textarea{min-height:38px;resize:vertical}
+.ed360-timetable-readonly{margin:0;padding:13px 18px;border-bottom:1px solid #edf0f5;background:#f8faff;color:#657187;font-size:11px}
+.ed360-timetable-table-wrap{width:100%;overflow-x:auto}
+.ed360-timetable-table-wrap table{width:100%;min-width:760px;border-collapse:collapse;text-align:left}
+.ed360-timetable-table-wrap thead{background:#f5f6fa}
+.ed360-timetable-table-wrap th{padding:11px 13px;color:#727b8d;font-size:9px;font-weight:850;letter-spacing:.07em;text-transform:uppercase;white-space:nowrap}
+.ed360-timetable-table-wrap td{padding:12px 13px;border-top:1px solid #edf0f5;color:#3d4759;font-size:11px;vertical-align:middle}
+.ed360-timetable-table-wrap td strong{display:block;color:#303348;font-size:11px;font-weight:800}
+.ed360-timetable-table-wrap td small{display:block;margin-top:4px;color:#81899a;font-size:9px}
+.ed360-timetable-table-wrap tbody tr:hover{background:#fbfbfe}
+.ed360-timetable-empty{padding:25px!important;color:#7e8798!important;text-align:center;font-size:11px!important}
+.ed360-timetable-status{display:inline-flex;align-items:center;padding:5px 8px;border:1px solid #e5e7ef;border-radius:20px;background:#f8f9fc;color:#596275;font-size:9px;font-weight:800;white-space:nowrap}
+.ed360-timetable-status.is-available{border-color:#c9e5d7;background:#eef8f2;color:#24704a}
+.ed360-timetable-status.is-busy{border-color:#cfdcf0;background:#f0f5fc;color:#42688f}
+.ed360-timetable-status.is-warning{border-color:#eedcb6;background:#fff8e9;color:#936b20}
+.ed360-timetable-actions{display:flex;gap:5px;flex-wrap:wrap}
+.ed360-timetable-actions button,.ed360-timetable-table-wrap td>button{min-height:29px;padding:0 9px;border:1px solid #dcd6eb;border-radius:8px;background:#f8f6fc;color:#533f91;font-size:9px;font-weight:800}
+.ed360-timetable-actions button.is-danger{border-color:#f0d1d1;background:#fff6f6;color:#a14545}
+.ed360-timetable-filter{display:flex;align-items:flex-end;gap:11px}
+.ed360-timetable-filter .search{display:flex;grid-template-columns:auto minmax(140px,1fr);align-items:center;gap:7px;min-height:38px;padding:0 9px;border:1px solid #dfe4ed;border-radius:9px;background:#fff;color:#8a91a0}
+.ed360-timetable-filter .search input{min-width:200px;border:0;outline:0;box-shadow:none}
+.ed360-timetable-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-top:1px solid #edf0f5;background:#fcfcfe;color:#7a8292;font-size:10px}
+.ed360-timetable-footer button{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 9px;border:1px solid #e0e5ed;border-radius:8px;background:#fff;color:#596578;font-size:10px;font-weight:750}
+.ed360-timetable-security{display:flex;align-items:flex-start;gap:8px;margin:0;padding:11px 13px;border:1px solid #e4e8f0;border-radius:11px;background:#fafbfe;color:#707b8d;font-size:10px;line-height:1.5}
+.ed360-timetable-security svg{flex:0 0 auto;color:#5e4a9b}
+@media(max-width:1000px){.ed360-timetable-coverage-form{grid-template-columns:repeat(2,minmax(0,1fr))}.ed360-timetable-coverage-form>button{min-height:38px}}
+@media(max-width:760px){.ed360-timetable-header{padding:17px;flex-direction:column;align-items:stretch}.ed360-timetable-header h1{font-size:20px}.ed360-timetable-refresh{align-self:flex-start}.ed360-timetable-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ed360-timetable-panel-head{padding:15px;align-items:stretch;flex-direction:column}.ed360-timetable-panel-head>label{width:100%}.ed360-timetable-panel-head input,.ed360-timetable-panel-head select{width:100%}.ed360-timetable-filter{align-items:stretch;flex-direction:column}.ed360-timetable-filter .search input{width:100%;min-width:0}.ed360-timetable-coverage-form{grid-template-columns:1fr;padding:14px}.ed360-timetable-coverage-form select{width:100%}.ed360-timetable-coverage-form>button{width:100%;min-height:44px}.ed360-timetable-footer{align-items:flex-start;flex-direction:column}}
+@media(max-width:420px){.ed360-timetable-metrics article{padding:12px}.ed360-timetable-metrics article strong{font-size:21px}.ed360-timetable-tabs button{min-height:34px;padding:0 10px;font-size:10px}}
