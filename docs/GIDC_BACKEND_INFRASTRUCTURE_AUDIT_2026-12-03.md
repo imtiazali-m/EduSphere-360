@@ -112,13 +112,13 @@ The refreshed Supabase ledger reports **105 applied migrations**. The current `m
 - 14 remote-applied migrations with no matching source file on `main`.
 - 1 timestamped file in `main` with no matching remote version/name: `20261115060000_attendance_device_event_review_approval.sql`.
 
-This is a source-of-truth gap, **not evidence that 14 migrations should be re-applied**. Several missing source files exist on active workstream branches: three website-content migrations are on `feat/gidc-public-website-portal`; `student_guardian_portal_access` is on `auth-family-portal` with a different timestamp; and `claim_verified_portal_access` is present by name but its local version differs from the remote ledger. The 10 earlier November 14 migrations were not located in `main` or the current workstream branches inspected. Their original SQL source or commit history must be recovered before claiming source completeness. The local-only attendance-device review migration must be compared to live function/trigger definitions; it must not be applied merely to close a filename gap.
+This is a source-of-truth gap, **not evidence that 14 migrations should be re-applied**. Three website-content migrations are on `feat/gidc-public-website-portal`; `student_guardian_portal_access` is on `auth-family-portal` with a different timestamp; and `claim_verified_portal_access` is present by name but its local version differs from the remote ledger. A further recovery pass found source files for three earlier November 14 migrations on `integration/college-operations-2026-11-14`: the exact source for `20261114032847_college_operations_custom_permission_guards`, the exact source for `20261114033406_college_permission_role_variable_fix`, and a same-name source file `20261114040000_college_self_service_privacy_bounds` for live version `20261114034316`. These were archived under `docs/recovered-applied-migrations/` on the WS1 branch, outside the CLI migration directory, to prevent accidental execution. Seven earlier November 14 remote migrations remain unrecovered. The local-only attendance-device review migration must be compared to live function/trigger definitions; it must not be applied merely to close a filename gap.
 
 **Required resolution:**
-1. Recover each remote-only migration’s exact SQL from its original branch/commit or authoritative deployed migration record.
-2. Record version-to-file mapping, exact content hashes, applied timestamp and owning PR for all 105 entries.
-3. Explicitly mark legacy numeric files as historical source material, not deployable migrations.
-4. Compare the local-only attendance-review file with current live objects and document whether it was superseded, applied under another version or remains genuinely unapplied.
+1. Recover the remaining seven November 14 migration sources from their original branch/commit or authoritative deployed migration record.
+2. Complete exact version-to-file mapping, content hashes, applied timestamp and owning PR for all 105 entries; include the archived three-file source recovery and name/version mismatches in `docs/recovered-applied-migrations/MANIFEST.md`.
+3. Explicitly mark legacy numbered files and archived applied-source copies as historical material, not deployable migrations.
+4. Compare the local-only attendance-review file with live objects and document whether it was superseded, applied under another version or genuinely unapplied.
 5. Reconstruct a clean database only in a non-production environment; compare schema, constraints, policies, functions and triggers to production.
 6. Obtain a safe test environment and backup/restore proof before proposing production DDL.
 
@@ -138,9 +138,7 @@ Supabase issue checks currently report no critical findings. Warning findings in
 - 39 table/action pairs with multiple permissive policies.
 - 46 authenticated-executable SECURITY DEFINER functions.
 
-Do not blindly combine permissive policies or change function grants: many policies intentionally combine owner/admin and creator/self access, and all RPCs need a per-function contract review. The earlier baseline’s 307 unindexed-FK count and 136 unused-index count are not reasserted here because the refreshed advisor response did not provide verified counts for those items.
-
-Do not blindly remove overlapping policies or unused indexes. Some are intentional alternate-role or creator/admin access paths, and a fresh/low-volume database can make useful indexes appear unused. Review actual query plans and policy semantics before optimization. Enable leaked-password protection in the Supabase Auth dashboard after reviewing sign-in impact and notifying administrators.
+Do not blindly combine permissive policies or change function grants: many policies intentionally combine owner/admin and creator/self access, and all RPCs need a per-function contract review. The earlier baseline’s 307 unindexed-FK count and 136 unused-index count are not reasserted here because the refreshed advisor response did not provide verified counts for those items. Do not remove overlapping policies or indexes without policy-semantic review and actual query-plan evidence. Enable leaked-password protection in the Supabase Auth dashboard after reviewing sign-in impact and notifying administrators.
 
 **Role authorization tests still required:** owner, administrator, teacher, student, parent, accountant and examination officer; SELECT, INSERT, UPDATE and DELETE must be checked separately with actual test identities and direct API requests. Source-level tests alone do not certify the production role matrix.
 
@@ -259,7 +257,7 @@ No verified automated backup or successful restore was found during this audit. 
 ## 11. Capacity and performance
 
 Current measured baseline:
-- Database: ~30.8 MB of a published 500 MB Free-plan database quota.
+- Database: ~31.18 MB of a published 500 MB Free-plan database quota.
 - Storage: ~7.44 MB across 19 objects against the published 1 GB Free-plan Storage quota.
 - Student count: 4.
 
@@ -316,7 +314,7 @@ Not independently verified through connected tools:
 - Inspected existing uniqueness constraints and ran aggregate duplicate/orphan-risk checks without exposing personal records.
 - Reviewed key public RLS and Storage policy predicates.
 - Retrieved Supabase issue checks and separated critical findings from warnings.
-- Compared migration ledger identifiers with repository migration filenames.
+- Compared live migration ledger versions/names with `main`, inspected active workstream branches, and recovered three original applied migration SQL files to a non-deployable provenance archive under `docs/recovered-applied-migrations/`.
 - Inspected the GIDC production release workflow and confirmed both verification and production deployment jobs succeeded.
 - Recorded concrete remediation steps and acceptance criteria.
 
