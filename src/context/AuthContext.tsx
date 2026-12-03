@@ -62,7 +62,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           } catch {
             const portalRegistrationRoute = typeof window !== 'undefined' && (
               new URLSearchParams(window.location.search).get('portal') === 'register' ||
-              window.location.hash.startsWith('#/portal/register')
+              window.location.hash.startsWith('#/portal/register') ||
+              data.session.user.user_metadata?.portal_access_request === true
             )
             if (!portalRegistrationRoute) await supabase.auth.signOut()
             if (alive) setUser(null)
