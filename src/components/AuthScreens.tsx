@@ -16,7 +16,7 @@ import '../styles/welcome-marketing.css'
 import '../styles/welcome-completion.css'
 import '../styles/auth-experience.css'
 
-interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void }
+interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup' | 'portal-register', role?: AppRole) => void }
 
 const portals: { role: AppRole; title: string; description: string; icon: typeof GraduationCap }[] = [
   { role: 'owner', title: 'Institution owner', description: 'Create and manage your institution workspace', icon: Building2 },
@@ -542,7 +542,7 @@ function AuthTopline({ navigate, mode }: { navigate: ScreenProps['navigate']; mo
     <div className="es-auth-topline">
       <button type="button" className="es-auth-back" onClick={() => navigate('welcome')}><ArrowLeft size={15}/> <span>Back to website</span></button>
       {mode === 'login'
-        ? <p>Need an account? Contact the College Administration.</p>
+        ? <p>Need portal access? <button type="button" onClick={() => navigate('portal-register')}>Student / Parent registration</button></p>
         : <p>Already have an account? <button type="button" onClick={() => navigate('login')}>Login</button></p>}
     </div>
   )
