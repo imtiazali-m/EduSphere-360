@@ -117,3 +117,12 @@ No new production migration, grant, RLS policy, Storage setting, secret or Edge 
 ### Detailed schema inventory
 
 The current public application schema inventory is committed at `docs/GIDC_PUBLIC_SCHEMA_INVENTORY_2026-12-04.md`. It covers all 174 public tables, every column's SQL type/nullability, primary keys, declared unique constraints and foreign-key column mappings. It is metadata-only and contains no row-level records. Supabase-managed schemas are listed separately as platform-owned and are not application migration targets.
+
+
+## Complete catalogue artefacts
+
+- `docs/GIDC_PUBLIC_SCHEMA_INVENTORY_2026-12-04.md` — all 174 public tables, every column/type/nullability, primary keys, declared unique constraints and foreign-key mappings.
+- `docs/GIDC_PUBLIC_INDEX_INVENTORY_2026-12-04.md` — all 686 public indexes and full live index definitions.
+- `docs/GIDC_RLS_FUNCTION_TRIGGER_INVENTORY_2026-12-04.md` — all 788 public RLS policies and predicates, 108 function signatures/security attributes, 50 trigger definitions and 20 Storage object policies.
+
+All three are read-only catalogue snapshots. They contain no student/staff/finance row values and are not migration scripts.
