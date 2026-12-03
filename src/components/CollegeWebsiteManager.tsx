@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { ChangeEvent } from 'react'
 import {
   AlertCircle, BookMarked, Building2, Check, CheckCircle2, ExternalLink, Facebook, Globe2,
-  ImagePlus, Megaphone, Plus, Save, ShieldCheck, Trash2, Upload, Users, X,
+  History, ImagePlus, Megaphone, Plus, Save, ShieldCheck, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -62,6 +62,16 @@ type Teacher = {
   public_bio: string | null
   public_photo_url: string | null
   public_profile_order: number
+}
+type WebsiteContentVersion = {
+  id: string
+  version_number: number
+  website_setting_id: string | null
+  operation: 'save_draft' | 'publish' | 'restore'
+  snapshot: SiteContent
+  is_public: boolean
+  created_by: string | null
+  created_at: string
 }
 
 const coverChoices = [
@@ -186,6 +196,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   const [content, setContent] = useState<SiteContent>(emptyContent)
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [internalAnnouncements, setInternalAnnouncements] = useState<InternalAnnouncement[]>([])
+  const [versions, setVersions] = useState<WebsiteContentVersion[]>([])
   const [recordId, setRecordId] = useState<string | null>(null)
   const [published, setPublished] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -209,9 +220,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       setLoading(true)
       setLoadError('')
       try {
-        const [settingsResult, teachersResult, announcementsResult] = await Promise.all([
+        const [settingsResult, teachersResult, announcementsResult, versionsResult] = await Promise.all([
           supabase.from('institution_settings')
-            .select('id,setting_value,is_public')
+            .select('id,setting_value,is_public,updated_at')
             .eq('institution_id', user.institutionId)
             .eq('category', 'website')
             .eq('setting_key', 'public_site')
@@ -225,27 +236,36 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             .eq('institution_id', user.institutionId)
             .order('created_at', { ascending: false })
             .limit(50),
+          supabase.from('website_content_versions')
+            .select('id,version_number,website_setting_id,operation,snapshot,is_public,created_by,created_at')
+            .eq('institution_id', user.institutionId)
+            .order('created_at', { ascending: false })
+            .limit(30),
         ])
         if (settingsResult.error) throw settingsResult.error
         if (teachersResult.error) throw teachersResult.error
         if (announcementsResult.error) throw announcementsResult.error
-        if (settingsResult.data) {
-          setRecordId(String(settingsResult.data.id))
-          const savedContent = settingsResult.data.setting_value as Partial<SiteContent>
-          const savedGallery = Array.isArray(savedContent.gallery) ? savedContent.gallery : []
-          setContent({
-            ...emptyContent,
-            ...savedContent,
-            gallery: [
-              ...savedGallery.map(item => {
-                const seed = emptyContent.gallery.find(candidate => candidate.id === item.id)
-                return seed ? { ...item, imageUrl: item.imageUrl || seed.imageUrl, alt: item.alt || seed.alt } : item
-              }),
-              ...emptyContent.gallery.filter(seed => !savedGallery.some(item => item.id === seed.id)),
-            ],
-          })
-          setPublished(Boolean(settingsResult.data.is_public))
-        }
+        if (versionsResult.error) throw versionsResult.error
+
+        const history = (versionsResult.data ?? []) as WebsiteContentVersion[]
+        setVersions(history)
+        const latestVersion = history[0]
+        const latestPrivateDraft = latestVersion && !latestVersion.is_public ? latestVersion : null
+        const savedContent = (latestPrivateDraft?.snapshot ?? settingsResult.data?.setting_value ?? {}) as Partial<SiteContent>
+        setRecordId(settingsResult.data?.id ? String(settingsResult.data.id) : null)
+        const savedGallery = Array.isArray(savedContent.gallery) ? savedContent.gallery : []
+        setContent({
+          ...emptyContent,
+          ...savedContent,
+          gallery: [
+            ...savedGallery.map(item => {
+              const seed = emptyContent.gallery.find(candidate => candidate.id === item.id)
+              return seed ? { ...item, imageUrl: item.imageUrl || seed.imageUrl, alt: item.alt || seed.alt } : item
+            }),
+            ...emptyContent.gallery.filter(seed => !savedGallery.some(item => item.id === seed.id)),
+          ],
+        })
+        setPublished(latestPrivateDraft ? false : Boolean(settingsResult.data?.is_public))
         setTeachers((teachersResult.data ?? []) as Teacher[])
         setInternalAnnouncements((announcementsResult.data ?? []) as InternalAnnouncement[])
       } catch (error) {
@@ -501,25 +521,45 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     }
   }
 
-  async function persistWebsiteContent(nextContent: SiteContent, makePublic: boolean) {
+  async function persistWebsiteContent(
+    nextContent: SiteContent,
+    makePublic: boolean,
+    operation: WebsiteContentVersion['operation'] = makePublic ? 'publish' : 'save_draft',
+  ) {
     if (!supabase || !user) throw new Error('The public website service is not available.')
-    const payload = {
-      institution_id: user.institutionId,
-      category: 'website',
-      setting_key: 'public_site',
-      setting_value: nextContent,
-      is_public: makePublic,
-      updated_by: user.id,
-    }
-    if (recordId) {
-      const { error } = await supabase.from('institution_settings').update(payload).eq('id', recordId)
-      if (error) throw error
-    } else {
-      const { data, error } = await supabase.from('institution_settings').insert(payload).select('id').single()
-      if (error) throw error
-      setRecordId(String(data.id))
-    }
+    const { data, error } = await supabase.rpc('persist_gidc_website_content', {
+      p_institution_id: user.institutionId,
+      p_content: nextContent,
+      p_make_public: makePublic,
+      p_operation: operation,
+    })
+    if (error) throw error
+    const result = data as { setting_id?: string | null; version?: WebsiteContentVersion } | null
+    if (!result?.version) throw new Error('The website save completed without a version-history confirmation. Refresh the editor before making another change.')
+    setRecordId(result.setting_id || null)
+    setVersions(current => [result.version!, ...current.filter(item => item.id !== result.version!.id)].slice(0, 30))
     setPublished(makePublic)
+  }
+
+  async function restoreWebsiteVersion(version: WebsiteContentVersion) {
+    const label = version.is_public ? 'restore and republish' : 'restore as a private draft'
+    if (!window.confirm('Do you want to ' + label + ' version ' + version.version_number + '? The current content will remain in version history.')) return
+    setSaving(true)
+    setStatusMessage('')
+    try {
+      await persistWebsiteContent(version.snapshot, version.is_public, 'restore')
+      setContent({ ...emptyContent, ...version.snapshot })
+      setStatusMessage(version.is_public
+        ? 'The selected version has been restored and published as a new version.'
+        : 'The selected version has been restored as a private draft. The current public website remains unchanged.')
+      onToast(version.is_public ? 'Website version restored and published.' : 'Website draft version restored.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The website version could not be restored.'
+      setStatusMessage(message)
+      onToast(message, true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function saveWebsite() {
@@ -632,7 +672,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     <div className="cwm-page">
       <div className="cwm-header">
         <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE CONTROL</span><h1>Website & Public Content</h1><p>Manage information that appears on the college's external website.</p></div>
-        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish'}</button></div>
+        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish' : 'Save draft'}</button></div>
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
       {statusMessage && <div className="cwm-status" role="status"><CheckCircle2 size={16}/>{statusMessage}</div>}
@@ -771,7 +811,27 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           <p className="cwm-help">The public Contact page displays phone and email only when you enter and publish them here. The address field is managed in the Campus section above.</p>
         </AdminSection>
 
-        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish website'}</button></div>
+
+        <AdminSection icon={History} title="Website version history" description="Every saved draft, publication and restoration is recorded with its editor and timestamp. Draft snapshots remain private and do not replace the last published website.">
+          {versions.length === 0 ? <div className="cwm-empty"><History size={25}/><b>No saved versions yet</b><span>The current published website has been captured as the initial version. New saves will appear here.</span></div> : (
+            <div className="cwm-version-list">
+              {versions.map(version => {
+                const changedFields = (Object.keys(emptyContent) as Array<keyof SiteContent>)
+                  .filter(key => JSON.stringify(content[key]) !== JSON.stringify(version.snapshot[key]))
+                return <article className="cwm-version-card" key={version.id}>
+                  <div className="cwm-version-main">
+                    <div className="cwm-version-heading"><b>Version {version.version_number}</b><span className={version.is_public ? 'is-published' : 'is-draft'}>{version.is_public ? 'Published snapshot' : 'Private draft'}</span></div>
+                    <small>{version.operation.replaceAll('_', ' ')} · {new Date(version.created_at).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}</small>
+                    <p>{changedFields.length === 0 ? 'This snapshot matches the content currently open in the editor.' : 'Current editor differs in ' + changedFields.length + ' content area(s): ' + changedFields.slice(0, 4).join(', ') + (changedFields.length > 4 ? ', …' : '') + '.'}</p>
+                  </div>
+                  <button type="button" onClick={() => void restoreWebsiteVersion(version)} disabled={saving || loading}>{version.is_public ? 'Restore & publish' : 'Restore draft'}</button>
+                </article>
+              })}
+            </div>
+          )}
+        </AdminSection>
+
+        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish website' : 'Save draft privately'}</button></div>
       </>}
     </div>
   )
