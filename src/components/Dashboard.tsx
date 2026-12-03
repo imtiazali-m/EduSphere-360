@@ -681,7 +681,6 @@ export function Dashboard({ onToast }: Props) {
   }, [activeNavigationTab.groupKey,activeNavigationTab.itemKey])
 
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
-  const visibleGroups = useMemo(() => roleNavigationGroups(user!.role), [user?.role])
   const visibleSections = useMemo(() => {
     const sections = roleNavigationSections(user!.role,stage7CareAreas)
     if (!user?.customAccessConfigured || user.role === 'owner') return sections
@@ -720,7 +719,8 @@ export function Dashboard({ onToast }: Props) {
   const [recordSearchLoading, setRecordSearchLoading] = useState(false)
   useEffect(() => {
     const rawQuery = searchText.trim()
-    if (!supabase || rawQuery.length < 2) {
+    const searchClient = supabase
+    if (!searchClient || rawQuery.length < 2) {
       setRecordSearchResults([])
       setRecordSearchLoading(false)
       return
@@ -775,7 +775,7 @@ export function Dashboard({ onToast }: Props) {
         const institutionId = user!.institutionId
         if (searchPermissions.has('students')) {
           jobs.push(addRows(
-            supabase.from('students').select('id,full_name,admission_no,fr_number,class_name,section_name,application_status')
+            searchClient.from('students').select('id,full_name,admission_no,fr_number,class_name,section_name,application_status')
               .eq('institution_id', institutionId)
               .or(`full_name.ilike.${pattern},admission_no.ilike.${pattern},fr_number.ilike.${pattern},father_name.ilike.${pattern},guardian_name.ilike.${pattern}`)
               .limit(6),
@@ -785,7 +785,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (user!.role === 'owner' || user!.role === 'admin') {
           jobs.push(addRows(
-            supabase.from('admission_enquiries').select('id,enquiry_no,student_name,class_applied_for,guardian_name,guardian_phone,status')
+            searchClient.from('admission_enquiries').select('id,enquiry_no,student_name,class_applied_for,guardian_name,guardian_phone,status')
               .eq('institution_id', institutionId)
               .or(`enquiry_no.ilike.${pattern},student_name.ilike.${pattern},class_applied_for.ilike.${pattern},guardian_name.ilike.${pattern},guardian_phone.ilike.${pattern}`)
               .limit(5),
@@ -796,7 +796,7 @@ export function Dashboard({ onToast }: Props) {
         if (searchPermissions.has('academic_setup') || searchPermissions.has('programs')) {
           const classRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:classes' : 'academic:classes-sections'
           jobs.push(addRows(
-            supabase.from('classes').select('id,name,code,section,grade_level,is_active')
+            searchClient.from('classes').select('id,name,code,section,grade_level,is_active')
               .eq('institution_id', institutionId)
               .or(`name.ilike.${pattern},code.ilike.${pattern},section.ilike.${pattern},grade_level.ilike.${pattern}`)
               .limit(5),
@@ -807,7 +807,7 @@ export function Dashboard({ onToast }: Props) {
         if (searchPermissions.has('academic_setup') || searchPermissions.has('subjects')) {
           const subjectRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:subjects' : 'academic:subjects-courses'
           jobs.push(addRows(
-            supabase.from('subjects').select('id,name,subject_code,department,status')
+            searchClient.from('subjects').select('id,name,subject_code,department,status')
               .eq('institution_id', institutionId)
               .or(`name.ilike.${pattern},subject_code.ilike.${pattern},department.ilike.${pattern}`)
               .limit(5),
@@ -818,7 +818,7 @@ export function Dashboard({ onToast }: Props) {
         if (searchPermissions.has('academic_setup') || searchPermissions.has('programs')) {
           const sessionRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:academic_sessions' : 'academic:academic-sessions'
           jobs.push(addRows(
-            supabase.from('academic_sessions').select('id,session_name,name,code,status,is_current')
+            searchClient.from('academic_sessions').select('id,session_name,name,code,status,is_current')
               .eq('institution_id', institutionId)
               .or(`session_name.ilike.${pattern},name.ilike.${pattern},code.ilike.${pattern}`)
               .limit(4),
@@ -828,7 +828,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('employees') || searchPermissions.has('hr') || searchPermissions.has('payroll')) {
           jobs.push(addRows(
-            supabase.from('teachers').select('id,full_name,employee_no,department,subject')
+            searchClient.from('teachers').select('id,full_name,employee_no,department,subject')
               .eq('institution_id', institutionId)
               .or(`full_name.ilike.${pattern},employee_no.ilike.${pattern},department.ilike.${pattern},email.ilike.${pattern},phone.ilike.${pattern}`)
               .limit(6),
@@ -838,7 +838,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('fees')) {
           jobs.push(addRows(
-            supabase.from('fee_invoices').select('id,invoice_no,invoice_number,student_name,admission_no,fee_title,status')
+            searchClient.from('fee_invoices').select('id,invoice_no,invoice_number,student_name,admission_no,fee_title,status')
               .eq('institution_id', institutionId)
               .or(`invoice_no.ilike.${pattern},invoice_number.ilike.${pattern},student_name.ilike.${pattern},admission_no.ilike.${pattern},fee_title.ilike.${pattern}`)
               .limit(6),
@@ -848,7 +848,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('fees')) {
           jobs.push(addRows(
-            supabase.from('fee_payments').select('id,receipt_number,receipt_no,payment_reference,amount,payment_date,payment_method,status')
+            searchClient.from('fee_payments').select('id,receipt_number,receipt_no,payment_reference,amount,payment_date,payment_method,status')
               .eq('institution_id', institutionId)
               .or(`receipt_number.ilike.${pattern},receipt_no.ilike.${pattern},payment_reference.ilike.${pattern},payment_method.ilike.${pattern}`)
               .limit(5),
@@ -858,7 +858,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('examinations')) {
           jobs.push(addRows(
-            supabase.from('exams').select('id,title,class_name,subject,exam_date,status')
+            searchClient.from('exams').select('id,title,class_name,subject,exam_date,status')
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},class_name.ilike.${pattern},subject.ilike.${pattern}`)
               .limit(6),
@@ -868,7 +868,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('examinations')) {
           jobs.push(addRows(
-            supabase.from('exam_results').select('id,student_name,exam_title,subject,grade,result_status,approval_status')
+            searchClient.from('exam_results').select('id,student_name,exam_title,subject,grade,result_status,approval_status')
               .eq('institution_id', institutionId)
               .or(`student_name.ilike.${pattern},exam_title.ilike.${pattern},subject.ilike.${pattern},grade.ilike.${pattern}`)
               .limit(5),
@@ -878,7 +878,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('announcements')) {
           jobs.push(addRows(
-            supabase.from('announcements').select('id,title,audience,published_at')
+            searchClient.from('announcements').select('id,title,audience,published_at')
               .eq('institution_id', institutionId)
               .ilike('title', pattern)
               .limit(6),
@@ -888,7 +888,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('assignments')) {
           jobs.push(addRows(
-            supabase.from('assignments').select('id,title,class_name,subject,due_date,status')
+            searchClient.from('assignments').select('id,title,class_name,subject,due_date,status')
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},class_name.ilike.${pattern},subject.ilike.${pattern}`)
               .limit(6),
@@ -898,7 +898,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('certificates') || searchPermissions.has('students')) {
           jobs.push(addRows(
-            supabase.from('student_documents').select('id,title,file_name,document_type,verification_status')
+            searchClient.from('student_documents').select('id,title,file_name,document_type,verification_status')
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},file_name.ilike.${pattern},document_type.ilike.${pattern}`)
               .limit(5),
@@ -908,7 +908,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('employees') || searchPermissions.has('certificates')) {
           jobs.push(addRows(
-            supabase.from('staff_documents').select('id,title,file_name,document_type,status')
+            searchClient.from('staff_documents').select('id,title,file_name,document_type,status')
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},file_name.ilike.${pattern},document_type.ilike.${pattern}`)
               .limit(5),
@@ -918,7 +918,7 @@ export function Dashboard({ onToast }: Props) {
         }
         if (searchPermissions.has('academic_setup') || searchPermissions.has('subjects')) {
           jobs.push(addRows(
-            supabase.from('study_materials').select('id,title,file_name,material_type,visibility')
+            searchClient.from('study_materials').select('id,title,file_name,material_type,visibility')
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},file_name.ilike.${pattern},material_type.ilike.${pattern}`)
               .limit(5),
