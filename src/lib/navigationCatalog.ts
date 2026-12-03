@@ -6,10 +6,10 @@ export interface NavigationCatalogGroup { key:string; label:string; icon:string;
 const nestedAdministrationGroups=new Set(['institution-config','academic-sessions','classes-sections','subjects'])
 const nestedAcademicGroups=new Set(['curriculum','timetable','teaching'])
 const navigationMenuOrder=[
-  'dashboard','administration','academic-management','people-hr','attendance','behaviour',
-  'question-bank','examinations','class-tests','library','certificates','fees','receivables',
-  'payments','receipts','accounts-finance','reconciliation','communication','transport',
-  'inventory','facilities','visitors','reports','ai','backup',
+  'dashboard','administration','backup','people-hr','academic-management','attendance','behaviour',
+  'question-bank','examinations','class-tests','fees','receivables','payments','receipts',
+  'accounts-finance','reconciliation','communication','library','transport','facilities',
+  'visitors','inventory','certificates','reports','ai',
 ]
 const navigationMenuRank=new Map(navigationMenuOrder.map((key,index)=>[key,index] as const))
 export const navigationCatalog:NavigationCatalogGroup[]=institutionalMenu
@@ -136,7 +136,7 @@ export const navigationSectionDefinitions:NavigationSectionDefinition[]=[
   {key:'dashboard',label:'Dashboard',icon:'LayoutDashboard',groupKeys:['dashboard']},
   {key:'administration',label:'Administration & Governance',icon:'Building2',groupKeys:['administration','backup']},
   {key:'people',label:'Admissions & People',icon:'Users',groupKeys:['people-hr']},
-  {key:'academics',label:'Academics & Learning',icon:'GraduationCap',groupKeys:['academic-management','curriculum','timetable','teaching']},
+  {key:'academics',label:'Academics & Learning',icon:'GraduationCap',groupKeys:['academic-management']},
   {key:'attendance',label:'Attendance & Student Wellbeing',icon:'CalendarCheck',groupKeys:['attendance','behaviour']},
   {key:'assessment',label:'Examinations & Assessment',icon:'ClipboardCheck',groupKeys:['question-bank','examinations','class-tests']},
   {key:'finance',label:'Finance & Accounts',icon:'Calculator',groupKeys:['fees','receivables','payments','receipts','accounts-finance','reconciliation']},
