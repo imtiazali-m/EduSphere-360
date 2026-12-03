@@ -84,7 +84,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       window.setTimeout(() => {
-        void getCloudUserContext(session.user.id).then(setUser).catch(() => setUser(null))
+        void getCloudUserContext(session.user.id)
+          .then(setUser)
+          .catch(async () => {
+            // An authenticated identity without an active institutional membership
+            // must not retain an application session with an unknown access state.
+            await supabase?.auth.signOut()
+            setUser(null)
+          })
       }, 0)
     })
     return () => listener.subscription.unsubscribe()
@@ -97,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signIn(email: string, password: string, expectedRole?: AppRole | 'employee' | 'owner_admin', _rememberMe = true) {
     requireOnlineConfiguration()
-    const signedIn = await cloudSignIn(email, password)
+    const signedIn = await cloudSignIn(email, password, _rememberMe)
     const roleMatches = !expectedRole || (
       expectedRole === 'owner_admin' ? signedIn.role === 'owner' || signedIn.role === 'admin'
         : expectedRole === 'employee' ? ['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)
