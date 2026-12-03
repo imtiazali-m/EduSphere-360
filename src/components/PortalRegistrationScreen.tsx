@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   ArrowLeft, ArrowRight, CheckCircle2, FileText, GraduationCap, KeyRound,
-  LockKeyhole, Mail, ShieldCheck, UploadCloud, Users,
+  LockKeyhole, ShieldCheck, UploadCloud, Users,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
