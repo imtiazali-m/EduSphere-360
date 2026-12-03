@@ -114,3 +114,6 @@ No new production migration, grant, RLS policy, Storage setting, secret or Edge 
 - [PR #110](https://github.com/imtiazali-m/EduSphere-360/pull/110) proposes `20261204121000_harden_attendance_registers_and_student_identity.sql`, adding students.fr_number/father_name, section-aware register uniqueness, attendance correction trigger and revised register RPCs. Read-only preflight found no duplicates under the proposed register unique scope; `students.fr_number` does not yet exist in live DB. Test on non-production and inspect existing correction/device review flows before approval.
 - The applied portal-related migration source is on [PR #109](https://github.com/imtiazali-m/EduSphere-360/pull/109); reconcile its three migrations with the five live applied entries and the main claim migration version discrepancy.
 - PR #102 remains the detailed read-only backend audit. Do not run DDL directly from any draft PR.
+### Detailed schema inventory
+
+The current public application schema inventory is committed at `docs/GIDC_PUBLIC_SCHEMA_INVENTORY_2026-12-04.md`. It covers all 174 public tables, every column's SQL type/nullability, primary keys, declared unique constraints and foreign-key column mappings. It is metadata-only and contains no row-level records. Supabase-managed schemas are listed separately as platform-owned and are not application migration targets.
