@@ -156,6 +156,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
         window.clearTimeout(timeoutId)
         if (live) {
           setLoading(false)
+          activeController = null
           setLoadError('The public content service is not connected.')
         }
         return
@@ -234,7 +235,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
       }
     }
     const refresh = () => {
-      if (document.visibilityState === 'visible') void loadPublicContent(false)
+      if (!activeController && document.visibilityState === 'visible') void loadPublicContent(false)
     }
     void loadPublicContent(true)
     window.addEventListener('focus', refresh)
@@ -346,7 +347,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
     <div className="gidc-public-site" style={{ '--gidc-accent': content.accentColor || '#176342' } as CSSProperties}>
       {header}
       <main>
-        {loadError && <div className="gidc-public-shell"><p className="gidc-public-error" role="status">{loadError}</p></div>}
+        {loadError && <div className="gidc-public-shell gidc-public-error-row"><p className="gidc-public-error" role="status">{loadError}</p><button type="button" onClick={() => setLoadAttempt(value => value + 1)}>Retry</button></div>}
         {page === 'home' && (
           <>
             <section className="gidc-public-hero">
