@@ -361,6 +361,16 @@ Deno.serve(async (request: Request) => {
     if (!/^[0-9a-f-]{36}$/i.test(institutionId)) return reply(request, { error: "Select a valid institution." }, 400);
     const role = await requireAdmin(admin, user, institutionId);
 
+    if (action === "list_guardians") {
+      const { data, error } = await admin.from("parent_guardians")
+        .select("id,full_name,email,phone,relationship")
+        .eq("institution_id", institutionId)
+        .order("full_name", { ascending: true })
+        .limit(500);
+      if (error) throw error;
+      return reply(request, { guardians: data ?? [] });
+    }
+
     if (action === "get_settings") {
       const { data, error } = await admin.from("portal_registration_settings").select("*").eq("institution_id", institutionId).maybeSingle();
       if (error) throw error;
