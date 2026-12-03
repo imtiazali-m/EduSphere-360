@@ -45,7 +45,7 @@ Only the Supabase publishable key belongs in the browser build. Never expose a S
 
 ## Database safety
 
-The connected Supabase project was inspected read-only during Stage 1 and reported active/healthy. Its remote migration history contained six entries. The local repository contains additional historical SQL files; do not blindly replay them or push all migrations. Reconcile the schema baseline and migration lineage before any schema deployment.
+The connected Supabase project was inspected read-only on 3 December 2026 and reported `ACTIVE_HEALTHY`. Its remote migration history contained 98 entries at that time, including the creator-owned deletion controls and the GIDC Google Classroom OAuth connection migration. A read-only RLS metadata audit found all 168 public base tables had RLS enabled; 145 had a DELETE or ALL policy, while 23 had neither. Several of those 23 are intentionally immutable history, event, assessment, membership, payroll or security records. This metadata check does not prove that every UI action is complete. The local repository contains migration files that must be reconciled with the actual remote baseline; do not blindly replay migrations or push all SQL files.
 
 ## Stage 1 verification boundary
 
