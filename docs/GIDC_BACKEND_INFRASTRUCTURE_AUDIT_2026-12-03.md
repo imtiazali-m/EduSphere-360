@@ -1,6 +1,6 @@
 # GIDC 360 — Backend, Database, Storage, Security & Infrastructure Audit
 
-**Audit date:** 3 December 2026  
+**Audit date:** 4 December 2026 (refreshed live baseline)  
 **Target website:** https://gidcbadin.pages.dev  
 **Supabase project ID:** `osqhgsqrqhollxxtwrgy`  
 **Repository:** `imtiazali-m/EduSphere-360`  
@@ -9,9 +9,9 @@
 
 ## Executive status
 
-The connected Supabase project is active and healthy. The database already contains a broad institutional schema, RLS policies, scoped Storage policies, audit triggers, transactional workflow functions and several active Edge Functions. The current repository also has a successful GIDC Cloudflare production release workflow.
+The connected Supabase project is active and healthy. The live schema has grown since the December 3 baseline and now includes current portal-access and website-content workflows. The current evidence is a **read-only refresh plus proposed remediation**, not a declaration that every production acceptance test has passed.
 
-This is an **audit and remediation-plan PR only**. It intentionally makes no production database changes. Production DDL, privilege changes, bucket-policy changes and data cleanup are withheld until migration drift is reconciled and the proposed access changes can be tested against a non-production environment and real role-scoped API sessions.
+No production DDL, grants, policy changes, bucket settings or record cleanup were performed. Production hardening remains gated by migration reconciliation, a verified database-and-object backup, non-production tests and real role-scoped API tests. A Supabase development branch was not created: the connected organization quoted **$0.01344/hour** for a branch. The user’s zero-budget constraint was preserved.
 
 ### Release verification
 
@@ -50,19 +50,19 @@ The live catalog reports:
 
 | Area | Observed count |
 |---|---:|
-| Application tables in `public` | 168 |
-| Foreign-key constraints in `public` | 630 |
-| Indexes in `public` | 671 |
-| Public RLS policies | 782 |
+| Application tables in `public` | 174 |
+| Foreign-key constraints in `public` | 651 |
+| Indexes in `public` | 686 |
+| Public RLS policies | 788 |
 | Public triggers | 50 |
-| Public functions | 104 |
-| SECURITY DEFINER public functions | 65 |
+| Public functions | 108 |
+| SECURITY DEFINER public functions | 69 |
 | Public views | 0 |
 | Public materialized views | 0 |
 | Public tables with RLS disabled | 0 |
-| RLS-enabled public tables without a policy | 1 |
+| RLS-enabled public tables without a policy | 2 |
 
-The RLS-enabled table without a policy is `public.platform_setup_control`. Its present no-policy state denies client access; do not add a permissive policy without inspecting its bootstrap-control purpose.
+The two RLS-enabled tables without public policies are `public.platform_setup_control` and `public.portal_access_rate_limits`. Direct table privileges for both `anon` and `authenticated` are absent. This is a deny-by-default, service-only configuration; do not add client policies unless an audited application requirement demonstrates they are needed.
 
 The database includes existing structures for:
 - Institution profiles, campuses, departments, classes, subjects, sessions and institutional settings.
@@ -78,14 +78,16 @@ The catalog also reports 27 tables in `auth`, 10 in `storage`, 10 in `realtime`,
 
 ## 3. Data integrity and historical records
 
-A read-only aggregate inspection found:
-- 4 student rows, with no missing admission numbers.
-- 0 duplicate institution-scoped admission-number groups.
-- 0 duplicate student/guardian links in the inspected guardian-link table.
-- 3 invoices and 1 fee-payment row.
-- 0 duplicate receipt-number groups in the inspected payment records.
-- 4 attendance rows and 0 duplicate student/date/period/register groups in the inspected records.
-- 1 examination-result row and 0 duplicate exam/student/subject groups.
+A refreshed read-only aggregate inspection found:
+- 4 student rows; 0 missing admission numbers and 0 duplicate institution/admission-number groups.
+- 0 `student_guardians` rows and 0 duplicate/orphan guardian links; 0 `guardian_students` rows and 0 orphan links.
+- 3 fee invoices and 1 fee-payment row; 0 orphan invoice/payment references and 0 duplicate receipt groups.
+- 1 fee-payment allocation; 0 orphan payment/invoice references.
+- 4 attendance rows; 0 orphan student references.
+- 0 exams and 1 examination-result row; 0 orphan student references.
+- 1 student placement; 0 orphan student/class references.
+- 0 student documents and 0 staff documents; no orphan document references.
+- 0 portal access requests, invitations or portal audit events.
 
 These are current small-sample checks, not a forecast or proof of high-concurrency correctness.
 
@@ -103,42 +105,40 @@ Student, staff, attendance, exam and finance history tables and audit triggers a
 
 ## 4. Migration source-of-truth discrepancy — high priority
 
-The Supabase migration listing reports 100 applied migration versions. The `main` repository tree contains 102 SQL files in `supabase/migrations`.
+The refreshed Supabase ledger reports **105 applied migrations**. The current `main` tree contains **103 SQL files** in `supabase/migrations`: 92 timestamped files and 11 legacy numbered files. Matching by both the exact 14-digit version prefix and normalized migration name yields:
 
-A filename-prefix comparison found:
-- 20 applied migration identifiers with no exact matching 14-character SQL filename prefix.
-- 22 repository migration files with no exact matching applied version, including legacy numeric-named migration files.
+- 80 matches by exact version prefix.
+- 11 additional matches by normalized migration name (including historical version/name changes).
+- 14 remote-applied migrations with no matching source file on `main`.
+- 1 timestamped file in `main` with no matching remote version/name: `20261115060000_attendance_device_event_review_approval.sql`.
 
-This comparison can produce false positives where files were renamed, consolidated, archived or applied using a different version identifier. It is not proof that 22 migrations are pending or that 20 database changes are missing from source control. It is a source-of-truth discrepancy that must be reconciled before future production DDL.
+This is a source-of-truth gap, **not evidence that 14 migrations should be re-applied**. Several missing source files exist on active workstream branches: three website-content migrations are on `feat/gidc-public-website-portal`; `student_guardian_portal_access` is on `auth-family-portal` with a different timestamp; and `claim_verified_portal_access` is present by name but its local version differs from the remote ledger. The 10 earlier November 14 migrations were not located in `main` or the current workstream branches inspected. Their original SQL source or commit history must be recovered before claiming source completeness. The local-only attendance-device review migration must be compared to live function/trigger definitions; it must not be applied merely to close a filename gap.
 
 **Required resolution:**
-1. Export the complete migration ledger and repository migration directory.
-2. Map each applied version to its original SQL file or documented consolidation/rename.
-3. Identify unapplied migrations separately from historical files that were intentionally superseded.
-4. Reconstruct a clean database from the canonical repository migration sequence in an isolated non-production project/branch.
-5. Compare resulting schema, constraints, policies, functions and triggers with production.
-6. Only then approve a production migration plan with an explicit recovery procedure.
+1. Recover each remote-only migration’s exact SQL from its original branch/commit or authoritative deployed migration record.
+2. Record version-to-file mapping, exact content hashes, applied timestamp and owning PR for all 105 entries.
+3. Explicitly mark legacy numeric files as historical source material, not deployable migrations.
+4. Compare the local-only attendance-review file with current live objects and document whether it was superseded, applied under another version or remains genuinely unapplied.
+5. Reconstruct a clean database only in a non-production environment; compare schema, constraints, policies, functions and triggers to production.
+6. Obtain a safe test environment and backup/restore proof before proposing production DDL.
 
 No production migration was run as part of this audit.
 
 ## 5. RLS and database security
 
 Observed:
-- All 168 public application tables have RLS enabled.
-- No public table has RLS disabled.
-- Anonymous public policies are limited to active public faculty profiles, public announcements, public website settings and a deny-all Google Classroom OAuth state policy.
-- Anonymous table-level SELECT privileges are absent for `students`, `fee_invoices`, `fee_payments` and `announcements`. A direct anonymous query for student records was rejected by PostgreSQL with a table-permission error.
-- There are no SECURITY DEFINER public functions executable by `anon`.
-- 45 SECURITY DEFINER functions are executable by `authenticated`. A source-body heuristic found authentication, membership, role, permission or equivalent guards in all 45. This is a preliminary screen, not a substitute for function-by-function authorization tests.
-- All inspected SECURITY DEFINER public functions have a fixed `search_path`.
+- All 174 public application tables have RLS enabled; none has RLS disabled.
+- 788 public RLS policies are present. Two tables without client policies are `platform_setup_control` and `portal_access_rate_limits`; both deny table privileges to `anon` and `authenticated`.
+- Anonymous policies are limited to specifically published GIDC faculty, announcements and site settings, plus a deny policy for Google Classroom OAuth state.
+- 46 SECURITY DEFINER functions are executable by `authenticated`; none are executable by `anon`. The current database query found no SECURITY DEFINER function without a fixed `search_path` and no weak candidates under a source-body heuristic. This is static screening, not function-by-function negative authorization testing.
 
-Supabase's issue checks reported no critical findings. Warnings include:
-- Leaked-password protection is disabled.
-- 26 RLS policies have an auth/current-setting initialization-plan warning.
-- 39 table/action pairs have multiple permissive policies.
-- 307 foreign keys lack a covering index.
-- 136 indexes are currently reported unused.
-- The `platform_setup_control` table has RLS enabled with no policy.
+Supabase issue checks currently report no critical findings. Warning findings include:
+- Leaked-password protection is disabled (one Auth setting).
+- 27 RLS initialization-plan warnings.
+- 39 table/action pairs with multiple permissive policies.
+- 46 authenticated-executable SECURITY DEFINER functions.
+
+Do not blindly combine permissive policies or change function grants: many policies intentionally combine owner/admin and creator/self access, and all RPCs need a per-function contract review. The earlier baseline’s 307 unindexed-FK count and 136 unused-index count are not reasserted here because the refreshed advisor response did not provide verified counts for those items.
 
 Do not blindly remove overlapping policies or unused indexes. Some are intentional alternate-role or creator/admin access paths, and a fresh/low-volume database can make useful indexes appear unused. Review actual query plans and policy semantics before optimization. Enable leaked-password protection in the Supabase Auth dashboard after reviewing sign-in impact and notifying administrators.
 
@@ -175,17 +175,18 @@ No public read grants were changed in production by this PR.
 
 ## 7. Storage
 
-Five buckets exist:
+Six buckets exist:
 
 | Bucket | Visibility | Limit | MIME allowlist |
 |---|---|---:|---|
 | `institution-files` | Private | 10 MB | Present |
 | `staff-files` | Private | 10 MB | Present |
 | `student-files` | Private | 10 MB | Present |
-| `attendance-private` | Private | 10 MB | Present |
+| `attendance-private` | Private | 10 MB | PDF/JPEG/PNG |
+| `portal-registration-private` | Private | 8 MiB | PDF/JPEG/PNG |
 | `gidc-public-media` | Public | No configured limit | None configured |
 
-18 policies exist on `storage.objects`. The four private buckets use authenticated, institution/path/user-scoped policies. Student file reads include a guardian/student visibility branch; staff files have self/admin branches; attendance support documents are scoped to linked student/guardian or employee records. The public-media bucket has anonymous read access, while upload/update/delete operations are restricted to active GIDC owner/admin membership and institution-scoped object paths.
+20 policies exist on `storage.objects`. The five private buckets use authenticated, institution/path/user-scoped policies. The private `portal-registration-private` bucket is limited to PDF/JPEG/PNG and 8 MiB; the other four private buckets have 10 MiB limits with per-bucket MIME allowlists. Student file reads include a guardian/student visibility branch; staff files have self/admin branches; attendance support documents are scoped to linked student/guardian or employee records. The public-media bucket has anonymous read access, while upload/update/delete operations are restricted to active GIDC owner/admin membership and institution-scoped object paths.
 
 **Storage remediation:**
 - Set a defensible maximum object size and MIME allowlist for `gidc-public-media`.
@@ -195,7 +196,7 @@ Five buckets exist:
 - Record uploader, owner, purpose, MIME type, size, original filename and object path in metadata.
 - Test replacement and deletion paths, including orphan cleanup and failure recovery.
 
-Current Storage usage at audit time: 19 objects and approximately 7.44 MB of object bytes. This is a small baseline, not a growth trend.
+Current Storage usage at audit time: 19 objects and approximately 7.44 MB of object bytes. The 16 objects in `gidc-public-media` and 3 in `institution-files` were JPEGs in the inspected metadata; the public website uploader accepts image/* in the client, while the ZIP importer filters JPG/PNG/WebP. The bucket still needs server-enforced MIME/size restrictions aligned with every uploader. This is a small baseline, not a growth trend.
 
 ## 8. Backend services and auditability
 
@@ -215,10 +216,11 @@ Do not move service-role credentials into the browser. Keep Supabase service cre
 
 ## 9. Edge Functions
 
-Eight Edge Functions were listed as ACTIVE:
+Nine Edge Functions were listed as ACTIVE:
 
 | Function | Version | JWT gateway verification |
 |---|---:|---|
+| `portal-access` | 3 | Enabled |
 | `online-session-control` | 5 | Enabled |
 | `create-user` | 13 | Enabled |
 | `ai-assistant` | 12 | Enabled |
@@ -234,13 +236,15 @@ A disabled JWT gateway check is not proof of an unauthenticated endpoint, but it
 - `google-classroom-oauth`: verifies a Bearer token with Supabase Auth; checks active owner/admin institution membership; creates high-entropy state, nonce and PKCE verifier; stores the state hash with a 10-minute expiry; and rejects missing/invalid credentials. The callback's complete token-persistence flow still needs a separate review.
 - `attendance-device-webhook`: requires a valid device UUID and a timestamp inside a five-minute window; verifies an HMAC signature over the timestamp and raw request body; limits payload size; rejects sensitive biometric/credential keys; and treats a unique-event conflict as a duplicate.
 
-These are deployed-source inspections, not live negative-request penetration tests. Required next tests include missing/invalid/expired credentials, wrong institution/role, replayed OAuth state, invalid/old device signatures, duplicate device events and oversized/malformed payloads. Compare the deployed source hash and behavior with the version-controlled source before each future Edge Function release.
+The deployed `portal-access` version 3 source was retrieved and compared byte-for-byte with `supabase/functions/portal-access/index.ts` on the `auth-family-portal` branch; the content matches. The directory is not yet present on `main`, so that branch must be merged/reconciled before a future release that expects portal code from `main`.
+
+These are deployed-source inspections, not live negative-request penetration tests. Required next tests include missing/invalid/expired credentials, wrong institution/role, replayed OAuth state, invalid/old device signatures, duplicate device events and oversized/malformed payloads. Compare deployed source hashes and behavior with version-controlled source before each future Edge Function release.
 
 ## 10. Backup, recovery and retention
 
 The Supabase organization is on the Free plan. Official Supabase plan documentation states that Free projects do not include automatic daily database backups or Point-in-Time Recovery. Therefore **automatic backups and PITR are not verified as available** for this project.
 
-Observed current database size is approximately 30.8 MB (about 29.3 MiB); storage object bytes are approximately 7.44 MB. Supabase's Free plan includes a 500 MB database size quota and 1 GB file storage quota per project, subject to the currently published plan terms.
+Observed current database size is approximately 31.18 MB (about 29.7 MiB); storage object bytes are approximately 7.44 MB (about 7.1 MiB). Supabase's Free plan includes a 500 MB database size quota and 1 GB file storage quota per project, subject to the currently published plan terms.
 
 **Backup requirement before production launch:**
 1. Establish a scheduled, encrypted logical database export using the supported Supabase CLI workflow.
@@ -321,9 +325,26 @@ Not independently verified through connected tools:
 - No database table, row, constraint, policy, grant, function, trigger, bucket or Storage object was modified.
 - No production migration was applied.
 - No secret or service-role key was read or printed.
-- No database/Storage backup was created or restored.
-- No authenticated production JWT role matrix was executed.
-- No load test was run.
+- No database/Storage backup was created or restored; no verified restore test exists.
+- No authenticated production JWT role matrix or live HTTP/PostgREST smoke-test suite was executed.
+- No safe non-production test branch was created because the quoted branch price is $0.01344/hour.
+- No synthetic 2,000-admission load test was run.
+- Leaked-password protection could not be changed through the available connected tools; it requires an authorised Auth dashboard setting change.
 - No claim is made that every API endpoint or every app role is 100% verified.
 
-These are intentionally separate acceptance gates, not completed deliverables.
+These are remaining acceptance gates, not completed deliverables.
+
+
+## 16. 4 December 2026 live refresh and supplemental checks
+
+The counts above have been refreshed against the live project as of 4 December 2026. In addition to the checks in sections 3, 5 and 9:
+
+- `platform_setup_control` and `portal_access_rate_limits` both have RLS enabled, no client policies and no SELECT/INSERT privileges for `anon` or `authenticated`. This is a deny-by-default service-only posture; do not add browser access.
+- The current source sample confirms zero orphan student, guardian, invoice, payment, allocation, attendance, examination-result, student-placement, student-document and staff-document relationships in the inspected rows.
+- Current live row counts remain small: 4 students, 4 attendance rows, 3 invoices, 1 payment, 1 fee allocation, 1 exam result and 1 placement. These counts are not representative of annual growth or multi-user concurrency.
+- The `portal-access` Edge Function is ACTIVE version 3 with gateway JWT verification enabled. Its deployed source matches the file on branch `auth-family-portal`; the file is not yet on `main`.
+- A Supabase development branch was quoted at $0.01344/hour. It was not created because the user's budget requirement is zero. No alternative free branch was verified.
+
+### Current acceptance gates
+
+The database is healthy, key existing unique constraints remain in place, no sampled orphan/duplicate issues were found, and the public/private anonymous access split behaved as expected in SQL role simulation. That is meaningful progress, but **not 100% acceptance**. The production launch gate remains blocked on verified off-site DB + Storage backup/restore, migration source recovery, real HTTP and seven-role CRUD tests, `gidc-public-media` server-side size/MIME restrictions, Auth leaked-password protection, and a non-production capacity test.
