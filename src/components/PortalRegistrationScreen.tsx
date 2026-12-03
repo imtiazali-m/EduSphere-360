@@ -432,7 +432,14 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
                   {["pending_management_review","correction_requested","documents_required"].includes(request.request_status) && (
                     <div className="es-portal-upload-row">
                       <label className="es-auth-field"><span>Document type</span>
-                        <div className="es-auth-input"><input value={documentTypes[request.id] ?? ""} placeholder="e.g. B-Form / ID" onChange={e => setDocumentTypes(old => ({...old,[request.id]:e.target.value}))} /></div>
+                        <div className="es-auth-input">
+                          {Array.isArray(request.request_details?.required_documents) && (request.request_details?.required_documents as string[]).length > 0
+                            ? <select required value={documentTypes[request.id] ?? ""} onChange={e => setDocumentTypes(old => ({...old,[request.id]:e.target.value}))}>
+                                <option value="">Choose required document…</option>
+                                {(request.request_details?.required_documents as string[]).map(type => <option key={type} value={type}>{type}</option>)}
+                              </select>
+                            : <input value={documentTypes[request.id] ?? ""} placeholder="e.g. B-Form / ID" onChange={e => setDocumentTypes(old => ({...old,[request.id]:e.target.value}))} />}
+                        </div>
                       </label>
                       <label className="es-portal-upload-button">
                         <UploadCloud size={16} /> Upload document
@@ -440,6 +447,9 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
                           disabled={busy} onChange={e => void uploadDocument(request.id,e)} />
                       </label>
                     </div>
+                  )}
+                  {Array.isArray(request.request_details?.required_documents) && (request.request_details?.required_documents as string[]).length > 0 && (
+                    <p className="es-portal-required-docs">Required documents: {(request.request_details?.required_documents as string[]).join(", ")}</p>
                   )}
                   {Array.isArray(request.request_details?.documents) && (request.request_details?.documents as unknown[]).length > 0 && (
                     <div className="es-portal-document-list">
