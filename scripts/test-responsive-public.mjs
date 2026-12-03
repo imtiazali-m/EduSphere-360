@@ -139,6 +139,10 @@ async function inspectViewport({name,width,height}) {
       `${name} login form does not display the GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),4,
       `${name} login account-type choices are missing`)
+    assert.equal(await page.locator('.gidc-login-page .es-auth-visual').count(),0,
+      `${name} login should use a centred single-column composition without the right-side visual panel`)
+    assert.ok(await page.locator('.gidc-login-page .es-auth-portal-link').count()===1,
+      `${name} login does not link students and parents to the verified portal request`)
     await assertNoHorizontalOverflow(page,`${name} owner login`)
 
     const roleCases=[
@@ -174,6 +178,12 @@ async function inspectViewport({name,width,height}) {
     await page.getByRole('heading',{name:'Reset your password'}).waitFor({state:'visible'})
     await page.getByRole('button',{name:'Send password-reset link'}).waitFor({state:'visible'})
     await assertNoHorizontalOverflow(page,`${name} password-reset screen`)
+
+    await page.goto(`${baseUrl}/#/portal/register`,{waitUntil:'domcontentloaded'})
+    await page.locator('.portal-page').waitFor({state:'visible'})
+    await page.getByRole('heading',{name:'Connect your account to a college record.'}).waitFor({state:'visible'})
+    await page.getByRole('button',{name:'Create portal sign-in'}).waitFor({state:'visible'})
+    await assertNoHorizontalOverflow(page,`${name} family portal registration`)
 
     assert.deepEqual(pageErrors,[],`${name}: uncaught browser errors: ${pageErrors.join('; ')}`)
     console.log(`PASS ${name} (${width}x${height}): 13 public pages, Events image, mobile navigation, role-based login and responsive overflow`)
