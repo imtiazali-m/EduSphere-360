@@ -477,6 +477,45 @@ Deno.serve(async (request: Request) => {
         if (error) throw error;
         return reply(request, { result: data });
       }
+      if (decision === "unlink_relationship") {
+        if (target.request_type !== "parent" || target.request_status !== "approved" || !target.auth_user_id) {
+          return reply(request, { error: "Only an approved guardian-to-student link can be corrected here." }, 409);
+        }
+        const { error: studentLinkError } = await admin.from("student_guardians").delete()
+          .eq("institution_id", institutionId).eq("student_id", target.student_id)
+          .eq("parent_user_id", target.auth_user_id);
+        if (studentLinkError) throw studentLinkError;
+        if (target.guardian_id) {
+          const { error: contactLinkError } = await admin.from("guardian_students").delete()
+            .eq("institution_id", institutionId).eq("student_id", target.student_id)
+            .eq("guardian_id", target.guardian_id);
+          if (contactLinkError) throw contactLinkError;
+        }
+        const { count, error: remainingError } = await admin.from("student_guardians").select("student_id", { count: "exact", head: true })
+          .eq("institution_id", institutionId).eq("parent_user_id", target.auth_user_id);
+        if (remainingError) throw remainingError;
+        if (!count) {
+          const { error: membershipError } = await admin.from("memberships").update({ status: "suspended" })
+            .eq("institution_id", institutionId).eq("user_id", target.auth_user_id).eq("role", "parent");
+          if (membershipError) throw membershipError;
+        }
+        const { data: corrected, error: correctedError } = await admin.from("portal_access_requests")
+          .update({
+            request_status: "correction_requested",
+            review_notes: notes || "This guardian-to-student link was removed by college management for correction.",
+            reviewed_by: user.id,
+            reviewed_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", requestId).eq("institution_id", institutionId)
+          .select("id,request_status,reviewed_at,review_notes").single();
+        if (correctedError) throw correctedError;
+        await audit(admin, { institution_id: institutionId, actor_user_id: user.id, target_user_id: target.auth_user_id,
+          request_id: requestId, event_key: "portal_access.relationship_unlinked",
+          event_metadata: { student_id: target.student_id, guardian_id: target.guardian_id, remaining_child_links: count ?? 0, notes: notes || null } });
+        return reply(request, { request: corrected, remainingChildLinks: count ?? 0 });
+      }
+
       const decisionMap: Record<string,string> = {
         reject: "rejected", request_correction: "correction_requested",
         mark_duplicate: "duplicate", suspend: "suspended",
