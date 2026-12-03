@@ -126,19 +126,21 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
       supabase.from('classes').select('id,name,section,is_active').eq('institution_id',user.institutionId).eq('is_active',true).limit(500)
      ])
      if(!placementResult.error&&!classResult.error){
-      const classById=new Map((classResult.data??[]).map(row=>[String(row.id),row as RecordRow]))
-      const placementByStudent=new Map<string,RecordRow>()
+      const classById=new Map<string,{name:string|null;section:string|null}>(
+       (classResult.data??[]).map(row=>[String(row.id),{name:row.name,section:row.section}] as const)
+      )
+      const placementByStudent=new Map<string,string>()
       for(const placement of placementResult.data??[]){
        const studentId=String(placement.student_id)
-       if(!placementByStudent.has(studentId))placementByStudent.set(studentId,placement as RecordRow)
+       if(!placementByStudent.has(studentId))placementByStudent.set(studentId,String(placement.class_id))
       }
       rosterStudents=rosterStudents.map(person=>{
-       const placement=placementByStudent.get(person.id)
-       const currentClass=placement?classById.get(String(placement.class_id)):undefined
+       const classId=placementByStudent.get(person.id)
+       const currentClass=classId?classById.get(classId):undefined
        return {
         ...person,
-        class_name:typeof currentClass?.name==='string'?currentClass.name:person.class_name,
-        section_name:typeof currentClass?.section==='string'?currentClass.section:person.section_name
+        class_name:currentClass?.name??person.class_name,
+        section_name:currentClass?.section??person.section_name
        }
       })
      }
