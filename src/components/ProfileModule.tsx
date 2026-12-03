@@ -29,9 +29,17 @@ export function ProfileModule() {
 
   if (loading) return <div className="report-empty">Loading profile…</div>
   if (error) return <div className="report-error" role="alert">{error}</div>
-  if (!rows.length) return <div className="report-empty">{isParent ? 'No child is linked to your account yet.' : 'No student record is linked to your account yet.'} Please contact your institution administrator.</div>
+  if (!rows.length) return <div className="report-empty">
+    {isParent ? 'No child is linked to your account yet.' : 'No student record is linked to your account yet.'}
+    Please contact your institution administrator.
+    {isParent && <button type="button" className="button button-secondary" onClick={() => { window.location.hash = '#/portal-register' }}>Request access to another child</button>}
+  </div>
 
   return <div className="report-profile-grid">
+    {isParent && <div className="report-section report-family-link-action">
+      <header><div><h2>Family access</h2><p>Request another child using a college-issued invitation. New relationships require college approval.</p></div></header>
+      <button type="button" className="button button-secondary" onClick={() => { window.location.hash = '#/portal-register' }}>Link another child</button>
+    </div>}
     {rows.map(row => <section className="report-section" key={row.id}>
       <header><div><h2>{isParent ? `Linked child: ${String(row.full_name ?? '')}` : 'My profile'}</h2><p>Read-only. Ask your institution to correct any detail.</p></div></header>
       <dl>{fields.map(field => <Fragment key={field.key}><dt>{field.label}</dt><dd>{String(row[field.key] ?? '') || '—'}</dd></Fragment>)}</dl>
