@@ -239,16 +239,16 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
         <header><div><h2>Issue portal access code</h2><p>Generate a single-use invitation for a student or parent linked to an existing approved admission.</p></div></header>
         <div className="es-portal-invitation-form">
           <label className="field-label">Existing student record
-            <select className="input-control" value={studentId} onChange={e=>{setStudentId(e.target.value);setInvitation(null);setInvitedEmail("")}}>
+            <select className="input-control" value={studentId} onChange={e=>{const selected=students.find(row=>row.id===e.target.value);setStudentId(e.target.value);setInvitation(null);setInvitedEmail(String(selected?.[requestType==="student"?"email":"guardian_email"]??""))}}>
               <option value="">Select eligible student…</option>
               {eligibleStudents.map(row=><option key={row.id} value={row.id}>{String(row.full_name??"Student")} — {String(row.admission_no??"")} · {String(row.class_name??"")}</option>)}
             </select>
           </label>
           <div className="es-portal-field-grid">
-            <label className="field-label">Portal type<select className="input-control" value={requestType} onChange={e=>{setRequestType(e.target.value as "student"|"parent");setInvitation(null);setInvitedEmail("")}}>
+            <label className="field-label">Portal type<select className="input-control" value={requestType} onChange={e=>{const next=e.target.value as "student"|"parent";setRequestType(next);setInvitation(null);setInvitedEmail(String(selectedStudent?.[next==="student"?"email":"guardian_email"]??""))}}>
               <option value="student">Student</option><option value="parent">Parent / guardian</option>
             </select></label>
-            <label className="field-label">Invite email (optional)<input className="input-control" type="email" value={invitedEmail} onChange={e=>setInvitedEmail(e.target.value)} placeholder={requestType==="student"?"Student email":"Guardian email"}/></label>
+            <label className="field-label">Verified recipient email<input className="input-control" type="email" required value={invitedEmail} onChange={e=>setInvitedEmail(e.target.value)} placeholder={requestType==="student"?"Student email":"Parent / guardian email"}/><small className="field-help">The one-use code is locked to this email address. A parent invitation can be issued to a different verified guardian.</small></label>
           </div>
           {selectedStudent&&<div className="es-portal-selected-student"><b>{String(selectedStudent.full_name??"")}</b><span>{String(selectedStudent.admission_no??"")} · {String(selectedStudent.class_name??"")}</span><small>Admission: {String(selectedStudent.application_status??"")}</small></div>}
           <button type="button" className="button button-primary" disabled={busy||!settings.registration_enabled||
