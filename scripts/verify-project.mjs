@@ -512,10 +512,11 @@ check('All seven roles receive focused, permission-aware workspaces', () => {
   assert.ok(!roleNavigationGroups('exam_officer').some(group => ['employees','students','accounts-finance','payroll'].includes(group.key)))
 })
 
-check('Bulk attendance uses class and section registers without a new Late status', () => {
+check('Bulk attendance uses class and section registers with explicit Late and audited corrections', () => {
   const attendance = read('src/components/AttendanceWorkspace.tsx')
-  assert.ok(attendance.includes('All present') && attendance.includes('All absent') && attendance.includes('All on approved leave') && attendance.includes('sectionName'))
-  assert.ok(!attendance.includes("markAll('late')") && !attendance.includes('>All late</button>'), 'New attendance registers must not offer Late marking')
+  assert.ok(attendance.includes('All present') && attendance.includes('All late') && attendance.includes('All absent') && attendance.includes('All on approved leave') && attendance.includes('sectionName'))
+  assert.ok(attendance.includes("markAll('late')") && attendance.includes("'late','absent'"), 'New attendance registers must offer explicit Late marking')
+  assert.ok(attendance.includes('window.confirm(') && attendance.includes('correctionReasons') && attendance.includes('correction_reason'), 'Bulk saves must confirm and require an audited reason when a saved student mark changes')
   assert.ok(attendance.includes('save_student_attendance_register') && attendance.includes('save_employee_attendance_register') && attendance.includes('Save whole register'), 'Student and employee registers must use their validated atomic save RPCs')
    assert.ok(attendance.includes('shiftHistory') && attendance.includes('is_active:nextActive'), 'Employee shifts must support a retained active/inactive lifecycle')
    assert.ok(attendance.includes('Deactivate') && attendance.includes('Reactivate'), 'Administrators must be able to deactivate and reactivate employee shifts')
@@ -657,6 +658,9 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(dashboardSource.includes('ed360-metric-grid') && dashboardSource.includes('ed360-line-chart') && dashboardSource.includes('ed360-module-panel'), 'Dashboard statistics, academic chart or module overview is missing')
   assert.ok(dashboardSource.includes('ed360-recent-panel') && dashboardSource.includes('ed360-events-panel') && dashboardSource.includes('ed360-quick-stats-panel'), 'Dashboard activity, events or quick statistics panel is missing')
   assert.ok(dashboardSource.includes('id="ed360-workspace-search"') && dashboardSource.includes('Search pages and tools…'), 'Workspace page-and-tool search is missing')
+  assert.ok(dashboardSource.includes('recordSearchResults') && dashboardSource.includes('searchPermissions') && dashboardSource.includes(".eq('institution_id', institutionId)"), 'Global record search must be institution-scoped and permission-aware')
+  assert.ok(dashboardSource.includes('pro-pakistan-clock') && dashboardSource.includes("timeZone: 'Asia/Karachi'"), 'Top bar must show the live Pakistan Standard Time clock')
+  assert.ok(dashboardSource.includes('pro-topbar-page-title') && dashboardSource.includes('Website Updater'), 'Top bar must show the selected page and management website updater')
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
