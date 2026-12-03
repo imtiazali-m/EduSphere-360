@@ -143,15 +143,12 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
             },
           },
         });
-        if (signUpError) {
-          // Supabase may deliberately obscure duplicate-account status. Avoid confirming
-          // whether an email address already belongs to a student or guardian.
-          const identities = data.user?.identities;
-          if (data.user && Array.isArray(identities) && identities.length === 0) {
-            setMessage("For an existing college portal account, sign in with that email and submit this access request from the family portal. Otherwise, check your inbox for an email confirmation.");
-          } else {
-            throw signUpError;
-          }
+        // Supabase intentionally returns an ambiguous response for an existing email.
+        // Do not claim that an email was sent when no confirmation message was issued.
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMessage("For an existing college portal account, sign in with that email and submit this access request from the family portal. Otherwise, use the email confirmation link sent by the college portal.");
+        } else if (signUpError) {
+          throw signUpError;
         } else if (!data.user) {
           throw new Error(GENERIC_FAILURE);
         } else if (data.session) {
@@ -215,7 +212,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
                     <GraduationCap size={17} /> Student
                   </button>
                   <button type="button" className={requestType === "parent" ? "is-active" : ""}
-                    onClick={() => { setRequestType("parent"); if (!user) setApplicantFullName(guardianName); }}>
+                    onClick={() => { setRequestType("parent"); if (!user && !applicantFullName.trim()) setApplicantFullName(""); }}>
                     <Users size={17} /> Parent / guardian
                   </button>
                 </div>
@@ -232,7 +229,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
 
                 <div className="es-portal-section-label"><GraduationCap size={16} /> Existing student record</div>
                 <div className="es-portal-field-grid">
-                  <Field label="Student full name" value={studentFullName} onChange={setStudentFullName}
+                  <Field label="Student full name" value={studentFullName} onChange={value=>{setStudentFullName(value);if(!user&&requestType==="student")setApplicantFullName(value)}}
                     placeholder="As recorded by the college" />
                   <Field label="Official admission number" value={admissionNo} onChange={setAdmissionNo}
                     placeholder="Admission number" />
