@@ -60,7 +60,7 @@ requireText(assessments,/correctionReason\.trim\(\)\.length<10/,'Examination cor
 requireText(assessments,/window\.confirm\(/,'Bulk examination mark saves must require confirmation.')
 requireText(assessments,/correction_reason:draft\.correctionReason\.trim\(\)/,'Examination corrections must send the user-supplied reason.')
 requireText(examCorrectionMigration,/old\.approval_status <> 'draft'[\s\S]*length\(trim\(coalesce\(new\.correction_reason,''\)\)\) < 10/i,'Database must require correction reasons for every submitted-result change.')
-requireText(legacyPaymentMigration,/public\.record_fee_payment\([\s\S]*p_today[\s\S]*canonical/i,'Legacy payment RPC must delegate to the strict canonical payment implementation.')
+requireText(legacyPaymentMigration,/public\.record_fee_payment\([\s\S]*v_today[\s\S]*canonical/i,'Legacy payment RPC must delegate to the strict canonical payment implementation.')
 requireText(legacyPaymentMigration,/bank_name = nullif\(btrim\(p_bank_name\)/,'Legacy payment wrapper must preserve bank metadata.')
 requireText(legacyPaymentMigration,/cheque_number = nullif\(btrim\(p_cheque_number\)/,'Legacy payment wrapper must preserve cheque metadata.')
 requireText(legacyPaymentMigration,/revoke all on function public\.record_fee_payment\(uuid,numeric,text,text,text,text,text\) from public, anon/i,'Legacy payment RPC must not be executable by anonymous/public callers.')
