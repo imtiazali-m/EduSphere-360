@@ -414,6 +414,8 @@ async function connectionStatus(req: Request, body: Record<string, unknown>) {
 
   if (error) throw new HttpError(500, "The Google Classroom connection status could not be read.");
   return jsonResponse(req, {
+    credentialsConfigured: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET),
+    redirectUri: REDIRECT_URI,
     connected: Boolean(data),
     connection: data ? {
       email: data.connected_email,
