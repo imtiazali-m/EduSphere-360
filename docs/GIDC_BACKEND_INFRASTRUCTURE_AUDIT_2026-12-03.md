@@ -366,3 +366,8 @@ The live sample currently contains one fee payment with no external reference an
 The full contract, proposed schema, front-end scope and mandatory concurrency tests are in `docs/finance/GIDC_FEE_PAYMENT_IDEMPOTENCY_REMEDIATION.md`.
 
 **Status:** source and callsite review completed; no duplicates found in current sample; implementation and tests remain incomplete. No production schema or payment function has been modified. This is a P0 acceptance gate before financial production sign-off.
+
+
+## 18. Complete catalogue inventory
+
+The machine-readable-by-markdown table/column/relationship inventory is committed in `docs/GIDC_PUBLIC_SCHEMA_INVENTORY_2026-12-04.md`. It lists all 174 public application tables, columns, SQL types/nullability, primary keys, declared unique constraints and foreign-key targets. It excludes row values. Supabase-managed schemas remain platform-owned and are not intended to be managed through the institution's application migrations.
