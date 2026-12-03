@@ -40,3 +40,14 @@
 [data-theme=dark] .ed360-integration-note{background:#14281f;color:#b3dbc5;border-color:#2b4c3b}
 [data-theme=dark] .ed360-integration-alert{background:#332817;color:#f2d6a2;border-color:#604b2d}
 @media(max-width:760px){.ed360-integration-workspace{padding:18px 14px 32px}.ed360-integration-grid,.ed360-integration-summary{grid-template-columns:1fr}.ed360-integration-heading{gap:10px}.ed360-integration-heading h1{font-size:21px}.ed360-integration-heading>.button{font-size:0}.ed360-integration-provider-title{flex-direction:column}.ed360-integration-status-card{align-items:flex-start;flex-direction:column}}
+
+.ed360-integration-google-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px;margin:0 0 14px;background:var(--surface,#fff);border:1px solid var(--border,#e1e8e3);border-radius:14px}
+.ed360-google-eyebrow{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71817a}
+.ed360-integration-google-controls h2{font-size:17px;margin:4px 0}
+.ed360-integration-google-controls p,.ed360-google-test-result p,.ed360-integration-google-footnote{font-size:12px;line-height:1.55;color:var(--text-secondary,#66746e);margin:0}
+.ed360-google-actions{display:flex;gap:8px;flex-wrap:wrap}
+.ed360-google-test-result{padding-top:12px;border-top:1px solid var(--border,#e1e8e3);display:grid;gap:5px}
+.ed360-google-test-result>span{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71817a}
+.ed360-google-test-result>b{font-size:13px}
+.ed360-integration-google-footnote{margin-top:12px}
+.ed360-integration-status-card strong.is-ready{color:#178454}
