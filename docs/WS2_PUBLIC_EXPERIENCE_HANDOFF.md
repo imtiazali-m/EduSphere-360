@@ -45,3 +45,12 @@ Preserve and test the current source-defined public sections: Home, About, Acade
 
 ## PR acceptance
 Submit a PR to main with before/after screenshots, public route list, test viewport evidence, content/asset source notes, Storage/publishing results and the exact tested commit. Do not deploy this branch directly.
+
+
+
+## Live public content findings added 2026-12-03
+- PR #102's backend audit reports one public site-settings row and one public announcement visible to anonymous SQL role simulation, but zero public faculty profiles among six active GIDC staff. Publish only staff profiles explicitly approved by the college owner.
+- The `gidc-public-media` Storage bucket is public and has no `file_size_limit` or `allowed_mime_types` configured. Coordinate WS1 to set defensible media limits/MIME types before relying on uploads.
+- The two configured GIDC institution IDs map to `GOVERNMENT ISLAMIA DEGREE COLLEGE` and `Islamia degree college`; treat the latter as unresolved, not an assumed duplicate. Do not consolidate either tenant or move content until WS1 maps all records and owner confirms.
+- Live Supabase ledger has applied website content version history, atomic-save and unpublish migrations, but matching SQL files are not yet present under current main version identifiers. Do not build on undocumented schema behavior; coordinate with WS1 to source the exact migration scripts.
+- Anonymous SQL role simulation is not a substitute for the production public web/PostgREST smoke test.
