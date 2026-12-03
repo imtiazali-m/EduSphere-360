@@ -163,10 +163,12 @@ A direct SQL role simulation (`BEGIN; SET LOCAL ROLE anon; ...; ROLLBACK`) then 
 
 The column privilege catalog also confirms anonymous SELECT is **not** granted for teacher `phone`, `email`, `emergency_contact` or `employee_no`. The current database therefore has a column-limited public-read design. **Do not add broad table-level SELECT grants** or expose other private staff columns.
 
+An additional count-only check found 6 active GIDC staff rows and 0 published faculty profiles for the official GIDC institution ID. The empty public faculty result is therefore explained by current publication settings, not by a failed SELECT permission check.
+
 Remaining verification:
 - Run direct anonymous PostgREST/API smoke tests for each of the three queries against the deployed project; SQL role simulation does not exercise the HTTP/PostgREST layer.
 - Verify the public page displays the published announcement and site content and handles an empty faculty result cleanly.
-- Confirm anonymous SELECT remains denied for guardian and payment records as well as the student, invoice and private-staff records already tested.
+- Confirm anonymous SELECT remains denied for guardian and payment records as well as the student, invoice and private-staff records already tested (guardian and payment table queries were also denied in the SQL role simulation).
 - Verify the public pages and error states in Playwright against the deployed production origin.
 
 No public read grants were changed in production by this PR.
@@ -226,7 +228,13 @@ Eight Edge Functions were listed as ACTIVE:
 | `attendance-device-webhook` | 5 | Disabled |
 | `attendance-device-admin` | 4 | Enabled |
 
-A disabled JWT gateway check is not proof of an unauthenticated endpoint, but it means the handler itself must validate the callback state, user/session or cryptographic webhook signature. The current repository comments describe those separate checks for Google OAuth and the public webhook. Deployed function source and negative request tests still need to be compared function-by-function with the repository.
+A disabled JWT gateway check is not proof of an unauthenticated endpoint, but it means the handler itself must validate the callback state, user/session or cryptographic webhook signature. Static inspection of the deployed code found:
+
+- `bootstrap-admin`: requires an `x-bootstrap-secret` that matches server-side `EDU_BOOTSTRAP_SECRET`; validates required setup fields; uses a one-time `claim_edu_bootstrap` guard; and attempts account/institution cleanup plus claim release after a failed setup.
+- `google-classroom-oauth`: verifies a Bearer token with Supabase Auth; checks active owner/admin institution membership; creates high-entropy state, nonce and PKCE verifier; stores the state hash with a 10-minute expiry; and rejects missing/invalid credentials. The callback's complete token-persistence flow still needs a separate review.
+- `attendance-device-webhook`: requires a valid device UUID and a timestamp inside a five-minute window; verifies an HMAC signature over the timestamp and raw request body; limits payload size; rejects sensitive biometric/credential keys; and treats a unique-event conflict as a duplicate.
+
+These are deployed-source inspections, not live negative-request penetration tests. Required next tests include missing/invalid/expired credentials, wrong institution/role, replayed OAuth state, invalid/old device signatures, duplicate device events and oversized/malformed payloads. Compare the deployed source hash and behavior with the version-controlled source before each future Edge Function release.
 
 ## 10. Backup, recovery and retention
 
