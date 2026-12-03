@@ -150,3 +150,18 @@
 @media(max-width:780px){
  .attendance-grid-row .attendance-time-fields .attendance-correction-reason{width:100%;min-width:0;flex-basis:100%}
 }
+
+
+/* Employee-only attendance outcomes. */
+.attendance-mark-button.mark-remote,.attendance-mark-button.mark-excused{
+ color:#426f78;background:#e8f4f5;border-color:#c8e1e4
+}
+.attendance-mark-button.mark-half-day{
+ color:#7d642b;background:#fff7df;border-color:#ead8a1
+}
+.attendance-mark-button.mark-remote[aria-pressed="true"],.attendance-mark-button.mark-excused[aria-pressed="true"]{
+ color:#fff;background:#477b84;border-color:#477b84
+}
+.attendance-mark-button.mark-half-day[aria-pressed="true"]{
+ color:#fff;background:#a88a3b;border-color:#a88a3b
+}
