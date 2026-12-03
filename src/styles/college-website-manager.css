@@ -197,3 +197,8 @@
   .cwm-version-card { align-items: stretch; flex-direction: column; gap: 12px; }
   .cwm-version-card>button { align-self: flex-start; }
 }
+
+.cwm-unpublish { min-height: 38px; padding: 0 12px; border: 1px solid #e4c9bd; border-radius: 7px; background: #fff8f4; color: #96583f; font-size: 10px; font-weight: 900; }
+.cwm-unpublish:disabled { opacity: .55; cursor: wait; }
+.cwm-bottom-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+@media(max-width:620px) { .cwm-bottom-actions { width: 100%; align-items: stretch; flex-direction: column; } }
