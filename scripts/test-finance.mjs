@@ -87,5 +87,5 @@ console.log('PASS  receipt register reads the formal ledger and can print issued
 assert.match(financeWorkspace, /Collection reconciliation/)
 assert.match(financeWorkspace, /buildMonthlyCollectionSeries/)
 console.log('PASS  finance overview analytics and drill-down wiring')
-console.log(`\n${cases.length + 11} finance calculation and workflow checks passed.`)
+console.log('\nFinance calculations, reconciliation, analytics and receipt workflow checks passed.')
 console.log(`\n${cases.length + 1} finance calculations passed.`)
