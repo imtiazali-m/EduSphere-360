@@ -144,23 +144,22 @@ Do not blindly remove overlapping policies or unused indexes. Some are intention
 
 **Role authorization tests still required:** owner, administrator, teacher, student, parent, accountant and examination officer; SELECT, INSERT, UPDATE and DELETE must be checked separately with actual test identities and direct API requests. Source-level tests alone do not certify the production role matrix.
 
-## 6. Public website query/permission defect — functional priority
+## 6. Public website anonymous read permission review — column ACLs present; API test pending
 
 The current `CollegeHomePage.tsx` uses the anonymous Supabase client to query:
 - `institution_settings` for public site content;
 - `teachers` for public faculty profiles;
 - `announcements` for public notices.
 
-The database has restrictive public RLS policies for these records, but the catalog reports no anonymous table-level SELECT privilege for these three tables. The frontend throws when any of these requests returns an error. Therefore, the RLS policies alone are insufficient to make the current public data queries work.
+The first catalog pass showed no anonymous **table-level** SELECT grants on these three tables. A subsequent, more precise PostgreSQL column-privilege check confirmed that **all 26 columns used by the three current frontend queries (selected fields, filters and sort fields) have anonymous SELECT privilege**. The public RLS policies further scope the rows to the two configured GIDC institution IDs and public/active content.
 
-**Do not solve this by granting anonymous access to all columns of `teachers`**. That table also stores private staff information such as phone, email and emergency-contact fields.
+The same check confirmed anonymous SELECT is **not** granted for the teacher columns `phone`, `email`, `emergency_contact` or `employee_no`. This indicates that a column-limited access design is already in place. **Do not add broad table-level SELECT grants** or expose other private staff columns.
 
-Recommended fix, after migration reconciliation:
-- Prefer narrow, explicitly public read models (security-invoker views where privilege/RLS behavior is appropriate, or tightly validated RPCs); alternatively apply column-level SELECT grants for only the exact public columns and required filter/order columns.
-- Keep private teacher columns inaccessible to anonymous users.
-- Preserve the existing institution-scoped and publication-state predicates.
-- Add tests proving that anonymous users can read public faculty/announcements/site settings but cannot read private staff fields, students, guardians, invoices or payments.
-- Verify the public pages and error states in Playwright against the deployed production origin after release.
+Remaining verification:
+- Run direct anonymous PostgREST/API smoke tests for each of the three queries against the deployed project.
+- Confirm the response field set contains only the approved public attributes and that row results obey the institution/publication filters.
+- Confirm anonymous SELECT remains denied for student, guardian, invoice, payment and private staff records.
+- Verify the public pages and error states in Playwright against the deployed production origin.
 
 No public read grants were changed in production by this PR.
 
