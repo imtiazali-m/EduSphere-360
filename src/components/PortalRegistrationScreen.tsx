@@ -252,10 +252,10 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
                     required={false} placeholder="Optional contact number" />
                 )}
                 <div className="es-portal-field-grid">
-                  <Field label="Academic session (optional)" value={academicSession} onChange={setAcademicSession}
-                    required={false} placeholder="e.g. 2026–27" />
-                  <Field label="Class / programme (optional)" value={className} onChange={setClassName}
-                    required={false} placeholder="As recorded on admission" />
+                  <Field label={requestType === "student" ? "Academic session" : "Academic session (optional)"} value={academicSession} onChange={setAcademicSession}
+                    required={requestType === "student"} placeholder="e.g. Batch 2026-27" />
+                  <Field label={requestType === "student" ? "Class / programme" : "Class / programme (optional)"} value={className} onChange={setClassName}
+                    required={requestType === "student"} placeholder="As recorded on admission" />
                 </div>
 
                 {!user && (
