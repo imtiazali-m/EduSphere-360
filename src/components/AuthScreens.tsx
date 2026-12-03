@@ -660,7 +660,7 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
               {resendNotice && <div className="es-auth-notice" role="status">{resendNotice}</div>}
               <button className="es-auth-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Login'} <ArrowRight size={17}/></button>
             </form>}
-            {!resetMode && <div className="es-auth-mobile-signup">College accounts are issued by authorised administration. Contact the college office for access.</div>}
+            {!resetMode && <div className="es-auth-mobile-signup">College staff accounts are issued by authorised administration. Students and parents can <button type="button" className="es-auth-portal-link" onClick={() => { window.location.hash = '#/portal/register' }}>request verified portal access</button> using a college-issued invitation.</div>}
             <div className="es-auth-secure-note"><ShieldCheck size={15}/> Your account is protected with role-based access.</div>
           </section>
         </div>
