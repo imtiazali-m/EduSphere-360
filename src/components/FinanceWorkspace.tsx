@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { listRecords, createRecord, recordFeePayment, issueFeeReceipt } from '../lib/data'
 import { userFacingError } from '../lib/userErrors'
 import { netInvoiceAmount, outstandingInvoiceBalance } from '../lib/finance'
+import { buildClassSessionCollectionSeries, buildMonthlyCollectionSeries, buildPaymentMethodSeries, summarizeFinanceCollections } from '../lib/financeAnalytics'
 import { downloadCsv } from '../lib/csv'
 import { exportDocx, exportXlsx, printOfficeReport, type OfficeColumn } from '../lib/officeExport'
 import type { RecordRow } from '../lib/types'
@@ -262,16 +263,23 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
   useEffect(()=>{void load()},[mode,user?.id,user?.institutionId,groupKey])
 
   const totalInvoiced=invoices.reduce((sum,row)=>sum+netInvoiceAmount(row),0)
-  const totalReceived=invoices.reduce((sum,row)=>sum+number(row.paid_amount),0)
+  const financeCollectionSummary = summarizeFinanceCollections(payments, invoices, refunds)
+  const totalReceived = financeRole ? financeCollectionSummary.netCollected : invoices.reduce((sum,row)=>sum+number(row.paid_amount),0)
   const totalOutstanding=invoices.reduce((sum,row)=>sum+outstandingInvoiceBalance(row),0)
+  const monthlyCollectionSeries = buildMonthlyCollectionSeries(payments, new Date(), 6)
+  const paymentMethodSeries = buildPaymentMethodSeries(payments)
+  const classSessionCollectionSeries = buildClassSessionCollectionSeries(payments, invoices)
+  const monthlyCollectionMax = Math.max(1, ...monthlyCollectionSeries.map(item => item.amount))
+  const paymentMethodMax = Math.max(1, ...paymentMethodSeries.map(item => item.amount))
+  const classSessionMax = Math.max(1, ...classSessionCollectionSeries.map(item => item.amount))
   const overdueInvoices=invoices.filter(row=>outstandingInvoiceBalance(row)>0&&String(row.due_date??'')<today())
   const visibleInvoices=useMemo(()=>invoices.filter(row=>{
-    const text=[row.invoice_no,row.invoice_number,row.student_name,row.fee_title,row.fee_category,row.status].map(value=>String(value??'')).join(' ').toLowerCase()
+    const text=[row.invoice_no,row.invoice_number,row.student_name,row.fee_title,row.fee_category,row.class_name,row.academic_session,row.status].map(value=>String(value??'')).join(' ').toLowerCase()
     return text.includes(query.trim().toLowerCase())
   }),[invoices,query])
   const visiblePayments=useMemo(()=>payments.filter(row=>{
     const invoice=invoices.find(item=>item.id===row.invoice_id)
-    return [row.receipt_no,row.receipt_number,row.payment_method,row.payment_reference,row.transaction_reference,invoice?.student_name,invoice?.invoice_no].map(value=>String(value??'')).join(' ').toLowerCase().includes(query.trim().toLowerCase())
+    return [row.receipt_no,row.receipt_number,row.payment_method,row.payment_reference,row.transaction_reference,row.payment_date,String(row.payment_date??'').slice(0,7),invoice?.student_name,invoice?.invoice_no,invoice?.class_name,invoice?.academic_session].map(value=>String(value??'')).join(' ').toLowerCase().includes(query.trim().toLowerCase())
   }),[payments,invoices,query])
   const lineDebit=lineDrafts.reduce((sum,line)=>sum+number(line.debit),0)
   const lineCredit=lineDrafts.reduce((sum,line)=>sum+number(line.credit),0)
@@ -691,7 +699,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     if(section==='overview')return <div className="fin-overview">
       <div className="fin-metric-grid">
         <article><small>Total invoiced</small><strong>{money(totalInvoiced)}</strong><span>Net fee invoices</span></article>
-        <article><small>Collected</small><strong>{money(totalReceived)}</strong><span>Recorded payments</span></article>
+        <article><small>Collected</small><strong>{money(totalReceived)}</strong><span>{financeRole?'Completed payments less completed refunds':'Paid amount on accessible invoices'}</span></article>
         <article><small>Outstanding</small><strong>{money(totalOutstanding)}</strong><span>Remaining balances</span></article>
         <article><small>Overdue invoices</small><strong>{overdueInvoices.length}</strong><span>Past due with balances</span></article>
       </div>
@@ -699,7 +707,26 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
         <section className="fin-panel"><header><div><h2>Collection performance</h2><p>Collected against billed amount from live invoice records.</p></div></header><div className="fin-progress"><span style={{width:(totalInvoiced>0?Math.min(100,totalReceived/totalInvoiced*100):0)+'%'}}/></div><div className="fin-inline-stats"><span>Collected <b>{money(totalReceived)}</b></span><span>Remaining <b>{money(totalOutstanding)}</b></span></div></section>
         <section className="fin-panel"><header><div><h2>Follow-up required</h2><p>Oldest overdue invoices that still have a balance.</p></div></header>{overdueInvoices.slice(0,5).map(row=><div className="fin-followup" key={row.id}><span><b>{String(row.student_name??'Student')}</b><small>{String(row.invoice_no??'Invoice')} · {dateLabel(row.due_date)}</small></span><strong>{money(outstandingInvoiceBalance(row))}</strong></div>)}{overdueInvoices.length===0&&<p className="fin-empty compact">No overdue invoices are currently visible.</p>}</section>
       </div>
-    </div>
+       {financeRole && <div className="fin-analytics-grid">
+         <section className="fin-panel fin-analytics-panel">
+           <header><div><h2>Monthly collection trend</h2><p>Completed fee payments grouped by payment date in Asia/Karachi. Select a month to open its payment register.</p></div></header>
+           {monthlyCollectionSeries.some(item=>item.amount>0) ? <div className="fin-chart-list">{monthlyCollectionSeries.map(item=><button type="button" className="fin-chart-row" key={item.key} disabled={item.amount<=0} onClick={()=>{setSection('payments');setQuery(item.key);setPaymentPage(1)}} aria-label={'Open payments for '+item.label+' · '+money(item.amount)}><span className="fin-chart-label">{item.label}</span><span className="fin-chart-track"><i style={{width:(item.amount/monthlyCollectionMax*100)+'%'}}/></span><b>{money(item.amount)}</b></button>)}</div> : <p className="fin-empty compact">No completed fee payments are recorded in the last six months.</p>}
+         </section>
+         <section className="fin-panel fin-analytics-panel">
+           <header><div><h2>Payment-method comparison</h2><p>Completed fee payments by their recorded method. Select a method to filter transactions.</p></div></header>
+           {paymentMethodSeries.length ? <div className="fin-chart-list">{paymentMethodSeries.map(item=><button type="button" className="fin-chart-row" key={item.method} onClick={()=>{setSection('payments');setQuery(item.method);setPaymentPage(1)}} aria-label={'Open '+item.label+' payments · '+money(item.amount)}><span className="fin-chart-label">{item.label}</span><span className="fin-chart-track"><i style={{width:(item.amount/paymentMethodMax*100)+'%'}}/></span><b>{money(item.amount)}</b></button>)}</div> : <p className="fin-empty compact">No completed fee payments are available for comparison.</p>}
+         </section>
+         <section className="fin-panel fin-analytics-panel">
+           <header><div><h2>Class and session collections</h2><p>Payments joined to their invoice class and academic session. Select a row to open matching transactions.</p></div></header>
+           {classSessionCollectionSeries.length ? <div className="fin-chart-list">{classSessionCollectionSeries.map(item=><button type="button" className="fin-chart-row" key={item.key} disabled={!item.filterValue} onClick={()=>{setSection('payments');setQuery(item.filterValue);setPaymentPage(1)}} aria-label={'Open '+item.label+' payments · '+money(item.amount)}><span className="fin-chart-label">{item.label}</span><span className="fin-chart-track"><i style={{width:(item.amount/classSessionMax*100)+'%'}}/></span><b>{money(item.amount)}</b></button>)}</div> : <p className="fin-empty compact">Class and session totals will appear after completed fee payments are linked to invoices.</p>}
+         </section>
+         <section className="fin-panel fin-analytics-panel">
+           <header><div><h2>Collection reconciliation</h2><p>Net completed payment ledger less completed refunds, compared with invoice paid balances.</p></div><span className={'fin-recon-pill '+(financeCollectionSummary.isReconciled?'is-reconciled':'is-review')}>{financeCollectionSummary.isReconciled?'Reconciled':'Review required'}</span></header>
+           <div className="fin-recon-lines"><div><span>Completed payment ledger</span><b>{money(financeCollectionSummary.grossPayments)}</b></div><div><span>Completed refunds</span><b>− {money(financeCollectionSummary.completedRefunds)}</b></div><div><span>Net ledger collection</span><b>{money(financeCollectionSummary.netCollected)}</b></div><div><span>Invoice paid balances</span><b>{money(financeCollectionSummary.invoicePaidTotal)}</b></div><div className="fin-recon-total"><span>Variance (net ledger − invoice balances)</span><b>{money(financeCollectionSummary.difference)}</b></div></div>
+           <p className="fin-recon-footnote">A zero variance within PKR 0.01 is treated as reconciled. Only transactions with status “completed” are included; pending and rejected transactions are excluded.</p>
+         </section>
+       </div>}
+     </div>
     if(section==='invoices')return <section className="fin-panel"><header><div><h2>Invoice register</h2><p>Search, review outstanding balances and open fee collection.</p></div>{financeRole&&<div className="fin-header-actions"><button className="fin-button" onClick={()=>exportFinance('csv')}><Download size={14}/> Export</button><button className="fin-button primary" onClick={()=>setInvoiceForm(true)}><Plus size={14}/> Create invoice</button></div>}</header><label className="fin-search">Search invoices<input value={query} onChange={event=>{setQuery(event.target.value);setInvoicePage(1);setPaymentPage(1)}} placeholder="Invoice, student, category or status…"/></label>{invoiceTable(visibleInvoices)}</section>
     if(section==='payments'||section==='receipts')return <section className="fin-panel"><header><div><h2>{sectionLabels[section]}</h2><p>{section==='receipts'?'Official receipt numbers are stored in the protected receipt ledger. Issue missing receipts or print an issued receipt.':'Review recorded payments and their transaction references.'}</p></div></header>{section==='receipts'&&receiptLedgerError&&<div className="fin-error" role="alert">{receiptLedgerError}</div>}<label className="fin-search">Search payments<input value={query} onChange={event=>{setQuery(event.target.value);setInvoicePage(1);setPaymentPage(1)}} placeholder="Receipt, student, method or reference…"/></label>{paymentTable(visiblePayments)}</section>
     if(section==='receivables')return <section className="fin-panel"><header><div><h2>Receivables and ageing</h2><p>Current unpaid, part-paid and overdue invoice balances.</p></div></header><div className="fin-metric-grid slim"><article><small>Current</small><strong>{money(invoices.filter(row=>outstandingInvoiceBalance(row)>0&&String(row.due_date??'')>=today()).reduce((s,row)=>s+outstandingInvoiceBalance(row),0))}</strong></article><article><small>Overdue</small><strong>{money(overdueInvoices.reduce((s,row)=>s+outstandingInvoiceBalance(row),0))}</strong></article><article><small>Part-paid</small><strong>{invoices.filter(row=>number(row.paid_amount)>0&&outstandingInvoiceBalance(row)>0).length}</strong></article><article><small>Unpaid</small><strong>{invoices.filter(row=>number(row.paid_amount)<=0&&outstandingInvoiceBalance(row)>0).length}</strong></article></div>{invoiceTable(visibleInvoices.filter(row=>outstandingInvoiceBalance(row)>0))}</section>
