@@ -22,7 +22,7 @@ begin;
 
 do $proposal$
 declare
-  v_bucket public.storage_buckets%rowtype;
+  v_bucket storage.buckets%rowtype;
   v_invalid_count bigint;
 begin
   select *
