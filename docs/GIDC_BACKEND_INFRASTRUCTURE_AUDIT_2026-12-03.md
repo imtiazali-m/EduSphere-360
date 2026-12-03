@@ -371,3 +371,12 @@ The full contract, proposed schema, front-end scope and mandatory concurrency te
 ## 18. Complete catalogue inventory
 
 The machine-readable-by-markdown table/column/relationship inventory is committed in `docs/GIDC_PUBLIC_SCHEMA_INVENTORY_2026-12-04.md`. It lists all 174 public application tables, columns, SQL types/nullability, primary keys, declared unique constraints and foreign-key targets. It excludes row values. Supabase-managed schemas remain platform-owned and are not intended to be managed through the institution's application migrations.
+
+
+## Complete catalogue artefacts
+
+- `docs/GIDC_PUBLIC_SCHEMA_INVENTORY_2026-12-04.md` — all 174 public tables, every column/type/nullability, primary keys, declared unique constraints and foreign-key mappings.
+- `docs/GIDC_PUBLIC_INDEX_INVENTORY_2026-12-04.md` — all 686 public indexes and full live index definitions.
+- `docs/GIDC_RLS_FUNCTION_TRIGGER_INVENTORY_2026-12-04.md` — all 788 public RLS policies and predicates, 108 function signatures/security attributes, 50 trigger definitions and 20 Storage object policies.
+
+All three are read-only catalogue snapshots. They contain no student/staff/finance row values and are not migration scripts.
