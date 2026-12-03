@@ -29,6 +29,7 @@ type Settings = {
   verification_method: "email"; notification_rules?: Record<string,unknown>;
 };
 type Invitation = { id: string; code: string; requestType: string; email: string | null; expiresAt: string };
+type GuardianContact = { id: string; full_name: string; email?: string | null; phone?: string | null; relationship?: string | null };
 
 const settingDefaults = (institutionId: string): Settings => ({
   institution_id: institutionId, registration_enabled: false, student_registration_enabled: false,
@@ -59,6 +60,8 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
   const [students,setStudents]=useState<RecordRow[]>([]);
   const [requests,setRequests]=useState<PortalRequest[]>([]);
   const [events,setEvents]=useState<Record<string,unknown>[]>([]);
+  const [guardians,setGuardians]=useState<GuardianContact[]>([]);
+  const [guardianSelections,setGuardianSelections]=useState<Record<string,string>>({});
   const [filter,setFilter]=useState("all");
   const [tab,setTab]=useState<"overview"|"settings"|"invitations"|"requests"|"history">("overview");
   const [studentId,setStudentId]=useState("");
@@ -84,14 +87,15 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
     if(!user || !["owner","admin"].includes(user.role)) return;
     setLoading(true);setError("");
     try{
-      const [settingsResult,requestResult,studentRows,eventResult]=await Promise.all([
+      const [settingsResult,requestResult,studentRows,eventResult,guardianResult]=await Promise.all([
         invoke("get_settings"),invoke("list_requests",{status:"all"}),
-        listRecords(mode,user,"students"),invoke("audit_history"),
+        listRecords(mode,user,"students"),invoke("audit_history"),invoke("list_guardians"),
       ]);
       setSettings({...settingDefaults(user.institutionId),...(settingsResult.settings??{})});
       setRequests(Array.isArray(requestResult.requests)?requestResult.requests:[]);
       setStudents(studentRows);
       setEvents(Array.isArray(eventResult.events)?eventResult.events:[]);
+      setGuardians(Array.isArray(guardianResult.guardians)?guardianResult.guardians:[]);
     }catch(problem){
       const message=userFacingError(problem,"Portal access records could not be loaded.");
       setError(message);
@@ -152,7 +156,7 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
     }
     setBusy(true);
     try{
-      await invoke("review_request",{requestId:row.id,decision,notes});
+      await invoke("review_request",{requestId:row.id,decision,notes,guardianId:guardianSelections[row.id]||undefined});
       onToast(decision==="approve"?"Portal account approved and linked to the existing record.":"Registration review updated.");
       await loadAll();
     }catch(problem){onToast(userFacingError(problem,"The registration review could not be completed."),true)}
@@ -316,6 +320,17 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
             </div>
             {row.document_paths?.length? <div className="es-portal-admin-docs"><FileText size={15}/>{row.document_paths.map(path=><button type="button" key={path} onClick={()=>void openDocument(path)}>{path.split("/").pop()}</button>)}</div>:null}
             {row.review_notes&&<p className="es-portal-review-note">Previous note: {row.review_notes}</p>}
+            {row.request_type==="parent" && ["pending_management_review","correction_requested","documents_required"].includes(row.request_status) &&
+              <label className="field-label">Match an existing guardian contact (optional)
+                <select className="input-control" value={guardianSelections[row.id]??""}
+                  onChange={e=>setGuardianSelections(old=>({...old,[row.id]:e.target.value}))}>
+                  <option value="">Automatic email + name match, or create new on approval</option>
+                  {guardians.map(contact=><option key={contact.id} value={contact.id}>
+                    {contact.full_name} · {contact.email||"No email"}{contact.phone?" · "+contact.phone:""}
+                  </option>)}
+                </select>
+                <small className="field-help">Select only the verified contact for this applicant. A new contact is created only after approval when no existing contact matches.</small>
+              </label>}
             {["pending_management_review","correction_requested","documents_required"].includes(row.request_status)&&
               <div className="es-portal-review-actions">
                 <label className="field-label">Review note (required for correction/rejection)
