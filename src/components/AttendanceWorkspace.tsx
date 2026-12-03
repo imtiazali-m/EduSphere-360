@@ -115,7 +115,38 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
    ])
    if(studentResult.error && population==='students')throw studentResult.error
    if(staffResult.error && population!=='students' && (canManageStaff||isEmployeeSelf))throw staffResult.error
-   setStudents((studentResult.data??[]) as Person[])
+   let rosterStudents=(studentResult.data??[]) as Person[]
+   // Resolve effective class/section placement for the selected Pakistan-local attendance date.
+   // Student snapshot fields remain the fallback when no current placement is recorded.
+   if(population==='students'){
+    try{
+     const rosterDate=today()
+     const [placementResult,classResult]=await Promise.all([
+      supabase.from('student_placements').select('student_id,class_id,effective_from,effective_to,status').eq('institution_id',user.institutionId).eq('status','active').lte('effective_from',rosterDate).or('effective_to.is.null,effective_to.gte.'+rosterDate).order('effective_from',{ascending:false}).limit(1000),
+      supabase.from('classes').select('id,name,section,is_active').eq('institution_id',user.institutionId).eq('is_active',true).limit(500)
+     ])
+     if(!placementResult.error&&!classResult.error){
+      const classById=new Map((classResult.data??[]).map(row=>[String(row.id),row as RecordRow]))
+      const placementByStudent=new Map<string,RecordRow>()
+      for(const placement of placementResult.data??[]){
+       const studentId=String(placement.student_id)
+       if(!placementByStudent.has(studentId))placementByStudent.set(studentId,placement as RecordRow)
+      }
+      rosterStudents=rosterStudents.map(person=>{
+       const placement=placementByStudent.get(person.id)
+       const currentClass=placement?classById.get(String(placement.class_id)):undefined
+       return {
+        ...person,
+        class_name:typeof currentClass?.name==='string'?currentClass.name:person.class_name,
+        section_name:typeof currentClass?.section==='string'?currentClass.section:person.section_name
+       }
+      })
+     }
+    }catch{
+     // Continue with the student row's class/section snapshot if placement lookup is unavailable.
+    }
+   }
+   setStudents(rosterStudents)
    setStaff((staffResult.data??[]) as Person[])
    const campusResult=await supabase.from('campuses').select('id,name').eq('institution_id',user.institutionId).order('name')
    if(campusResult.error)throw campusResult.error
