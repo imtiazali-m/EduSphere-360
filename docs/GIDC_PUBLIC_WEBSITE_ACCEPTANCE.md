@@ -10,7 +10,7 @@ This document separates implemented code from content that still requires a veri
 - The hero uses the approved entrance photograph from the current published gallery when no explicit hero image is selected.
 - Public content reads are bounded by a 15-second timeout and expose a Retry action on failure.
 - Route-specific document titles and description metadata are set.
-- Website content saves use an authenticated database function. Private drafts are stored as snapshots and do not replace the last public website record. Publishing updates the public record and captures a version.
+- Website content saves use an authenticated database function. Private drafts are stored as snapshots and do not replace the last public website record. Publishing updates the public record and captures a version. Explicit unpublishing sets the public record private and creates a separate history version.
 - The initial published website setting is retained as version 1. The owner/admin content editor can compare recent snapshots and restore a prior public version or private draft.
 - Existing image and magazine PDF upload workflows remain in the editor.
 
@@ -46,7 +46,7 @@ The existing CollegeWebsiteManager is not yet a full block/page builder. The fol
 
 - Page-specific records and CRUD for pages and section blocks; section reorder, duplication, add/delete, and draft preview using the real public renderer.
 - Approval workflow with submit-for-approval, approve, reject and reviewer notes.
-- Scheduled publication/unpublication, explicit unpublish, archive and restore actions, and a verified scheduler/cron execution path.
+- Scheduled publication/unpublication, archive and restore actions, a timed scheduler/cron execution path, and review/approval workflow. Explicit unpublish is implemented; scheduled unpublish is not.
 - Full content comparison view (field-level before/after values) and permanent version-retention policy; current editor shows changed field names and the most recent 30 versions.
 - Media library with searchable/filterable records, categories, replacement and confirmed deletion; image crop and compression controls; safe garbage-collection for unreferenced storage objects.
 - Public gallery lightbox and video preview; magazine embedded PDF viewer, publication download and issue archive.
