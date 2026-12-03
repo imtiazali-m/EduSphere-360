@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react'
 import { useAuth } from './context/AuthContext'
 import type { AppRole } from './lib/types'
+import { supabase } from './lib/supabase'
 const Dashboard = lazy(() => import('./components/Dashboard').then(module => ({ default: module.Dashboard })))
 const LoginScreen = lazy(() => import('./components/AuthScreens').then(module => ({ default: module.LoginScreen })))
 const ResetPasswordScreen = lazy(() => import('./components/AuthScreens').then(module => ({ default: module.ResetPasswordScreen })))
@@ -40,6 +41,14 @@ function GoogleOAuthResultScreen({status}:{status:'connected'|'error'}) {
 export default function App(){
   const {user,loading,recoveryMode}=useAuth();const [route,setRoute]=useState(readRoute);const [toast,setToast]=useState<{message:string,error:boolean}|null>(null);const [online,setOnline]=useState(() => typeof navigator === 'undefined' || navigator.onLine)
   useEffect(()=>{const handler=()=>setRoute(readRoute());window.addEventListener('hashchange',handler);return()=>window.removeEventListener('hashchange',handler)},[])
+  useEffect(()=>{
+    if(loading||user||route.screen==='portal-register'||!supabase)return
+    let active=true
+    void supabase.auth.getUser().then(({data,error})=>{
+      if(active&&!error&&data.user?.user_metadata?.portal_access_request===true)setRoute({screen:'portal-register'})
+    }).catch(()=>undefined)
+    return()=>{active=false}
+  },[loading,user,route.screen])
   useEffect(()=>{const on=()=>setOnline(true);const off=()=>setOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[])
   useEffect(()=>{if(!toast)return;const id=window.setTimeout(()=>setToast(null),4500);return()=>window.clearTimeout(id)},[toast])
   function navigate(screen:'welcome'|'login'|'setup',role?:AppRole){const hash=screen==='welcome'?'#/welcome':screen==='setup'?'#/setup':`#/login${role?`/${role}`:''}`;window.location.hash=hash;setRoute(readRoute())}
