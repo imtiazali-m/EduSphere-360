@@ -41,6 +41,40 @@
 [data-theme=dark] .ed360-integration-alert{background:#332817;color:#f2d6a2;border-color:#604b2d}
 @media(max-width:760px){.ed360-integration-workspace{padding:18px 14px 32px}.ed360-integration-grid,.ed360-integration-summary{grid-template-columns:1fr}.ed360-integration-heading{gap:10px}.ed360-integration-heading h1{font-size:21px}.ed360-integration-heading>.button{font-size:0}.ed360-integration-provider-title{flex-direction:column}.ed360-integration-status-card{align-items:flex-start;flex-direction:column}}
 
+.ed360-google-connection{background:var(--surface,#fff);border:1px solid var(--border,#e1e8e3);border-radius:16px;padding:20px;margin-bottom:15px}
+.ed360-google-connection-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:1px solid var(--border,#e1e8e3)}
+.ed360-google-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.ed360-google-brand>span{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:#edf3ff;color:#315ca8;flex:none}
+.ed360-google-brand>div{display:grid;gap:3px}.ed360-google-brand b{font-size:15px}.ed360-google-brand small{font-size:12px;color:var(--text-secondary,#66746e)}
+.ed360-google-pill{font-size:11px;font-weight:800;border-radius:30px;padding:7px 11px;background:#f2f5f2;color:#69766f;white-space:nowrap}
+.ed360-google-pill.is-ready{background:#eaf6ef;color:#16734b!important}.ed360-google-pill.is-pending{background:#fff5e5;color:#98641d!important}
+.ed360-google-account{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;padding:18px 0}
+.ed360-google-account>div{display:grid;gap:5px;min-width:0}
+.ed360-google-account span,.ed360-google-empty span{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71817a}
+.ed360-google-account strong{font-size:13px;overflow-wrap:anywhere}.ed360-google-account small{font-size:11px;color:var(--text-secondary,#66746e);overflow-wrap:anywhere}
+.ed360-google-empty{display:flex;align-items:center;gap:13px;padding:19px 0}
+.ed360-google-empty-icon{width:40px;height:40px;border-radius:12px;background:#f1f4f7;color:#5c6d80;display:grid;place-items:center;flex:none}
+.ed360-google-empty b{font-size:14px}.ed360-google-empty p{font-size:12px;line-height:1.55;color:var(--text-secondary,#66746e);margin:4px 0 0}
+.ed360-google-test-result{display:flex;align-items:flex-start;gap:9px;background:#eef8f2;color:#176d48;border:1px solid #d5ebdc;border-radius:10px;padding:11px 13px;font-size:12px;line-height:1.5;margin-bottom:14px}
+.ed360-google-test-result.is-warning{background:#fff7eb;color:#8a5b16;border-color:#efdfc3}
+.ed360-google-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:15px;border-top:1px solid var(--border,#e1e8e3)}
+.ed360-google-actions small{width:100%;font-size:11px;color:var(--text-secondary,#66746e)}
+.ed360-google-readonly{font-size:12px;color:var(--text-secondary,#66746e);padding-top:12px;border-top:1px solid var(--border,#e1e8e3)}
+.ed360-google-callback-help{font-size:12px;line-height:1.6;color:var(--text-secondary,#66746e);margin:0 0 12px}
+.ed360-google-callback-url{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--border,#e1e8e3);background:#f8faf9;border-radius:10px;padding:11px 12px}
+.ed360-google-callback-url code{font-size:11px;line-height:1.5;overflow-wrap:anywhere;color:var(--text-primary,#172126)}
+.ed360-google-callback-url button{flex:none}
+.ed360-google-scope-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:4px 0 12px}
+.ed360-google-scope-grid span{display:flex;align-items:center;gap:8px;padding:10px 11px;border:1px solid var(--border,#e1e8e3);border-radius:10px;font-size:12px;color:var(--text-primary,#172126)}
+.ed360-google-scope-grid svg{color:#178454;flex:none}
+[data-theme=dark] .ed360-google-brand>span{background:#1b2c46;color:#9ab9ff}
+[data-theme=dark] .ed360-google-empty-icon{background:#202c37;color:#c5d1df}
+[data-theme=dark] .ed360-google-callback-url{background:#171f1c}
+[data-theme=dark] .ed360-google-test-result{background:#14281f;color:#b3dbc5;border-color:#2b4c3b}
+[data-theme=dark] .ed360-google-test-result.is-warning{background:#332817;color:#f2d6a2;border-color:#604b2d}
+@media(max-width:760px){.ed360-google-connection{padding:15px}.ed360-google-connection-head{align-items:flex-start;flex-direction:column}.ed360-google-account{grid-template-columns:1fr}.ed360-google-scope-grid{grid-template-columns:1fr}.ed360-google-callback-url{align-items:flex-start;flex-direction:column;width:100%}.ed360-google-callback-url button{width:100%}}
+
+/* Additional Google Classroom connection controls. */
 .ed360-integration-google-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px;margin:0 0 14px;background:var(--surface,#fff);border:1px solid var(--border,#e1e8e3);border-radius:14px}
 .ed360-google-eyebrow{font-size:10px;letter-spacing:.1em;font-weight:800;color:#71817a}
 .ed360-integration-google-controls h2{font-size:17px;margin:4px 0}
