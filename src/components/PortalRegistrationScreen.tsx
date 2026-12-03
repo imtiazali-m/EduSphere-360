@@ -68,6 +68,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
     if (user) {
       setApplicantFullName(user.fullName);
       setEmail(user.email);
+      if (user.role === "parent") setRequestType("parent");
     }
   }, [user?.id, user?.email, user?.fullName]);
 
@@ -232,14 +233,15 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
             {!message && (
               <form className="es-auth-form es-portal-register-form" onSubmit={submit}>
                 <div className="es-portal-type-switch" role="group" aria-label="Portal type">
-                  <button type="button" className={requestType === "student" ? "is-active" : ""}
+                  {!user && <button type="button" className={requestType === "student" ? "is-active" : ""}
                     onClick={() => { setRequestType("student"); if (!user) setApplicantFullName(studentFullName); }}>
                     <GraduationCap size={17} /> Student
-                  </button>
-                  <button type="button" className={requestType === "parent" ? "is-active" : ""}
+                  </button>}
+                  {!user && <button type="button" className={requestType === "parent" ? "is-active" : ""}
                     onClick={() => { setRequestType("parent"); if (!user && !applicantFullName.trim()) setApplicantFullName(""); }}>
                     <Users size={17} /> Parent / guardian
-                  </button>
+                  </button>}
+                  {user && <div className="es-portal-authenticated-type"><Users size={17}/> Parent / guardian access</div>}
                 </div>
 
                 <Field label="College-issued invitation code" value={invitationCode} onChange={setInvitationCode}
