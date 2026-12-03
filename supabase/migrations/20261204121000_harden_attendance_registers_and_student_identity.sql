@@ -121,7 +121,21 @@ begin
     from public.students s
     where s.id = v_student_id
       and s.institution_id = p_institution_id
-      and s.class_name = p_class_name
+      and (
+        s.class_name = p_class_name
+        or exists(
+          select 1
+          from public.student_placements sp
+          join public.classes c on c.id = sp.class_id and c.institution_id = sp.institution_id
+          where sp.institution_id = p_institution_id
+            and sp.student_id = s.id
+            and sp.status = 'active'
+            and sp.effective_from <= p_attendance_date
+            and (sp.effective_to is null or sp.effective_to >= p_attendance_date)
+            and c.name = p_class_name
+            and (p_campus_id is null or c.campus_id = p_campus_id)
+        )
+      )
       and s.status = 'active'
       and (p_campus_id is null or s.campus_id = p_campus_id)
       and (
@@ -208,7 +222,21 @@ begin
     from public.students s
     where s.id = v_student_id
       and s.institution_id = p_institution_id
-      and s.class_name = p_class_name
+      and (
+        s.class_name = p_class_name
+        or exists(
+          select 1
+          from public.student_placements sp
+          join public.classes c on c.id = sp.class_id and c.institution_id = sp.institution_id
+          where sp.institution_id = p_institution_id
+            and sp.student_id = s.id
+            and sp.status = 'active'
+            and sp.effective_from <= p_attendance_date
+            and (sp.effective_to is null or sp.effective_to >= p_attendance_date)
+            and c.name = p_class_name
+            and (p_campus_id is null or c.campus_id = p_campus_id)
+        )
+      )
       and s.status = 'active'
       and (p_campus_id is null or s.campus_id = p_campus_id)
       and (
