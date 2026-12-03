@@ -318,11 +318,11 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  function attendanceExportData(){
   const rows=people.map(p=>({
    identifier:p.admission_no??p.employee_no??'',fr_number:p.fr_number??'',name:p.full_name,class_name:p.class_name??(population==='staff'?'Staff':''),
-   date,period,section:p.section_name??'',guardian:p.father_name??p.guardian_name??'',status:effectiveMarks[p.id],notes:notes[p.id]??''
+   date,period,section:p.section_name??'',guardian:p.father_name??p.guardian_name??'',status:effectiveMarks[p.id],notes:notes[p.id]??'',correction_reason:existing.find(entry=>(population==='students'?entry.student_id:entry.teacher_id)===p.id)?.correction_reason??correctionReasons[p.id]??''
   }))
   const columns:OfficeColumn[]=[
    {key:'identifier',label:'Admission / Employee ID'},{key:'fr_number',label:'F.R. Number'},{key:'name',label:'Name'},{key:'guardian',label:'Father / Guardian'},{key:'class_name',label:'Class / Department'},{key:'section',label:'Section'},
-   {key:'date',label:'Date'},{key:'period',label:'Period'},{key:'status',label:'Status'},{key:'notes',label:'Notes'}
+   {key:'date',label:'Date'},{key:'period',label:'Period'},{key:'status',label:'Status'},{key:'notes',label:'Notes'},{key:'correction_reason',label:'Correction reason'}
   ]
   return {rows,columns,title:(population==='students'?'Student':population==='teachers'?'Teacher':'Staff')+' Attendance Register'}
  }
