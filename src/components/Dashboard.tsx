@@ -7,7 +7,7 @@ import {
   School, Settings, ShieldCheck, Users, Wallet, X, UserRound, BrainCircuit,
   Calculator, Banknote, TrendingUp, BookOpenCheck, HeartHandshake, MessageSquare,
   FileQuestion, ListChecks, BarChart3, Award, Library, Wrench, Database, Bell,
-  Sun, Moon, Type,
+  Sun, Moon, Type, Clock3,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { roleNavigationGroups, roleNavigationSections } from '../lib/navigationAccess'
@@ -76,6 +76,15 @@ import '../styles/premium-institutional-theme.css'
 
 interface Props { onToast: (message: string, error?: boolean) => void }
 type Dataset = Record<string, RecordRow[]>
+type GlobalRecordSearchResult = {
+  id: string
+  category: string
+  title: string
+  detail: string
+  route: string
+  groupKey: string
+  itemKey: string
+}
 
 function getDisplayPreferenceStorage(): Storage | null {
   try { return typeof window === 'undefined' ? null : window.localStorage } catch { return null }
@@ -275,7 +284,7 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
       return true
     })]))
   },[data,dateScope,campusScope,sessionScope,classScope,sessionOptions])
-  const stats = useMemo(() => buildStats(user!.role, scopedData), [user?.role, scopedData])
+  const stats = useMemo(() => buildStats(user!.role, data), [user?.role, data])
   const students = getRows(scopedData, 'students')
   const teachers = getRows(scopedData, 'teachers')
   const attendance = getRows(scopedData, 'attendance')
@@ -294,7 +303,7 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
   const timetable = getRows(scopedData, 'timetable_entries')
 
   const now = new Date()
-  const today = now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const today = new Intl.DateTimeFormat('en-PK', { timeZone: 'Asia/Karachi', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now)
   const monthStarts = Array.from({ length: 6 }, (_, index) => new Date(now.getFullYear(), now.getMonth() - 5 + index, 1))
   const monthLabels = monthStarts.map(month => month.toLocaleDateString(undefined, { month: 'short' }))
   const monthlyCounts = (rows: RecordRow[], dateKeys: string[]) => monthStarts.map(month =>
@@ -605,6 +614,11 @@ type WorkspaceTab = { id: string; route: string; targetKey: string; targetWindow
 
 export function Dashboard({ onToast }: Props) {
   const { user, mode, signOut } = useAuth()
+  const [clockNow, setClockNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(new Date()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [workspaceTabs, setWorkspaceTabs] = useState<WorkspaceTab[]>([{ id: 'overview', route: 'overview', targetKey: 'overview', targetWindow: 'overview', title: 'Dashboard' }])
   const [activeTabId, setActiveTabId] = useState('overview')
   const activeTab = workspaceTabs.find(tab => tab.id === activeTabId) ?? workspaceTabs[0]
@@ -667,7 +681,6 @@ export function Dashboard({ onToast }: Props) {
   }, [activeNavigationTab.groupKey,activeNavigationTab.itemKey])
 
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
-  const visibleGroups = useMemo(() => roleNavigationGroups(user!.role), [user?.role])
   const visibleSections = useMemo(() => {
     const sections = roleNavigationSections(user!.role,stage7CareAreas)
     if (!user?.customAccessConfigured || user.role === 'owner') return sections
@@ -686,12 +699,247 @@ export function Dashboard({ onToast }: Props) {
   const searchResults = useMemo(() => {
     const query = searchText.trim().toLowerCase()
     if (!query) return []
-    const items = visibleGroups.flatMap(group => (group.key === 'dashboard' ? ['Dashboard'] : group.items).map(title => {
-      const itemKey = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-      return { title, group: group.label, groupKey: group.key, itemKey, route: getNavigationRoute(group.key, title, user!.role) }
+    const items = visibleSections.flatMap(section => section.groups.flatMap(group => {
+      if (group.key === 'dashboard') return [{ title: 'Dashboard', group: 'Dashboard', groupKey: 'dashboard', itemKey: 'dashboard', route: 'overview' }]
+      return (group.sourceItems ?? []).map(source => ({
+        title: source.label,
+        group: group.label,
+        groupKey: source.groupKey,
+        itemKey: source.itemKey,
+        route: getNavigationRoute(source.groupKey, source.sourceLabel, user!.role),
+      }))
     }))
     return items.filter(item => item.route && `${item.title} ${item.group}`.toLowerCase().includes(query)).slice(0, 8)
-  }, [searchText, visibleGroups])
+  }, [searchText, visibleSections, user?.role])
+
+  const searchPermissions = useMemo(() => new Set(
+    visibleSections.flatMap(section => section.groups).flatMap(group => group.sourceItems ?? []).flatMap(item => item.accessModules),
+  ), [visibleSections])
+  const [recordSearchResults, setRecordSearchResults] = useState<GlobalRecordSearchResult[]>([])
+  const [recordSearchLoading, setRecordSearchLoading] = useState(false)
+  useEffect(() => {
+    const rawQuery = searchText.trim()
+    const searchClient = supabase
+    if (!searchClient || rawQuery.length < 2) {
+      setRecordSearchResults([])
+      setRecordSearchLoading(false)
+      return
+    }
+    // Keep PostgREST's OR-expression syntax out of user-controlled input.
+    const query = rawQuery.normalize('NFKC').replace(/[^\p{L}\p{N}\s@._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 64)
+    if (query.length < 2) {
+      setRecordSearchResults([])
+      setRecordSearchLoading(false)
+      return
+    }
+    let live = true
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        setRecordSearchLoading(true)
+        const matches: GlobalRecordSearchResult[] = []
+        const pattern = `%${query}%`
+        const addRows = async (
+          request: PromiseLike<unknown>,
+          category: string,
+          route: string,
+          groupKey: string,
+          itemKey: string,
+          titleKeys: string[],
+          detailKeys: string[],
+        ) => {
+          try {
+            const response = await request as { data?: unknown[] | null; error?: unknown }
+            if (response.error || !Array.isArray(response.data)) return
+            for (const value of response.data) {
+              if (!value || typeof value !== 'object') continue
+              const row = value as Record<string, unknown>
+              const title = titleKeys.map(key => row[key]).find(value => typeof value === 'string' && value.trim())
+              if (typeof title !== 'string' || !title.trim()) continue
+              const detail = detailKeys.map(key => row[key]).find(value => typeof value === 'string' && value.trim())
+              matches.push({
+                id: String(row.id ?? title),
+                category,
+                title: title.trim(),
+                detail: typeof detail === 'string' ? detail.trim() : '',
+                route,
+                groupKey,
+                itemKey,
+              })
+            }
+          } catch {
+            // Individual categories may be unavailable to a role under RLS.
+            // A failed category must not expose data or break other search results.
+          }
+        }
+        const jobs: Promise<void>[] = []
+        const institutionId = user!.institutionId
+        if (searchPermissions.has('students')) {
+          jobs.push(addRows(
+            searchClient.from('students').select('id,full_name,admission_no,fr_number,class_name,section_name,application_status')
+              .eq('institution_id', institutionId)
+              .or(`full_name.ilike.${pattern},admission_no.ilike.${pattern},fr_number.ilike.${pattern},father_name.ilike.${pattern},guardian_name.ilike.${pattern}`)
+              .limit(6),
+            'Student / admission', 'students:directory', 'people-hr', 'students',
+            ['full_name'], ['admission_no', 'fr_number', 'class_name', 'section_name', 'application_status'],
+          ))
+        }
+        if (user!.role === 'owner' || user!.role === 'admin') {
+          jobs.push(addRows(
+            searchClient.from('admission_enquiries').select('id,enquiry_no,student_name,class_applied_for,guardian_name,guardian_phone,status')
+              .eq('institution_id', institutionId)
+              .or(`enquiry_no.ilike.${pattern},student_name.ilike.${pattern},class_applied_for.ilike.${pattern},guardian_name.ilike.${pattern},guardian_phone.ilike.${pattern}`)
+              .limit(5),
+            'Admission enquiry', 'frontoffice:admissions', 'frontoffice', 'admissions',
+            ['student_name', 'enquiry_no'], ['class_applied_for', 'guardian_name', 'status'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('programs')) {
+          const classRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:classes' : 'academic:classes-sections'
+          jobs.push(addRows(
+            searchClient.from('classes').select('id,name,code,section,grade_level,is_active')
+              .eq('institution_id', institutionId)
+              .or(`name.ilike.${pattern},code.ilike.${pattern},section.ilike.${pattern},grade_level.ilike.${pattern}`)
+              .limit(5),
+            'Class / section', classRoute, 'classes-sections', 'all-classes',
+            ['name'], ['code', 'section', 'grade_level', 'is_active'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('subjects')) {
+          const subjectRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:subjects' : 'academic:subjects-courses'
+          jobs.push(addRows(
+            searchClient.from('subjects').select('id,name,subject_code,department,status')
+              .eq('institution_id', institutionId)
+              .or(`name.ilike.${pattern},subject_code.ilike.${pattern},department.ilike.${pattern}`)
+              .limit(5),
+            'Subject', subjectRoute, 'subjects', 'all-subjects',
+            ['name'], ['subject_code', 'department', 'status'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('programs')) {
+          const sessionRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:academic_sessions' : 'academic:academic-sessions'
+          jobs.push(addRows(
+            searchClient.from('academic_sessions').select('id,session_name,name,code,status,is_current')
+              .eq('institution_id', institutionId)
+              .or(`session_name.ilike.${pattern},name.ilike.${pattern},code.ilike.${pattern}`)
+              .limit(4),
+            'Academic session', sessionRoute, 'academic-sessions', 'all-academic-sessions',
+            ['session_name', 'name'], ['code', 'status', 'is_current'],
+          ))
+        }
+        if (searchPermissions.has('employees') || searchPermissions.has('hr') || searchPermissions.has('payroll')) {
+          jobs.push(addRows(
+            searchClient.from('teachers').select('id,full_name,employee_no,department,subject')
+              .eq('institution_id', institutionId)
+              .or(`full_name.ilike.${pattern},employee_no.ilike.${pattern},department.ilike.${pattern},email.ilike.${pattern},phone.ilike.${pattern}`)
+              .limit(6),
+            'Faculty / staff', 'employees:directory', 'people-hr', 'teachers',
+            ['full_name'], ['employee_no', 'department', 'subject'],
+          ))
+        }
+        if (searchPermissions.has('fees')) {
+          jobs.push(addRows(
+            searchClient.from('fee_invoices').select('id,invoice_no,invoice_number,student_name,admission_no,fee_title,status')
+              .eq('institution_id', institutionId)
+              .or(`invoice_no.ilike.${pattern},invoice_number.ilike.${pattern},student_name.ilike.${pattern},admission_no.ilike.${pattern},fee_title.ilike.${pattern}`)
+              .limit(6),
+            'Fee invoice', 'finance:fees:invoices', 'fees', 'fee-invoices',
+            ['invoice_no', 'invoice_number', 'fee_title'], ['student_name', 'admission_no', 'status'],
+          ))
+        }
+        if (searchPermissions.has('fees')) {
+          jobs.push(addRows(
+            searchClient.from('fee_payments').select('id,receipt_number,receipt_no,payment_reference,amount,payment_date,payment_method,status')
+              .eq('institution_id', institutionId)
+              .or(`receipt_number.ilike.${pattern},receipt_no.ilike.${pattern},payment_reference.ilike.${pattern},payment_method.ilike.${pattern}`)
+              .limit(5),
+            'Payment receipt', 'finance:fees:payments', 'payments', 'payment-collection',
+            ['receipt_number', 'receipt_no', 'payment_reference'], ['amount', 'payment_date', 'payment_method', 'status'],
+          ))
+        }
+        if (searchPermissions.has('examinations')) {
+          jobs.push(addRows(
+            searchClient.from('exams').select('id,title,class_name,subject,exam_date,status')
+              .eq('institution_id', institutionId)
+              .or(`title.ilike.${pattern},class_name.ilike.${pattern},subject.ilike.${pattern}`)
+              .limit(6),
+            'Examination', user!.role === 'student' || user!.role === 'parent' ? 'institutional:examinations:examination-timetable' : 'institutional:examinations:examination-programs', 'examinations', 'examinations',
+            ['title'], ['class_name', 'subject', 'exam_date', 'status'],
+          ))
+        }
+        if (searchPermissions.has('examinations')) {
+          jobs.push(addRows(
+            searchClient.from('exam_results').select('id,student_name,exam_title,subject,grade,result_status,approval_status')
+              .eq('institution_id', institutionId)
+              .or(`student_name.ilike.${pattern},exam_title.ilike.${pattern},subject.ilike.${pattern},grade.ilike.${pattern}`)
+              .limit(5),
+            'Examination result', user!.role === 'student' || user!.role === 'parent' ? 'exam_results:published' : 'exam_results:all', 'examinations', 'results-and-result-approval',
+            ['student_name', 'exam_title'], ['subject', 'grade', 'result_status', 'approval_status'],
+          ))
+        }
+        if (searchPermissions.has('announcements')) {
+          jobs.push(addRows(
+            searchClient.from('announcements').select('id,title,audience,published_at')
+              .eq('institution_id', institutionId)
+              .ilike('title', pattern)
+              .limit(6),
+            'Announcement', 'announcements', 'communication', 'circulars-notices',
+            ['title'], ['audience', 'published_at'],
+          ))
+        }
+        if (searchPermissions.has('assignments')) {
+          jobs.push(addRows(
+            searchClient.from('assignments').select('id,title,class_name,subject,due_date,status')
+              .eq('institution_id', institutionId)
+              .or(`title.ilike.${pattern},class_name.ilike.${pattern},subject.ilike.${pattern}`)
+              .limit(6),
+            'Assignment', 'assignments', 'teaching', 'homework',
+            ['title'], ['class_name', 'subject', 'due_date', 'status'],
+          ))
+        }
+        if (searchPermissions.has('certificates') || searchPermissions.has('students')) {
+          jobs.push(addRows(
+            searchClient.from('student_documents').select('id,title,file_name,document_type,verification_status')
+              .eq('institution_id', institutionId)
+              .or(`title.ilike.${pattern},file_name.ilike.${pattern},document_type.ilike.${pattern}`)
+              .limit(5),
+            'Student document', 'students:documents', 'people-hr', 'student-documentation',
+            ['title', 'file_name'], ['document_type', 'verification_status'],
+          ))
+        }
+        if (searchPermissions.has('employees') || searchPermissions.has('certificates')) {
+          jobs.push(addRows(
+            searchClient.from('staff_documents').select('id,title,file_name,document_type,status')
+              .eq('institution_id', institutionId)
+              .or(`title.ilike.${pattern},file_name.ilike.${pattern},document_type.ilike.${pattern}`)
+              .limit(5),
+            'Staff document', 'peoplehr:contracts', 'people-hr', 'employee-contracts-documents',
+            ['title', 'file_name'], ['document_type', 'status'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('subjects')) {
+          jobs.push(addRows(
+            searchClient.from('study_materials').select('id,title,file_name,material_type,visibility')
+              .eq('institution_id', institutionId)
+              .or(`title.ilike.${pattern},file_name.ilike.${pattern},material_type.ilike.${pattern}`)
+              .limit(5),
+            'Learning resource', 'academic:study-materials', 'curriculum', 'learning-materials',
+            ['title', 'file_name'], ['material_type', 'visibility'],
+          ))
+        }
+        await Promise.all(jobs)
+        if (live) {
+          const unique = new Map<string, GlobalRecordSearchResult>()
+          for (const item of matches) unique.set(item.category + ':' + item.id, item)
+          setRecordSearchResults([...unique.values()].slice(0, 18))
+          setRecordSearchLoading(false)
+        }
+      })()
+    }, 260)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [searchText, searchPermissions, user?.id, user?.institutionId])
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 820px)')
@@ -950,6 +1198,14 @@ export function Dashboard({ onToast }: Props) {
   function selectSearchResult(result: { title: string; group: string; groupKey: string; itemKey: string; route?: string }) {
     if (!result.route) return
     navigate(result.route, { title: result.title, groupKey: result.groupKey, itemKey: result.itemKey })
+    setSearchOpen(false)
+    setSearchText('')
+  }
+
+  function selectRecordSearchResult(result: GlobalRecordSearchResult) {
+    navigate(result.route, { title: result.title, groupKey: result.groupKey, itemKey: result.itemKey })
+    setSearchOpen(false)
+    setSearchText('')
   }
 
   function toggleGroup(key: string) {
@@ -963,6 +1219,37 @@ export function Dashboard({ onToast }: Props) {
   }
 
   const compactSidebar = sidebarCollapsed && !isMobileNav
+  const topbarDate = new Intl.DateTimeFormat('en-PK', {
+    timeZone: 'Asia/Karachi', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+  }).format(clockNow)
+  const topbarTime = new Intl.DateTimeFormat('en-PK', {
+    timeZone: 'Asia/Karachi', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+  }).format(clockNow)
+  const currentMenuGroup = visibleSections.flatMap(section => section.groups).find(group =>
+    group.sourceItems?.some(item => item.groupKey === activeNavigationTab.groupKey && item.itemKey === activeNavigationTab.itemKey),
+  )
+  const quickAccessLinks = user!.role === 'owner' || user!.role === 'admin'
+    ? [
+      { label: 'Attendance Register', route: 'attendance:students', icon: CalendarCheck },
+      { label: 'New Admission', route: 'students:admissions', icon: GraduationCap },
+      { label: 'Fee Invoice', route: 'finance:fees:invoices', icon: Wallet },
+      { label: 'Website Updater', route: 'governance:website-content', icon: Globe2 },
+    ]
+    : user!.role === 'teacher'
+      ? [
+        { label: 'Student Attendance', route: 'attendance:students', icon: CalendarCheck },
+        { label: 'Assignments', route: 'assignments', icon: BookOpen },
+      ]
+      : user!.role === 'accountant'
+        ? [
+          { label: 'Fee Invoices', route: 'finance:fees:invoices', icon: Wallet },
+          { label: 'Payments', route: 'finance:fees:payments', icon: Banknote },
+        ]
+        : [
+          { label: 'My Profile', route: user!.role === 'student' || user!.role === 'parent' ? 'profile' : 'personal:my-profile', icon: UserRound },
+          { label: 'Timetable', route: 'timetable:week', icon: CalendarDays },
+          { label: 'Results', route: 'exam_results:published', icon: Award },
+        ]
 
   return <div className={`pro-app-shell ${sidebarOpen ? 'navigation-open' : ''} ${compactSidebar ? 'sidebar-collapsed' : ''}`} data-view-mode="modern" data-theme={displayPreferences.theme} data-font-size={displayPreferences.fontSize} data-reduced-motion={displayPreferences.reducedMotion ? 'true' : 'false'}>
     <aside className={`pro-sidebar ${sidebarOpen ? 'is-open' : ''} ${compactSidebar ? 'is-collapsed' : ''}`} aria-hidden={isMobileNav && !sidebarOpen}>
@@ -1003,8 +1290,10 @@ export function Dashboard({ onToast }: Props) {
                     const ItemIcon = pageIcon(source.label,GroupIcon)
                     const unavailableGroupKey = route?.startsWith('unavailable:') ? route.slice('unavailable:'.length).split(':')[0] : ''
                     const genericPageAvailable = Boolean(unavailableGroupKey && getWorkspaceGroup(unavailableGroupKey)?.roles.includes(user!.role))
-                    const connected = Boolean(route && (!route.startsWith('unavailable:') || genericPageAvailable))
-                    return <button key={source.key} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={source.label} title={source.label} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(source.groupKey,source.sourceLabel,source.label)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{source.label}</span>{connected && <i className="pro-nav-connected" title="Connected workspace"/>}</button>
+                    const unavailable = Boolean(route?.startsWith('unavailable:') && !genericPageAvailable)
+                    const acceptancePending = Boolean(route?.startsWith('institutional:'))
+                    const pageTitle = source.label + (acceptancePending ? ' — mapped workspace; operational acceptance pending' : unavailable ? ' — not yet available' : '')
+                    return <button key={source.key} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={source.label} title={pageTitle} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(source.groupKey,source.sourceLabel,source.label)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{source.label}</span>{acceptancePending && <i className="pro-nav-pending" title="Mapped workspace; operational acceptance pending"/>}{unavailable && <i className="pro-nav-unavailable" title="Not yet available"/>}</button>
                   })}
                 </div>)}
               </div>}
@@ -1012,7 +1301,11 @@ export function Dashboard({ onToast }: Props) {
           })}
         </div>)}
       </nav>
-      <section className="pro-quick-access" aria-label="Session">
+      <section className="pro-quick-access" aria-label="Quick access and session">
+        <div className="pro-quick-access-label">Quick Access</div>
+        {quickAccessLinks.map(item => <button type="button" className="pro-nav-item pro-quick-link" key={item.label} title={item.label} onClick={() => navigate(item.route, { title: item.label })}>
+          <span className="pro-nav-icon"><item.icon size={16}/></span><span className="pro-nav-title">{item.label}</span>
+        </button>)}
         <button type="button" className="pro-nav-item pro-signout-item" aria-label="Sign out" title="Sign out" onClick={() => void logout()}>
           <span className="pro-nav-icon"><LogOut size={16}/></span><span className="pro-nav-title">Sign out</span>
         </button>
@@ -1024,14 +1317,29 @@ export function Dashboard({ onToast }: Props) {
       <header className="pro-topbar">
         <div className="pro-topbar-left">
           <button className="pro-mobile-menu" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={sidebarOpen}><Menu size={19}/></button>
+          <div className="pro-topbar-page-title">
+            <small>GIDC PORTAL <i>/</i> {currentMenuGroup?.label ?? 'Dashboard'}</small>
+            <strong>{activeTab.title || 'Dashboard'}</strong>
+          </div>
           <div className="pro-search-wrap">
-            <label className="pro-global-search"><Search size={17}/><input id="ed360-workspace-search" type="search" aria-label="Search available pages and tools" placeholder="Search pages and tools…" value={searchText} onFocus={() => setSearchOpen(true)} onChange={event => { setSearchText(event.target.value); setSearchOpen(true) }} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearchText('') } else if (event.key === 'Enter' && searchResults[0]) selectSearchResult(searchResults[0]) }}/>{searchText && <button type="button" aria-label="Clear search" onClick={() => { setSearchText(''); setSearchOpen(false) }}>×</button>}</label>
-            {searchOpen && searchText.trim() && <div className="pro-search-results" role="listbox" aria-label="Workspace search results">{searchResults.length ? searchResults.map(result => <button type="button" key={result.group + '-' + result.title} role="option" onClick={() => selectSearchResult(result)}><span><b>{result.title}</b><small>{result.group}</small></span><ArrowRight size={15}/></button>) : <div className="pro-search-empty">No matching workspace found.</div>}</div>}
+            <label className="pro-global-search"><Search size={17}/><input id="ed360-workspace-search" type="search" aria-label="Search available pages and tools" placeholder="Search pages and tools…" title="Search students, staff, fees, admissions, documents and pages" value={searchText} onFocus={() => setSearchOpen(true)} onChange={event => { setSearchText(event.target.value); setSearchOpen(true) }} onKeyDown={event => { if (event.key === 'Escape') { setSearchOpen(false); setSearchText('') } else if (event.key === 'Enter' && recordSearchResults[0]) selectRecordSearchResult(recordSearchResults[0]); else if (event.key === 'Enter' && searchResults[0]) selectSearchResult(searchResults[0]) }}/>{searchText && <button type="button" aria-label="Clear search" onClick={() => { setSearchText(''); setSearchOpen(false) }}>×</button>}</label>
+            {searchOpen && searchText.trim() && <div className="pro-search-results" role="listbox" aria-label="Search results">
+              {recordSearchResults.length > 0 && <div className="pro-search-section-label">Institution records</div>}
+              {recordSearchResults.map(result => <button type="button" key={result.category + '-' + result.id} role="option" onClick={() => selectRecordSearchResult(result)}><span><b>{result.title}</b><small>{result.category}{result.detail ? ' · ' + result.detail : ''}</small></span><ArrowRight size={15}/></button>)}
+              {recordSearchLoading && <div className="pro-search-empty">Searching permitted institution records…</div>}
+              {searchResults.length > 0 && <div className="pro-search-section-label">Pages and tools</div>}
+              {searchResults.map(result => <button type="button" key={result.group + '-' + result.title} role="option" onClick={() => selectSearchResult(result)}><span><b>{result.title}</b><small>{result.group}</small></span><ArrowRight size={15}/></button>)}
+              {!recordSearchLoading && !recordSearchResults.length && !searchResults.length && <div className="pro-search-empty">No matching records or pages were found.</div>}
+            </div>}
           </div>
         </div>
 
         <div className="pro-topbar-right">
-          {['owner', 'admin'].includes(user!.role) && <button type="button" className="cwm-open-button" onClick={() => navigate('governance:website-content', { title: 'Public Website Content' })}><Globe2 size={16}/> Public website</button>}
+          <time className="pro-pakistan-clock" dateTime={clockNow.toISOString()} title="Pakistan Standard Time (UTC+05:00)">
+            <Clock3 size={15}/>
+            <span><b>{topbarDate}</b><small>{topbarTime} PKT</small></span>
+          </time>
+          {['owner', 'admin'].includes(user!.role) && <button type="button" className="cwm-open-button" onClick={() => navigate('governance:website-content', { title: 'Website Updater' })}><Globe2 size={16}/> Website Updater</button>}
           <div className="ed360-display-controls">
             <button ref={displaySettingsTriggerRef} type="button" className="ed360-display-settings-trigger" aria-expanded={displaySettingsOpen} aria-controls="ed360-display-settings" onClick={() => setDisplaySettingsOpen(open => !open)}>
               <Settings size={16}/><span>Display</span>

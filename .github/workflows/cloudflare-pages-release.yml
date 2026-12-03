@@ -65,6 +65,9 @@ jobs:
       - name: Audit modal keyboard behavior and specialist workspace visual coverage
         run: npm run audit:modal-windows
 
+      - name: Test Prompt 5 dashboard, search and attendance hardening
+        run: npm run test:prompt5-hardening
+
       - name: Verify project structure, navigation and security guards
         run: npm run verify:project
 

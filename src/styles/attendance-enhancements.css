@@ -134,3 +134,34 @@
 .ed360-attendance-workspace .ed360-shift-management th,.ed360-attendance-workspace .ed360-shift-management td{padding:9px 10px;border-bottom:1px solid #edf2ef;text-align:left;font-size:11px}
 .ed360-attendance-workspace .ed360-shift-management th{background:#f7faf8;color:#62736d;font-size:10px;text-transform:uppercase;letter-spacing:.04em}
 .ed360-attendance-workspace .ed360-shift-management tr:last-child td{border-bottom:0}
+
+
+/* GIDC Prompt 5: Late attendance and auditable student mark corrections. */
+.attendance-mark-button.mark-late,.attendance-legend .mark-late,.ed360-attendance-bulk .mark-late{
+ color:#80511a;background:#fff0d6;border-color:#f0cf91
+}
+.attendance-mark-button.mark-late[aria-pressed="true"]{color:#fff;background:#ae7628;border-color:#ae7628}
+.ed360-attendance-summary-metrics .is-late{color:#875c20;background:#fff7e8;border-color:#f1dfbd}
+.ed360-attendance-summary-metrics .is-late strong{color:#9a6720}
+.attendance-correction-reason{min-width:180px;border-color:#d7a45a!important;background:#fffaf0!important}
+.attendance-grid-row .attendance-time-fields{flex-wrap:wrap}
+.attendance-grid-row .attendance-time-fields .attendance-correction-reason{flex:1 1 190px}
+.ed360-attendance-bulk .mark-late{color:#875c20;background:#fff1d8}
+@media(max-width:780px){
+ .attendance-grid-row .attendance-time-fields .attendance-correction-reason{width:100%;min-width:0;flex-basis:100%}
+}
+
+
+/* Employee-only attendance outcomes. */
+.attendance-mark-button.mark-remote,.attendance-mark-button.mark-excused{
+ color:#426f78;background:#e8f4f5;border-color:#c8e1e4
+}
+.attendance-mark-button.mark-half-day{
+ color:#7d642b;background:#fff7df;border-color:#ead8a1
+}
+.attendance-mark-button.mark-remote[aria-pressed="true"],.attendance-mark-button.mark-excused[aria-pressed="true"]{
+ color:#fff;background:#477b84;border-color:#477b84
+}
+.attendance-mark-button.mark-half-day[aria-pressed="true"]{
+ color:#fff;background:#a88a3b;border-color:#a88a3b
+}
