@@ -82,7 +82,7 @@ test('version history supports version comparison and confirmed restoration', ()
 
 test('public photo and PDF upload surfaces remain available in the website editor', () => {
   assert.match(manager, /gidc-public-media/)
-  assert.match(manager, /uploadMagazinePdf/)
+  assert.match(manager, /handleMagazinePdfUpload/)
   assert.match(manager, /handleBulkPhotoUpload/)
   assert.match(manager, /Replace poster image/)
 })
