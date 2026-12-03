@@ -173,6 +173,7 @@ export function PortalRegistrationScreen({ onBack }: { onBack: () => void }) {
         action:'submit_request',
         registration:{
           ...values,
+          studentFullName:values.requestType==='student'?values.applicantFullName:values.studentFullName,
           email:authUser.email ?? '',
           invitationCode:values.invitationCode.trim(),
         },
@@ -258,14 +259,14 @@ export function PortalRegistrationScreen({ onBack }: { onBack: () => void }) {
           <label><span>College invitation code</span><input required value={values.invitationCode} onChange={e=>update('invitationCode',e.target.value)} placeholder="Enter the code supplied by the college"/></label>
           <div className="portal-field-grid">
             <label><span>{values.requestType==='student'?'Student full name':'Parent / guardian full name'}</span><input required value={values.applicantFullName} onChange={e=>update('applicantFullName',e.target.value)} /></label>
-            <label><span>Student full name</span><input required value={values.studentFullName} onChange={e=>update('studentFullName',e.target.value)}/></label>
+            {values.requestType==='parent' && <label><span>Student full name</span><input required value={values.studentFullName} onChange={e=>update('studentFullName',e.target.value)}/></label>}
             <label><span>Admission number</span><input required value={values.admissionNo} onChange={e=>update('admissionNo',e.target.value)}/></label>
             <label><span>Student date of birth</span><input type="date" required value={values.dateOfBirth} onChange={e=>update('dateOfBirth',e.target.value)}/></label>
             <label><span>Guardian name on college record</span><input required value={values.guardianName} onChange={e=>update('guardianName',e.target.value)}/></label>
             <label><span>Contact phone (optional)</span><input type="tel" value={values.phone} onChange={e=>update('phone',e.target.value)}/></label>
             {values.requestType==='parent' && <label><span>Relationship to student</span><input required value={values.relationship} onChange={e=>update('relationship',e.target.value)} placeholder="Parent, mother, father, guardian…"/></label>}
-            <label><span>Academic session (optional)</span><input value={values.academicSession} onChange={e=>update('academicSession',e.target.value)} placeholder="e.g. 2026–27"/></label>
-            <label><span>Class / programme (optional)</span><input value={values.className} onChange={e=>update('className',e.target.value)}/></label>
+            <label><span>Academic session{values.requestType==='student'?'':' (optional)'}</span><input required={values.requestType==='student'} value={values.academicSession} onChange={e=>update('academicSession',e.target.value)} placeholder="e.g. 2026–27"/></label>
+            <label><span>Class / programme{values.requestType==='student'?'':' (optional)'}</span><input required={values.requestType==='student'} value={values.className} onChange={e=>update('className',e.target.value)}/></label>
           </div>
           <p className="portal-privacy-note">Do not submit another person’s information unless you are authorised. These details are used only to match the invitation and the existing college record.</p>
           <button className="portal-primary" type="submit" disabled={busy}>{busy?'Checking college record…':'Submit for college review'} <ArrowRight size={16}/></button>
