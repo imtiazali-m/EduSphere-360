@@ -8,6 +8,7 @@ const pageStyles = readFileSync('src/styles/college-home-page.css', 'utf8')
 const managerStyles = readFileSync('src/styles/college-website-manager.css', 'utf8')
 const saveMigration = readFileSync('supabase/migrations/20261203190705_gidc_website_content_atomic_save.sql', 'utf8')
 const versionMigration = readFileSync('supabase/migrations/20261203190304_gidc_website_content_version_history.sql', 'utf8')
+const unpublishMigration = readFileSync('supabase/migrations/20261203191500_gidc_website_content_unpublish_action.sql', 'utf8')
 
 const routes = [
   'home', 'about', 'academics', 'admissions', 'principal', 'faculty', 'departments',
@@ -71,7 +72,7 @@ test('saving a private draft does not update the public institution settings row
   assert.match(manager, /The current public website remains unchanged/)
   assert.match(manager, /function unpublishWebsite/)
   assert.match(manager, /persistWebsiteContent\(content, false, 'unpublish'\)/)
-  assert.match(saveMigration, /unpublish/)
+  assert.match(unpublishMigration, /unpublish/)
 
 })
 
