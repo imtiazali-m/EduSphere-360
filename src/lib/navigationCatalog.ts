@@ -198,6 +198,7 @@ function displayItemLabel(groupKey:string,item:WorkspaceMenuItem,role:WorkspaceR
   const common:Record<string,string> = {
     'people-hr:students':'Student Directory',
     'people-hr:admissions-enrollment':'Admissions & Enrollment',
+    'people-hr:family-portal-access':'Family Portal Access',
     'people-hr:faculty-staff':'Faculty & Staff Directory',
     'classes-sections:add-class':'Create Class',
     'subjects:add-subject':'Create Subject',
