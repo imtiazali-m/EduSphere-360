@@ -31,7 +31,7 @@ check('In-app messages allow recipients to archive and restore their own message
  assert.ok(communication.includes('async function archiveMessage') && communication.includes("status:'archived'"),'Recipients must be able to archive delivered messages')
  assert.ok(communication.includes('async function restoreMessage') && communication.includes("status:'read'"),'Recipients must be able to restore archived messages to their inbox')
  assert.ok(communication.includes("row.recipient_user_id!==user.id"),'Message archive/restore must be limited to the recipient')
- assert.ok(communication.includes('institution_messages').not || communication.includes('institution_messages'),'Message state must use the institution-scoped register')
+ assert.ok(communication.includes(".eq('institution_id',user.institutionId).eq('id',row.id)"),'Archive and restore updates must be scoped to the message institution and row')
 })
 check('Behaviour and Skills has distinct database-backed pages and record workflows', () => {
   const behaviour = read('src/components/BehaviourSkillsWorkspace.tsx')
