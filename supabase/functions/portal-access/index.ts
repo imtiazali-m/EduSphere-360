@@ -119,7 +119,7 @@ async function claim(
   return data;
 }
 
-async function submitRequest(admin: ReturnType<typeof createClient>, user: User, input: Record<string, unknown>) {
+async function submitRequest(admin: ReturnType<typeof createClient>, user: User, input: Record<string, unknown>, request: Request) {
   if (!user.email || !user.email_confirmed_at) throw new Error("Confirm your email address before continuing.");
   const requestType = input.requestType === "student" ? "student" : input.requestType === "parent" ? "parent" : "";
   const token = clean(input.invitationCode, 128).replace(/\s/g, "").toLowerCase();
@@ -137,7 +137,7 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
   }
   if (norm(input.email) && norm(input.email) !== norm(email)) return { success: false, message: GENERIC };
 
-  const ip = requestIp(input);
+  const ip = requestIp(request);
   const ipAllowed = await limitAttempt(admin, "ip:" + ip, 12);
   const userAllowed = await limitAttempt(admin, "user:" + user.id, 5);
   if (!ipAllowed || !userAllowed) return { success: false, rateLimited: true, message: "Too many attempts. Please try again later." };
@@ -217,8 +217,10 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
   const result = await claim(admin, user, requestRow.id, claimToken);
   return { success: true, requestId: requestRow.id, requestStatus: "pending_management_review", claim: result };
 }
-function requestIp(input: Record<string, unknown>) {
-  return clean(input.clientIp, 80) || "edge-client";
+function requestIp(request: Request) {
+  const direct = request.headers.get("cf-connecting-ip");
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return clean(direct || forwarded, 80) || "edge-client";
 }
 async function listRequests(admin: ReturnType<typeof createClient>, institutionId: string, status: string) {
   let query = admin.from("portal_access_requests").select(
@@ -249,7 +251,7 @@ Deno.serve(async (request: Request) => {
       const input = body.registration && typeof body.registration === "object"
         ? body.registration as Record<string, unknown>
         : body;
-      const result = await submitRequest(admin, user, input);
+      const result = await submitRequest(admin, user, input, request);
       if (result.success) return reply(request, result);
       return reply(request, result, result.rateLimited ? 429 : 202);
     }
