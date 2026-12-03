@@ -614,7 +614,6 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
 
   return (
     <div className="es-auth-page gidc-login-page">
-      <AuthVisualPanel variant="login" />
       <main className="es-auth-main">
         <AuthTopline navigate={navigate} mode="login" />
         <div className="es-auth-form-wrap">
@@ -854,8 +853,7 @@ export function ResetPasswordScreen({ navigate }: ScreenProps) {
     try { await signOut() } finally { clearRecoveryMode(); navigate('login') }
   }
 
-  return <div className="es-auth-page">
-    <AuthVisualPanel variant="login" />
+  return <div className="es-auth-page gidc-login-page">
     <main className="es-auth-main">
       <div className="es-auth-form-wrap">
         <section className="es-auth-card es-login-card" aria-live="polite">
