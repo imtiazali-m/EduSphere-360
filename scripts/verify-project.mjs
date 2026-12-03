@@ -628,7 +628,7 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(quickStart > navEnd, 'Quick Access must be outside the scrollable navigation at the sidebar bottom')
   assert.ok(!dashboardSource.includes('pro-menu-overview') && !dashboardSource.includes('Menu overview'), 'Dashboard must not repeat the sidebar menu')
   assert.ok(dashboardSource.includes('roleNavigationGroups(user!.role)'), 'Sidebar navigation must follow role permissions')
-  assert.ok(dashboardSource.includes('roleNavigationSections(user!.role,stage7CareAreas)') && dashboardSource.includes('pro-nav-section-label'), 'Sidebar must render parent sections while applying per-user Stage 7 care grants')
+  assert.ok(dashboardSource.includes('roleNavigationSections(user!.role,stage7CareAreas)') && dashboardSource.includes('pro-nav-functional-group') && dashboardSource.includes('pro-nav-subgroup'), 'Sidebar must render functional parent groups while applying per-user Stage 7 care grants')
   assert.ok(dashboardSource.includes('ed360-dashboard'), 'Approved first-image dashboard layout is missing')
   assert.ok(dashboardSource.includes('ed360-metric-grid') && dashboardSource.includes('ed360-line-chart') && dashboardSource.includes('ed360-module-panel'), 'Dashboard statistics, academic chart or module overview is missing')
   assert.ok(dashboardSource.includes('ed360-recent-panel') && dashboardSource.includes('ed360-events-panel') && dashboardSource.includes('ed360-quick-stats-panel'), 'Dashboard activity, events or quick statistics panel is missing')
