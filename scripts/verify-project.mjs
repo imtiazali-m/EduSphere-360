@@ -339,7 +339,7 @@ check('The full institutional menu maps every submenu to a working destination',
   assert.ok(menuDestinationCount >= 390, 'All specified submenu destinations should be present')
   const administration = institutionalMenu.find(group => group.key === 'administration')
   const peopleHR = institutionalMenu.find(group => group.key === 'people-hr')
-  assert.deepEqual(peopleHR?.items.map(item => item.label), ['Admissions & Enrollment','Students','Parents & Guardians','Teachers','Faculty & Staff','HR & Recruitment','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records','Alumni'], 'People & HR must contain the ten approved Stage 6 destinations in lifecycle order')
+  assert.deepEqual(peopleHR?.items.map(item => item.label), ['Admissions & Enrollment','Students','Parents & Guardians','Family Portal Access','Teachers','Faculty & Staff','HR & Recruitment','Employee Contracts & Documents','Employee Performance','Payroll & Salary Records','Alumni'], 'People & HR source catalogue must preserve the ten Stage 6 destinations plus the new family portal entry')
   assert.deepEqual(administration?.items.map(item => item.label), [
     'Institute Profile','Campus and Branch Management','Organisational Structure','Department Directory','Designation Catalogue',
     'Academic Structure & Sections','Institute Settings','Branding & Document Settings','Student Policies','Faculty Policies',
