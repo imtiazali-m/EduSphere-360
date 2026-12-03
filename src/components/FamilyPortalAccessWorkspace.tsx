@@ -18,7 +18,13 @@ type Student = {id:string;admission_no:string|null;full_name:string;class_name:s
 type PortalRequest = {
   id:string;student_id:string;request_type:'student'|'parent';applicant_full_name:string;applicant_email:string;
   applicant_phone:string|null;request_status:string;created_at:string;review_notes:string|null;
-  student?:Student|null;request_details?:Record<string,unknown>
+  student?:Student|null;request_details?:Record<string,unknown>;document_paths?:string[]
+}
+type PortalDocument={type?:string;path:string;fileName?:string;uploadedAt?:string;contentType?:string;size?:number|null}
+const requestDocuments=(row:PortalRequest):PortalDocument[]=>{
+  const raw=row.request_details?.documents
+  if(Array.isArray(raw))return raw.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==='object'&&typeof (item as Record<string,unknown>).path==='string')).map(item=>({type:String(item.type??'supporting_document'),path:String(item.path),fileName:String(item.fileName??''),uploadedAt:String(item.uploadedAt??''),contentType:String(item.contentType??''),size:typeof item.size==='number'?item.size:null}))
+  return (row.document_paths??[]).map(path=>({path,fileName:path.split('/').pop()??path}))
 }
 const defaults:Settings={registration_enabled:false,student_registration_enabled:false,guardian_registration_enabled:false,allow_graduated_student_accounts:false,opening_at:null,closing_at:null,required_document_types:[]}
 const label=(value:string)=>value.replaceAll('_',' ').replace(/\b\w/g,c=>c.toUpperCase())
@@ -42,6 +48,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
   const [loading,setLoading]=useState(true)
   const [busy,setBusy]=useState(false)
   const [savedAt,setSavedAt]=useState('')
+  const [documentUrls,setDocumentUrls]=useState<Record<string,string>>({})
 
   const institutionId=user?.institutionId ?? ''
   const call=useCallback(async <T,>(action:string,fields:Record<string,unknown>={})=>invokePortalAccess<T>({action,institutionId,...fields}),[institutionId])
@@ -99,6 +106,19 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
     finally {setBusy(false)}
   }
 
+  async function prepareDocumentPreview(path:string) {
+    if(!supabase)return
+    setBusy(true)
+    try {
+      const {data,error}=await supabase.storage.from('portal-registration-private').createSignedUrl(path,60)
+      if(error)throw error
+      if(!data?.signedUrl)throw new Error('A secure preview link could not be created.')
+      setDocumentUrls(current=>({...current,[path]:data.signedUrl}))
+      onToast('Private document preview link created. It expires in 60 seconds.')
+    } catch(err) { onToast(err instanceof Error?err.message:'The private document could not be opened.',true) }
+    finally {setBusy(false)}
+  }
+
   async function reviewRequest(requestId:string,decision:string) {
     setBusy(true)
     try {
@@ -111,6 +131,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
 
   const selectedStudent=students.find(student=>student.id===studentId)??null
   const inviteOptions=students.filter(student=>requestType==='student'?!student.user_id:true)
+  const canIssueInvitation=settings.registration_enabled&&(requestType==='student'?settings.student_registration_enabled:settings.guardian_registration_enabled)
   if(user?.role!=='owner'&&user?.role!=='admin')return <section className="portal-card"><h2>Restricted workspace</h2><p>Only an active owner or administrator can manage student and guardian portal access.</p></section>
 
   return <section className="portal-admin-workspace">
@@ -134,6 +155,7 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
               <span className="portal-status">{label(row.request_status)}</span>
             </div>
             <div className="portal-request-student"><span>Student: <b>{row.student?.full_name??'Record not available'}</b></span><span>Admission no.: <b>{row.student?.admission_no??'—'}</b></span><span>Class: <b>{row.student?.class_name??'—'}</b></span><span>Submitted: <b>{when(row.created_at)}</b></span></div>
+            {requestDocuments(row).length>0&&<div className="portal-admin-documents"><b>Submitted documents</b>{requestDocuments(row).map(doc=><div className="portal-admin-document" key={doc.path}><span><strong>{label(doc.type??'supporting_document')}</strong><small>{doc.fileName||doc.path.split('/').pop()} · {doc.contentType||'File'} · {doc.size?Math.round(doc.size/1024)+' KB':'Size not available'}</small></span>{documentUrls[doc.path]?<a href={documentUrls[doc.path]} target="_blank" rel="noreferrer">Open private preview</a>:<button type="button" className="portal-secondary small" disabled={busy} onClick={()=>void prepareDocumentPreview(doc.path)}>Prepare secure preview</button>}</div>)}</div>}
             <label className="portal-admin-note"><span>Review note</span><textarea rows={2} value={notes[row.id]??row.review_notes??''} onChange={e=>setNotes(current=>({...current,[row.id]:e.target.value}))} placeholder="Optional note for the applicant or audit record"/></label>
             <div className="portal-review-actions">
               <button type="button" className="portal-primary small" disabled={busy||row.request_status==='approved'} onClick={()=>void reviewRequest(row.id,'approve')}>Approve</button>
@@ -155,7 +177,8 @@ export function FamilyPortalAccessWorkspace({onToast}:{onToast:(message:string,e
           {selectedStudent && <div className="portal-student-summary"><b>{selectedStudent.full_name}</b><span>{selectedStudent.admission_no||'No admission number'} · {selectedStudent.class_name||'Class not recorded'}</span><small>Invitation email default: {requestType==='student'?selectedStudent.email||'Not recorded':selectedStudent.guardian_email||'Not recorded'}</small></div>}
           <label><span>{requestType==='student'?'Student email address':'Parent / guardian email address'}</span><input type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="Enter the intended recipient email"/></label>
           <label><span>Invitation expiry (days)</span><select value={expiresInDays} onChange={e=>setExpiresInDays(e.target.value)}><option value="1">1 day</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
-          <button className="portal-primary" type="submit" disabled={busy||!studentId}>{busy?'Issuing…':'Issue single-use invitation'} <ArrowRight size={16}/></button>
+          <button className="portal-primary" type="submit" disabled={busy||!studentId||!canIssueInvitation}>{busy?'Issuing…':'Issue single-use invitation'} <ArrowRight size={16}/></button>
+          {!canIssueInvitation&&<p className="portal-privacy-note">Enable portal registration and the selected account type in Settings before issuing invitations.</p>}
         </form>
         {issued && <div className="portal-invitation-result">
           <b>Invitation issued</b><small>For {issued.email} · expires {when(issued.expiresAt)}</small>
