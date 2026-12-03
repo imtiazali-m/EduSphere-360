@@ -39,6 +39,7 @@ requireText(attendance,/setCorrectionReasons/,'Attendance must capture explicit 
 requireText(attendance,/window\.confirm\(/,'Bulk attendance saves must require confirmation.')
 requireText(attendance,/markAll\('late'\)/,'Bulk attendance must support marking all late.')
 requireText(attendance,/fr_number,father_name/,'Attendance roster must load official register and father details.')
+requireText(attendance,/student_placements/,'Attendance roster must resolve current class/section placements.')
 requireText(attendance,/correction_reason:correctionReasons\[person\.id\]/,'Attendance changes must send correction reasons to the database.')
 requireText(attendance,/F\.R\. \'\+person\.fr_number/,'Attendance rows must display F.R. numbers when available.')
 
@@ -47,6 +48,7 @@ requireText(modules,/name: 'father_name'/,'Student record forms must capture fat
 requireText(migration,/add column if not exists fr_number text/i,'Migration must add optional F.R. number.')
 requireText(migration,/add column if not exists father_name text/i,'Migration must add father name.')
 requireText(migration,/attendance_register_scope_uq[\s\S]*coalesce\(section_name/i,'Attendance register uniqueness must include section.')
+requireText(migration,/student_placements[\s\S]*c\.name = p_class_name/i,'Attendance database validation must accept the current effective class placement.')
 requireText(migration,/on conflict[\s\S]*coalesce\(section_name/i,'Attendance register saves must upsert using the section-aware uniqueness scope.')
 requireText(migration,/on conflict\(institution_id, student_id, attendance_date, period_label\)/i,'Attendance record writes must remain duplicate-safe.')
 requireText(migration,/revoke all on function public\.save_student_attendance_register[\s\S]*from public, anon/i,'Attendance save RPCs must not be callable anonymously.')
