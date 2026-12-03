@@ -103,3 +103,10 @@ Supabase quoted the development-branch price at **$0.01344/hour**. No Supabase b
 ### Current release gate
 
 No new production migration, grant, RLS policy, Storage setting, secret or Edge Function was modified by the WS1 audit. The production database remains unchanged by this workstream. Coordinator approval and real non-production acceptance evidence are required before any of these hardening changes are deployed.
+
+
+## Active PR integration updates — 2026-12-03
+- [PR #108](https://github.com/imtiazali-m/EduSphere-360/pull/108) supplies exact source files matching three live website-content migration IDs: 20261203190304, 20261203190705 and 20261203191205. They remain applied in production; never replay them. Review them from source and coordinate merge with WS2.
+- [PR #110](https://github.com/imtiazali-m/EduSphere-360/pull/110) proposes `20261204121000_harden_attendance_registers_and_student_identity.sql`, adding students.fr_number/father_name, section-aware register uniqueness, attendance correction trigger and revised register RPCs. Read-only preflight found no duplicates under the proposed register unique scope; `students.fr_number` does not yet exist in live DB. Test on non-production and inspect existing correction/device review flows before approval.
+- The applied portal-related migration source is on [PR #109](https://github.com/imtiazali-m/EduSphere-360/pull/109); reconcile its three migrations with the five live applied entries and the main claim migration version discrepancy.
+- PR #102 remains the detailed read-only backend audit. Do not run DDL directly from any draft PR.
