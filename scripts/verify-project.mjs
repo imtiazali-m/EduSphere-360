@@ -26,6 +26,21 @@ check('External provider centre exposes AI, biometric, messaging, design and onl
   assert.ok(dashboard.includes('<IntegrationManagementWorkspace'), 'Dashboard must dispatch the Integration workspace')
   assert.ok(dashboard.includes('<NativeCallingWorkspace'), 'Native calling and online classes must be dispatched by EduSphere')
 })
+check('Google Classroom OAuth is secured server-side and can be managed from the integration workspace',()=>{
+ const integration=read('src/components/IntegrationManagementWorkspace.tsx')
+ const oauth=read('supabase/functions/google-classroom-oauth/index.ts')
+ const migration=read('supabase/migrations/20261129101222_gidc_google_classroom_oauth_connections.sql')
+ for(const action of ["action:'status'","action:'start'","action:'test'","action:'disconnect'"])assert.ok(integration.includes(action),'Google workspace is missing '+action)
+ assert.ok(integration.includes('GOOGLE_CLIENT_SECRET') && integration.includes('googleRedirectUri'),'Google setup must name secret prerequisites and the exact callback')
+ assert.ok(integration.includes('window.location.assign(target.toString())'),'Connect must send the administrator to Google OAuth')
+ assert.ok(integration.includes("user.role") && integration.includes("!['owner','admin'].includes(user?.role??'')"),'Google connection controls must be restricted to owners/admins')
+ assert.ok(oauth.includes('async function connectionStatus') && oauth.includes('credentialsConfigured: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET)'),'The status endpoint must expose only a boolean credential readiness check')
+ assert.ok(oauth.includes('await requireInstitutionAdmin(req, institutionId)'),'Every Google connection management action must verify the active institution administrator')
+ assert.ok(oauth.includes('code_challenge_method') && oauth.includes('code_verifier') && oauth.includes('consumeOAuthState'),'OAuth must enforce PKCE and single-use state')
+ assert.ok(oauth.includes('vault.create_secret') && oauth.includes('vault.update_secret') && oauth.includes('vault.decrypted_secrets'),'Google OAuth tokens must be encrypted in Supabase Vault')
+ assert.ok(oauth.includes('select("connected_email,connected_name,scopes,access_token_expires_at,connected_at,last_tested_at,last_test_success,last_test_message,updated_at")'),'Status must never select access or refresh tokens')
+ assert.ok(migration.includes('deny browser access to Google OAuth state') && migration.includes('from public, anon, authenticated'),'OAuth state and token RPCs must not be accessible to browsers')
+})
 check('In-app messages allow recipients to archive and restore their own messages',()=>{
  const communication=read('src/components/CommunicationWorkspace.tsx')
  assert.ok(communication.includes('async function archiveMessage') && communication.includes("status:'archived'"),'Recipients must be able to archive delivered messages')
@@ -231,7 +246,9 @@ const requiredFiles = [
   'src/components/TransportAttendanceWorkspace.tsx',
   'src/styles/data-management.css',
   'src/styles/library-reading.css',
-  'index.html', 'src/main.tsx', 'src/App.tsx', 'src/components/Dashboard.tsx', 'src/components/RoleDashboard.tsx', 'src/components/role-dashboard.css', 'src/components/WorkspaceUnavailable.tsx', 'src/components/BackupDataWorkspace.tsx', 'src/components/backup-data-workspace.css', 'src/components/IntegrationManagementWorkspace.tsx', 'src/styles/integrations-workspace.css', 'src/components/LocalQrCode.tsx', 'src/styles/local-qr.css', 'public/vendor/qrcode.min.js', 'public/vendor/qrcodejs.LICENSE.txt', 'src/styles/premium-institutional-theme.css', 'src/components/BehaviourSkillsWorkspace.tsx', 'src/styles/behaviour-skills-workspace.css',
+  'index.html', 'src/main.tsx', 'src/App.tsx', 'src/components/Dashboard.tsx', 'src/components/RoleDashboard.tsx', 'src/components/role-dashboard.css', 'src/components/WorkspaceUnavailable.tsx', 'src/components/BackupDataWorkspace.tsx', 'src/components/backup-data-workspace.css', 'src/components/IntegrationManagementWorkspace.tsx', 'src/styles/integrations-workspace.css',
+  'supabase/functions/google-classroom-oauth/index.ts',
+  'supabase/migrations/20261129101222_gidc_google_classroom_oauth_connections.sql', 'src/components/LocalQrCode.tsx', 'src/styles/local-qr.css', 'public/vendor/qrcode.min.js', 'public/vendor/qrcodejs.LICENSE.txt', 'src/styles/premium-institutional-theme.css', 'src/components/BehaviourSkillsWorkspace.tsx', 'src/styles/behaviour-skills-workspace.css',
   'src/components/FinanceWorkspace.tsx', 'src/styles/finance-workspace.css', 'src/styles/student-promotion-workspace.css', 'src/styles/navigation-refinement.css',
   'src/components/PayrollWorkspace.tsx', 'src/styles/payroll-workspace.css',
   'src/components/GovernanceWorkspace.tsx', 'src/components/AdministrationStage5Workspace.tsx', 'src/components/PeopleHRWorkspace.tsx', 'src/components/EmployeeQualificationsPanel.tsx', 'src/styles/people-hr-workspace.css', 'src/styles/governance-workspace.css',
