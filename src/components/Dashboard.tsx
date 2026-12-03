@@ -726,7 +726,7 @@ export function Dashboard({ onToast }: Props) {
       return
     }
     // Keep PostgREST's OR-expression syntax out of user-controlled input.
-    const query = rawQuery.normalize('NFKC').replace(/[^\\p{L}\\p{N}\\s@._-]/gu, ' ').replace(/\\s+/g, ' ').trim().slice(0, 64)
+    const query = rawQuery.normalize('NFKC').replace(/[^\p{L}\p{N}\s@._-]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 64)
     if (query.length < 2) {
       setRecordSearchResults([])
       setRecordSearchLoading(false)
