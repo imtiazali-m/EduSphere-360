@@ -10,7 +10,7 @@ import {
   Sun, Moon, Type,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { roleNavigationGroups, roleNavigationSections } from '../lib/navigationAccess'
+import { roleNavigationGroups, roleNavigationSections, navigationSectionKeyForGroup } from '../lib/navigationAccess'
 import { getNavigationRoute } from '../lib/navigationRoutes'
 import { useAuth } from '../context/AuthContext'
 import { modulesForRole, roleLabels } from '../lib/modules'
@@ -659,7 +659,9 @@ export function Dashboard({ onToast }: Props) {
   useEffect(() => {
     const groupKey = activeNavigationTab.groupKey
     if (!groupKey) return
-    setExpandedGroups(current => current.includes(groupKey) ? current : [...current, groupKey])
+    const sectionKey = navigationSectionKeyForGroup(groupKey)
+    if (!sectionKey) return
+    setExpandedGroups(current => current.includes(sectionKey) ? current : [...current, sectionKey])
   }, [activeNavigationTab.groupKey])
 
   const available = useMemo(() => modulesForRole(user!.role), [user?.role])
@@ -937,7 +939,8 @@ export function Dashboard({ onToast }: Props) {
     })
     setActiveTabId(id)
     if (options.groupKey) {
-      setExpandedGroups(current => current.includes(options.groupKey!) ? current : [...current, options.groupKey!])
+      const sectionKey = navigationSectionKeyForGroup(options.groupKey)
+      if (sectionKey) setExpandedGroups(current => current.includes(sectionKey) ? current : [...current, sectionKey])
     }
     setSidebarOpen(false)
     setSearchText('')
@@ -984,35 +987,41 @@ export function Dashboard({ onToast }: Props) {
       </div>
       <div className="pro-institution-card"><span className="pro-institution-symbol"><Building2 size={20}/></span><span><b>{displayInstitutionName(user?.institutionName)}</b><small>{roleLabels[user!.role]}</small></span></div>
       <nav className="pro-navigation" aria-label="Institution workspace">
-        {visibleSections.map(section => <div className="pro-nav-section" key={section.key} aria-label={section.label}>
-          {section.label && <div className="pro-nav-section-label">{section.label}</div>}
-          {section.groups.map(group => {
-            const GroupIcon = catalogIcons[group.icon] ?? LayoutDashboard
-            const isExpanded = expandedGroups.includes(group.key)
-            return <section className={`pro-nav-group ${isExpanded ? 'expanded' : ''}`} key={group.key}>
-              <button className={`pro-nav-group-head ${group.key === "dashboard" ? "pro-nav-dashboard-link" : ""}`} aria-label={group.label} title={group.label} aria-expanded={isExpanded} onClick={() => {
-                if (compactSidebar) setSidebarCollapsed(false)
-                if (group.key === 'dashboard') {
-                  navigate('overview', { groupKey: 'dashboard', title: 'Dashboard' })
-                } else if (compactSidebar) {
-                  setExpandedGroups(current => current.includes(group.key) ? current : [...current, group.key])
-                } else {
-                  toggleGroup(group.key)
-                }
-              }}><span className="pro-nav-group-icon"><GroupIcon size={19}/></span><span className="pro-nav-group-name">{group.label}</span><ChevronRight className="pro-nav-chevron" size={17}/></button>
-              {isExpanded && <div className="pro-nav-children">{group.items.map(item => {
-                const itemKey = item.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
-                const route = getNavigationRoute(group.key, item, user!.role)
-                const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey
-                const ItemIcon = pageIcon(item, GroupIcon)
-                const unavailableGroupKey = route?.startsWith('unavailable:') ? route.slice('unavailable:'.length).split(':')[0] : ''
-                const genericPageAvailable = Boolean(unavailableGroupKey && getWorkspaceGroup(unavailableGroupKey)?.roles.includes(user!.role))
-                const connected = Boolean(route && (!route.startsWith('unavailable:') || genericPageAvailable))
-                return <button key={item} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={item} title={item} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(group.key, item)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{item}</span>{connected && <i className="pro-nav-connected" title="Connected workspace"/>}</button>
-              })}</div>}
-            </section>
-          })}
-        </div>)}
+        {visibleSections.map(section => {
+          const SectionIcon = catalogIcons[section.icon] ?? LayoutDashboard
+          const isExpanded = expandedGroups.includes(section.key)
+          const isDashboard = section.key === 'dashboard'
+          return <section className={`pro-nav-group pro-nav-functional-group ${isExpanded ? 'expanded' : ''}`} key={section.key}>
+            <button className={`pro-nav-group-head ${isDashboard ? 'pro-nav-dashboard-link' : ''}`} aria-label={section.label} title={section.label} aria-expanded={isDashboard ? undefined : isExpanded} onClick={() => {
+              if (compactSidebar) setSidebarCollapsed(false)
+              if (isDashboard) {
+                navigate('overview', { groupKey: 'dashboard', title: 'Dashboard' })
+              } else if (compactSidebar) {
+                setExpandedGroups(current => current.includes(section.key) ? current : [...current, section.key])
+              } else {
+                toggleGroup(section.key)
+              }
+            }}><span className="pro-nav-group-icon"><SectionIcon size={19}/></span><span className="pro-nav-group-name">{section.label}</span>{!isDashboard && <ChevronRight className="pro-nav-chevron" size={17}/>}</button>
+            {isExpanded && !isDashboard && <div className="pro-nav-functional-children">
+              {section.groups.map(group => {
+                const GroupIcon = catalogIcons[group.icon] ?? SectionIcon
+                return <div className="pro-nav-subgroup" key={group.key}>
+                  {section.groups.length > 1 && <div className="pro-nav-subgroup-label">{group.label}</div>}
+                  <div className="pro-nav-subgroup-items">{group.items.map(item => {
+                    const itemKey = item.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+                    const route = getNavigationRoute(group.key, item, user!.role)
+                    const isActive = activeNavigationTab.groupKey === group.key && activeNavigationTab.itemKey === itemKey
+                    const ItemIcon = pageIcon(item, GroupIcon)
+                    const unavailableGroupKey = route?.startsWith('unavailable:') ? route.slice('unavailable:'.length).split(':')[0] : ''
+                    const genericPageAvailable = Boolean(unavailableGroupKey && getWorkspaceGroup(unavailableGroupKey)?.roles.includes(user!.role))
+                    const connected = Boolean(route && (!route.startsWith('unavailable:') || genericPageAvailable))
+                    return <button key={group.key + ':' + item} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={item} title={item} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(group.key, item)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{item}</span>{connected && <i className="pro-nav-connected" title="Connected workspace"/>}</button>
+                  })}</div>
+                </div>
+              })}
+            </div>}
+          </section>
+        })}
       </nav>
       <section className="pro-quick-access" aria-label="Session">
         <button type="button" className="pro-nav-item pro-signout-item" aria-label="Sign out" title="Sign out" onClick={() => void logout()}>
