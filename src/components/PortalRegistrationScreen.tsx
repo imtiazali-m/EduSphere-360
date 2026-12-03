@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent, type ChangeEvent } from 'react'
-import { ArrowLeft, CheckCircle2, FileText, GraduationCap, LockKeyhole, Mail, RefreshCw, ShieldCheck, Upload, Users } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, GraduationCap, Mail, RefreshCw, ShieldCheck, Upload, Users } from 'lucide-react'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { invokePortalAccess } from '../lib/portalAccess'
@@ -103,7 +103,7 @@ export function PortalRegistrationScreen({ onBack }: { onBack: () => void }) {
         email: email.trim().toLowerCase(),
         password,
         options: {
-          emailRedirectTo: window.location.origin + '/?portal=register',
+          emailRedirectTo: window.location.origin + '/',
           data: { portal_access_request: true },
         },
       })
