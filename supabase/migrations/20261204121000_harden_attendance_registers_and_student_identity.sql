@@ -452,6 +452,39 @@ begin
 end;
 $function$;
 
+-- Enforce correction history at the row boundary as well as in the UI/RPC.
+-- The signed device-review RPC already supplies a correction reason before replacing an existing manual mark.
+create or replace function public.guard_student_attendance_correction()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $function$
+begin
+  if old.status is distinct from new.status then
+    if auth.uid() is null then
+      raise exception 'Sign in before changing a saved student attendance mark.';
+    end if;
+    if not public.has_institution_role(new.institution_id, array['owner','admin','teacher']) then
+      raise exception 'You do not have permission to correct student attendance.';
+    end if;
+    if length(btrim(coalesce(new.correction_reason, ''))) < 5 then
+      raise exception 'Enter a correction reason of at least five characters before changing a saved attendance mark.';
+    end if;
+    new.corrected_by := auth.uid();
+    new.corrected_at := now();
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists attendance_require_student_correction on public.attendance;
+create trigger attendance_require_student_correction
+before update of status on public.attendance
+for each row execute function public.guard_student_attendance_correction();
+
+revoke all on function public.guard_student_attendance_correction() from public, anon;
+grant execute on function public.guard_student_attendance_correction() to authenticated;
+
 -- Attendance register writers are signed-in workflows, never anonymous endpoints.
 revoke all on function public.save_student_attendance_register(uuid,date,text,text,uuid,text,jsonb,time without time zone) from public, anon;
 revoke all on function public.save_employee_attendance_register(uuid,date,text,uuid,uuid,jsonb) from public, anon;
