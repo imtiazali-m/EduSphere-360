@@ -180,13 +180,16 @@ export function PortalRegistrationScreen({ onBack }: { onBack: () => void }) {
     const safeName=file.name.trim().replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,150) || 'document'
     const path=requestId + '/' + Date.now() + '-' + safeName
     setUploading(requestId); setError(''); setMessage('')
+    let uploadedPath:string|null=null
     try {
       const uploaded=await supabase.storage.from('portal-registration-private').upload(path,file,{contentType:file.type,upsert:false})
       if (uploaded.error) throw uploaded.error
+      uploadedPath=path
       await invokePortalAccess({action:'register_document',requestId,fileName:path.split('/').pop() ?? safeName,documentType:documentTypes[requestId] || 'supporting_document'})
       setMessage('The document was uploaded to your private registration request.')
       await refreshRequests()
     } catch (err) {
+      if (uploadedPath) await supabase.storage.from('portal-registration-private').remove([uploadedPath]).catch(() => undefined)
       setError(err instanceof Error ? err.message : 'The document could not be uploaded.')
     } finally { setUploading(null) }
   }
