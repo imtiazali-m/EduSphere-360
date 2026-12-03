@@ -746,7 +746,7 @@ check('GIDC public login cannot assign owner, staff, student or guardian roles',
 check('Student and family registrations require verified Supabase identity and college invitations', () => {
   const registration = read('src/components/PortalRegistrationScreen.tsx')
   const edge = read('supabase/functions/portal-access/index.ts')
-  const migration = read('supabase/migrations/20261203210000_student_guardian_portal_access.sql')
+  const migration = read('supabase/migrations/20261203190743_student_guardian_portal_access.sql')
   assert.ok(registration.includes('supabase.auth.signUp') && registration.includes('portal_registration'), 'Registration must create a Supabase Auth identity with a pending claim')
   assert.ok(edge.includes('portal_claim_access_request') && edge.includes('email_confirmed_at'), 'The server must verify email before claiming an invitation')
   assert.ok(edge.includes('token_hash') && edge.includes('application_status'), 'The server must validate the invitation and existing admission')
