@@ -466,6 +466,9 @@ begin
       shift_id=excluded.shift_id,
       minutes_late=excluded.minutes_late,
       early_departure_minutes=excluded.early_departure_minutes,
+      correction_reason=coalesce(nullif(btrim(v_item->>'correction_reason'),''),public.employee_attendance.correction_reason),
+      corrected_by=case when nullif(btrim(v_item->>'correction_reason'),'') is not null then auth.uid() else public.employee_attendance.corrected_by end,
+      corrected_at=case when nullif(btrim(v_item->>'correction_reason'),'') is not null then now() else public.employee_attendance.corrected_at end,
       updated_at=now();
   end loop;
 
