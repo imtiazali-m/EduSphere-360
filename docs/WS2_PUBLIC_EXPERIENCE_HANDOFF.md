@@ -54,3 +54,11 @@ Submit a PR to main with before/after screenshots, public route list, test viewp
 - The two configured GIDC institution IDs map to `GOVERNMENT ISLAMIA DEGREE COLLEGE` and `Islamia degree college`; treat the latter as unresolved, not an assumed duplicate. Do not consolidate either tenant or move content until WS1 maps all records and owner confirms.
 - Live Supabase ledger has applied website content version history, atomic-save and unpublish migrations, but matching SQL files are not yet present under current main version identifiers. Do not build on undocumented schema behavior; coordinate with WS1 to source the exact migration scripts.
 - Anonymous SQL role simulation is not a substitute for the production public web/PostgREST smoke test.
+
+
+## Active public implementation now tracked — 2026-12-03
+[PR #108](https://github.com/imtiazali-m/EduSphere-360/pull/108) is the current public website/CMS implementation. It changes CollegeHomePage, CollegeWebsiteManager, public styles, responsive checks, package scripts, the production workflow and three website migrations. Its latest checked push build and three PR verification workflows passed, but it remains draft/unmerged.
+- It adds 18 public routes, including Admissions, Student registration, Portal login and Privacy; official SECCAP link; accessible More navigation; hero fallback to approved entrance image; 15-second abort/retry for public data; route metadata; atomic website content saving; private drafts; unpublish; and 30-version restoration.
+- Its acceptance file documents remaining content approvals (principal/faculty/department/programme/contact/events/magazine/privacy) and missing CMS capabilities (block/page builder, approvals, schedule, full media library, comparisons, archive etc.). Do not report full CMS completion.
+- It changes `.github/workflows/cloudflare-pages-release.yml`; that path remains coordinator-controlled. Review that workflow change centrally before merge.
+- Its three website migrations match already-applied live IDs; no replay. Coordinate all site/CMS work through PR #108 rather than duplicate changes here.
