@@ -16,10 +16,21 @@ const linked=read('src/components/LinkedOperationsWorkspace.tsx')
 const institutional=read('src/components/InstitutionalWorkspace.tsx')
 const backup=read('src/components/BackupDataWorkspace.tsx')
 const navigation=read('src/lib/navigationCatalog.ts')
+const publicationMigration=read('supabase/migrations/20261203171353_guard_timetable_publication_status_by_role.sql')
 
 const checks=[]
 function check(name,fn){try{fn();checks.push('PASS '+name)}catch(error){checks.push('FAIL '+name+': '+error.message);process.exitCode=1}}
 
+check('Timetable publication status is enforced by a server-side role guard',()=>{
+ assert.ok(publicationMigration.includes('private.guard_timetable_publication_status_by_role()'))
+ assert.ok(publicationMigration.includes('security invoker'))
+ assert.ok(publicationMigration.includes("if tg_op = 'INSERT'"))
+ assert.ok(publicationMigration.includes("new.status := 'draft'"),'Non-administrator timetable inserts must be saved as drafts')
+ assert.ok(publicationMigration.includes('new.status is distinct from old.status'),'Non-administrator status changes must be rejected')
+ assert.ok(publicationMigration.includes("has_institution_role(old.institution_id, array['owner','admin']::text[])"),'Status changes require an active owner/administrator membership')
+ assert.ok(publicationMigration.includes('before insert or update of status on public.timetable_entries'))
+ assert.ok(publicationMigration.includes('from public, anon'),'The trigger function must not be exposed to anonymous callers')
+})
 check('Teacher timetable queries are narrowed to the authenticated teacher record',()=>{
  assert.ok(timetable.includes("if(isTeacher)teacherQuery=teacherQuery.eq('user_id',user.id)"))
  assert.ok(timetable.includes(".eq('teacher_id',ownTeacherId||emptyId)"))
