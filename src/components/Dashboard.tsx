@@ -777,17 +777,60 @@ export function Dashboard({ onToast }: Props) {
           jobs.push(addRows(
             supabase.from('students').select('id,full_name,admission_no,fr_number,class_name,section_name,application_status')
               .eq('institution_id', institutionId)
-              .or(`full_name.ilike.${pattern},admission_no.ilike.${pattern},fr_number.ilike.${pattern}`)
+              .or(`full_name.ilike.${pattern},admission_no.ilike.${pattern},fr_number.ilike.${pattern},father_name.ilike.${pattern},guardian_name.ilike.${pattern}`)
               .limit(6),
             'Student / admission', 'students:directory', 'people-hr', 'students',
             ['full_name'], ['admission_no', 'fr_number', 'class_name', 'section_name', 'application_status'],
+          ))
+        }
+        if (user!.role === 'owner' || user!.role === 'admin') {
+          jobs.push(addRows(
+            supabase.from('admission_enquiries').select('id,enquiry_no,student_name,class_applied_for,guardian_name,guardian_phone,status')
+              .eq('institution_id', institutionId)
+              .or(`enquiry_no.ilike.${pattern},student_name.ilike.${pattern},class_applied_for.ilike.${pattern},guardian_name.ilike.${pattern},guardian_phone.ilike.${pattern}`)
+              .limit(5),
+            'Admission enquiry', 'frontoffice:admissions', 'frontoffice', 'admissions',
+            ['student_name', 'enquiry_no'], ['class_applied_for', 'guardian_name', 'status'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('programs')) {
+          const classRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:classes' : 'academic:classes-sections'
+          jobs.push(addRows(
+            supabase.from('classes').select('id,name,code,section,grade_level,is_active')
+              .eq('institution_id', institutionId)
+              .or(`name.ilike.${pattern},code.ilike.${pattern},section.ilike.${pattern},grade_level.ilike.${pattern}`)
+              .limit(5),
+            'Class / section', classRoute, 'classes-sections', 'all-classes',
+            ['name'], ['code', 'section', 'grade_level', 'is_active'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('subjects')) {
+          const subjectRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:subjects' : 'academic:subjects-courses'
+          jobs.push(addRows(
+            supabase.from('subjects').select('id,name,subject_code,department,status')
+              .eq('institution_id', institutionId)
+              .or(`name.ilike.${pattern},subject_code.ilike.${pattern},department.ilike.${pattern}`)
+              .limit(5),
+            'Subject', subjectRoute, 'subjects', 'all-subjects',
+            ['name'], ['subject_code', 'department', 'status'],
+          ))
+        }
+        if (searchPermissions.has('academic_setup') || searchPermissions.has('programs')) {
+          const sessionRoute = user!.role === 'owner' || user!.role === 'admin' ? 'admin:academic_sessions' : 'academic:academic-sessions'
+          jobs.push(addRows(
+            supabase.from('academic_sessions').select('id,session_name,name,code,status,is_current')
+              .eq('institution_id', institutionId)
+              .or(`session_name.ilike.${pattern},name.ilike.${pattern},code.ilike.${pattern}`)
+              .limit(4),
+            'Academic session', sessionRoute, 'academic-sessions', 'all-academic-sessions',
+            ['session_name', 'name'], ['code', 'status', 'is_current'],
           ))
         }
         if (searchPermissions.has('employees') || searchPermissions.has('hr') || searchPermissions.has('payroll')) {
           jobs.push(addRows(
             supabase.from('teachers').select('id,full_name,employee_no,department,subject')
               .eq('institution_id', institutionId)
-              .or(`full_name.ilike.${pattern},employee_no.ilike.${pattern},department.ilike.${pattern}`)
+              .or(`full_name.ilike.${pattern},employee_no.ilike.${pattern},department.ilike.${pattern},email.ilike.${pattern},phone.ilike.${pattern}`)
               .limit(6),
             'Faculty / staff', 'employees:directory', 'people-hr', 'teachers',
             ['full_name'], ['employee_no', 'department', 'subject'],
@@ -803,6 +846,16 @@ export function Dashboard({ onToast }: Props) {
             ['invoice_no', 'invoice_number', 'fee_title'], ['student_name', 'admission_no', 'status'],
           ))
         }
+        if (searchPermissions.has('fees')) {
+          jobs.push(addRows(
+            supabase.from('fee_payments').select('id,receipt_number,receipt_no,payment_reference,amount,payment_date,payment_method,status')
+              .eq('institution_id', institutionId)
+              .or(`receipt_number.ilike.${pattern},receipt_no.ilike.${pattern},payment_reference.ilike.${pattern},payment_method.ilike.${pattern}`)
+              .limit(5),
+            'Payment receipt', 'finance:fees:payments', 'payments', 'payment-collection',
+            ['receipt_number', 'receipt_no', 'payment_reference'], ['amount', 'payment_date', 'payment_method', 'status'],
+          ))
+        }
         if (searchPermissions.has('examinations')) {
           jobs.push(addRows(
             supabase.from('exams').select('id,title,class_name,subject,exam_date,status')
@@ -811,6 +864,16 @@ export function Dashboard({ onToast }: Props) {
               .limit(6),
             'Examination', 'institutional:examinations:examination-programs', 'examinations', 'examinations',
             ['title'], ['class_name', 'subject', 'exam_date', 'status'],
+          ))
+        }
+        if (searchPermissions.has('examinations')) {
+          jobs.push(addRows(
+            supabase.from('exam_results').select('id,student_name,exam_title,subject,grade,result_status,approval_status')
+              .eq('institution_id', institutionId)
+              .or(`student_name.ilike.${pattern},exam_title.ilike.${pattern},subject.ilike.${pattern},grade.ilike.${pattern}`)
+              .limit(5),
+            'Examination result', 'exam_results:all', 'examinations', 'results-and-result-approval',
+            ['student_name', 'exam_title'], ['subject', 'grade', 'result_status', 'approval_status'],
           ))
         }
         if (searchPermissions.has('announcements')) {
