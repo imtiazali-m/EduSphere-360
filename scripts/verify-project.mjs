@@ -36,6 +36,10 @@ check('Behaviour and Skills has distinct database-backed pages and record workfl
     assert.ok(behaviour.includes(table), 'Missing connected records table: ' + table)
   }
   assert.ok(behaviour.includes('student_care_access'), 'Teacher access must follow the care-area permission grant')
+  assert.ok(behaviour.includes('removeDevelopmentRecord'), 'Owner/Administrator deletion controls must exist for student development records')
+  assert.ok(behaviour.includes("if(!supabase||!user||!isAdmin)return"), 'Student development deletions must be restricted to Owner/Administrator')
+  assert.ok(behaviour.includes("removeDevelopmentRecord('student_behaviour_events'") && behaviour.includes("removeDevelopmentRecord('student_competency_records'") && behaviour.includes("removeDevelopmentRecord('classroom_activities'"), 'Behaviour, competency and activity tables must all have lifecycle delete actions')
+  assert.ok(behaviour.includes('canDelete={isAdmin}'), 'Staff care-area write grants must not imply deletion permission')
   assert.ok(dashboard.includes('<BehaviourSkillsWorkspace'), 'Dashboard must dispatch the Behaviour & Skills workspace')
 })
 check('Dedicated operational submenus dispatch to institution-scoped workspace components', () => {
