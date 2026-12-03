@@ -37,7 +37,7 @@ check('Google Classroom OAuth is secured server-side and can be managed from the
  assert.ok(oauth.includes('async function connectionStatus') && oauth.includes('credentialsConfigured: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET)'),'The status endpoint must expose only a boolean credential readiness check')
  assert.ok(oauth.includes('await requireInstitutionAdmin(req, institutionId)'),'Every Google connection management action must verify the active institution administrator')
  assert.ok(oauth.includes('code_challenge_method') && oauth.includes('code_verifier') && oauth.includes('consumeOAuthState'),'OAuth must enforce PKCE and single-use state')
- assert.ok(oauth.includes('vault.create_secret') && oauth.includes('vault.update_secret') && oauth.includes('vault.decrypted_secrets'),'Google OAuth tokens must be encrypted in Supabase Vault')
+ assert.ok(migration.includes('vault.create_secret') && migration.includes('vault.update_secret') && migration.includes('vault.decrypted_secrets'),'Google OAuth tokens must be encrypted in Supabase Vault')
  assert.ok(oauth.includes('select("connected_email,connected_name,scopes,access_token_expires_at,connected_at,last_tested_at,last_test_success,last_test_message,updated_at")'),'Status must never select access or refresh tokens')
  assert.ok(migration.includes('deny browser access to Google OAuth state') && migration.includes('from public, anon, authenticated'),'OAuth state and token RPCs must not be accessible to browsers')
 })
