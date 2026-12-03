@@ -197,7 +197,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [internalAnnouncements, setInternalAnnouncements] = useState<InternalAnnouncement[]>([])
   const [versions, setVersions] = useState<WebsiteContentVersion[]>([])
-  const [recordId, setRecordId] = useState<string | null>(null)
+  const [, setRecordId] = useState<string | null>(null)
   const [published, setPublished] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
