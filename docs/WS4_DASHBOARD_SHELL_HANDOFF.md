@@ -68,3 +68,9 @@ Submit a PR to main with a full role-by-role navigation diff, preserved route-ke
 
 ## Shared repository change since branch creation
 Main has advanced from the shared branch-start baseline `ea5b618f06dbc07e43fc2f5bc2be419d43bf84f7` to `e10b9080733f7c4b2695be08d68d45ceb117f8c2` by adding a portal-claim migration. This branch has not been synchronized with that commit yet. Before implementation, synchronize against the current reviewed main, preserve the navigation and migration contracts, and rerun the full route inventory after integration.
+
+
+## Active Prompt-5 implementation overlap — 2026-12-03
+[PR #110](https://github.com/imtiazali-m/EduSphere-360/pull/110) now owns active changes to Dashboard.tsx, AttendanceWorkspace.tsx, navigation/module metadata, styles, test scripts, the production workflow and an attendance migration. It adds Pakistan-time display, global search, quick access, F.R./father details, correction reasons, confirmation and section-aware register identity. Do not duplicate these changes on this handoff branch.
+
+**Attendance policy conflict:** previous main QA assertion rejects a new student Late status, while PR #110 deliberately exposes per-student and bulk Late marking and changes the source verifier to require it. Obtain college-owner acceptance before merging this behavior change. Preserve old/device history regardless of the new-register decision. Coordinator also owns the workflow edit; migration approval belongs to WS1.
