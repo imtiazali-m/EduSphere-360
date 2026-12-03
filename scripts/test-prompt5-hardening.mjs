@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..')
+const read=relative=>fs.readFileSync(path.join(root,relative),'utf8')
+const dashboard=read('src/components/Dashboard.tsx')
+const attendance=read('src/components/AttendanceWorkspace.tsx')
+const modules=read('src/lib/modules.ts')
+const migration=read('supabase/migrations/20261204121000_harden_attendance_registers_and_student_identity.sql')
+const navCss=read('src/styles/navigation-refinement.css')
+const attendanceCss=read('src/styles/attendance-enhancements.css')
+
+const requireText=(source,pattern,message)=>{
+  assert.match(source,pattern,message)
+}
+
+requireText(dashboard,/timeZone:\s*'Asia\/Karachi'/,'Dashboard must format visible dates using Pakistan Standard Time.')
+requireText(dashboard,/setInterval\(\(\)\s*=>\s*setClockNow\(new Date\(\)\),\s*1000\)/,'Dashboard clock must update every second.')
+requireText(dashboard,/pro-topbar-page-title/,'Top bar must show page identity and context.')
+requireText(dashboard,/Website Updater/,'Authorized managers must have a labelled Website Updater shortcut.')
+requireText(dashboard,/Quick Access/,'Sidebar must provide role-based Quick Access.')
+requireText(dashboard,/supabase\.from\('students'\)/,'Global search must include student records.')
+requireText(dashboard,/supabase\.from\('teachers'\)/,'Global search must include staff records.')
+requireText(dashboard,/supabase\.from\('fee_invoices'\)/,'Global search must include financial records.')
+requireText(dashboard,/supabase\.from\('student_documents'\)/,'Global search must include student documents.')
+requireText(dashboard,/\.eq\('institution_id',\s*institutionId\)/,'Every record search query must scope by institution.')
+requireText(dashboard,/visibleSections\.flatMap\(section => section\.groups\)/,'Page search must honor the visible role-filtered menu.')
+requireText(dashboard,/buildStats\(user!\.role, data\)/,'Lifetime management KPIs must not shrink with date analytics filters.')
+
+requireText(attendance,/timeZone:'Asia\/Karachi'/,'Attendance dates/times must use Pakistan Standard Time.')
+requireText(attendance,/setCorrectionReasons/,'Attendance must capture explicit correction reasons.')
+requireText(attendance,/window\.confirm\(/,'Bulk attendance saves must require confirmation.')
+requireText(attendance,/markAll\('late'\)/,'Bulk attendance must support marking all late.')
+requireText(attendance,/fr_number,father_name/,'Attendance roster must load official register and father details.')
+requireText(attendance,/correction_reason:correctionReasons\[person\.id\]/,'Attendance changes must send correction reasons to the database.')
+requireText(attendance,/F\.R\. \'\+person\.fr_number/,'Attendance rows must display F.R. numbers when available.')
+
+requireText(modules,/name: 'fr_number'/,'Student record forms must capture F.R. number.')
+requireText(modules,/name: 'father_name'/,'Student record forms must capture father name.')
+requireText(migration,/add column if not exists fr_number text/i,'Migration must add optional F.R. number.')
+requireText(migration,/add column if not exists father_name text/i,'Migration must add father name.')
+requireText(migration,/attendance_register_scope_uq[\s\S]*coalesce\(section_name/i,'Attendance register uniqueness must include section.')
+requireText(migration,/on conflict[\s\S]*coalesce\(section_name/i,'Attendance register saves must upsert using the section-aware uniqueness scope.')
+requireText(migration,/on conflict\(institution_id, student_id, attendance_date, period_label\)/i,'Attendance record writes must remain duplicate-safe.')
+requireText(migration,/revoke all on function public\.save_student_attendance_register[\s\S]*from public, anon/i,'Attendance save RPCs must not be callable anonymously.')
+
+requireText(navCss,/pro-pakistan-clock/,'Pakistan clock must have responsive styling.')
+requireText(navCss,/pro-search-results/,'Global search result list must have responsive styling.')
+requireText(attendanceCss,/mark-late/,'Late status must have visible styling.')
+requireText(attendanceCss,/attendance-correction-reason/,'Correction reason must have visible styling.')
+
+console.log('PASS Prompt 5 hardening source regression checks.')
