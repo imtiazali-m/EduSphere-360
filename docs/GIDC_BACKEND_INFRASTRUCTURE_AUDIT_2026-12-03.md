@@ -140,7 +140,12 @@ Supabase issue checks currently report no critical findings. Warning findings in
 
 Do not blindly combine permissive policies or change function grants: many policies intentionally combine owner/admin and creator/self access, and all RPCs need a per-function contract review. The earlier baseline’s 307 unindexed-FK count and 136 unused-index count are not reasserted here because the refreshed advisor response did not provide verified counts for those items. Do not remove overlapping policies or indexes without policy-semantic review and actual query-plan evidence. Enable leaked-password protection in the Supabase Auth dashboard after reviewing sign-in impact and notifying administrators.
 
+**Read-only role simulation (4 December 2026):** Using the three existing active membership identities, a transaction set `request.jwt.claim.sub` and `request.jwt.claims`, switched to the `authenticated` role and queried only counts; each transaction was rolled back. Owner and administrator sessions each saw 2 student rows, 1 fee invoice, 1 payment, 2 attendance rows, 1 result and 6 teacher rows in the scope visible to that membership. The student session saw 1 student row and zero invoices, payments, attendance, results or teachers. This is SQL-level SELECT/RLS evidence only; it did not test HTTP/PostgREST, INSERT, UPDATE or DELETE.
+
+
 **Role authorization tests still required:** owner, administrator, teacher, student, parent, accountant and examination officer; SELECT, INSERT, UPDATE and DELETE must be checked separately with actual test identities and direct API requests. Source-level tests alone do not certify the production role matrix.
+
+No active teacher user is linked to the current teacher records, no guardian-user link exists, and no active accountant or exam-officer membership exists in the current live membership table. Those four role identities must be provisioned in a safe test environment before their policies can be tested.
 
 ## 6. Public website anonymous read permission review — column ACLs present; API test pending
 
