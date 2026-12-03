@@ -1290,8 +1290,10 @@ export function Dashboard({ onToast }: Props) {
                     const ItemIcon = pageIcon(source.label,GroupIcon)
                     const unavailableGroupKey = route?.startsWith('unavailable:') ? route.slice('unavailable:'.length).split(':')[0] : ''
                     const genericPageAvailable = Boolean(unavailableGroupKey && getWorkspaceGroup(unavailableGroupKey)?.roles.includes(user!.role))
-                    const connected = Boolean(route && (!route.startsWith('unavailable:') || genericPageAvailable))
-                    return <button key={source.key} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={source.label} title={source.label} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(source.groupKey,source.sourceLabel,source.label)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{source.label}</span>{connected && <i className="pro-nav-connected" title="Connected workspace"/>}</button>
+                    const unavailable = Boolean(route?.startsWith('unavailable:') && !genericPageAvailable)
+                    const acceptancePending = Boolean(route?.startsWith('institutional:'))
+                    const pageTitle = source.label + (acceptancePending ? ' — mapped workspace; operational acceptance pending' : unavailable ? ' — not yet available' : '')
+                    return <button key={source.key} className={`pro-nav-item ${isActive ? 'active' : ''}`} aria-label={source.label} title={pageTitle} aria-current={isActive ? 'page' : undefined} onClick={() => navigateCatalogPage(source.groupKey,source.sourceLabel,source.label)}><span className="pro-nav-icon"><ItemIcon size={16}/></span><span className="pro-nav-title">{source.label}</span>{acceptancePending && <i className="pro-nav-pending" title="Mapped workspace; operational acceptance pending"/>}{unavailable && <i className="pro-nav-unavailable" title="Not yet available"/>}</button>
                   })}
                 </div>)}
               </div>}
