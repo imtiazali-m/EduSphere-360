@@ -81,7 +81,7 @@ const requiredSecrets:Record<Exclude<PageKey,'overview'|'ai-providers'>,string[]
  youtube:['YOUTUBE_API_KEY for public metadata only','GOOGLE_CLIENT_ID','GOOGLE_CLIENT_SECRET','GOOGLE_REDIRECT_URI for authorised channel access'],
 }
 const PageIcon:Record<PageKey,LucideIcon>={overview:Cloud,'ai-providers':Activity,biometric:Fingerprint,whatsapp:MessageCircle,canva:Palette,'google-classroom':GraduationCap,zoom:Video,youtube:Youtube}
-const googleRedirectUri='https://osqhgsqrqhollxxtwrgy.supabase.co/functions/v1/google-classroom-oauth'
+const defaultGoogleRedirectUri='https://osqhgsqrqhollxxtwrgy.supabase.co/functions/v1/google-classroom-oauth'
 export function IntegrationManagementWorkspace({initialWindow='overview',onToast,onNavigate}:{initialWindow?:string;onToast:(message:string,error?:boolean)=>void;onNavigate:(route:string)=>void}){
  const {user}=useAuth()
  const page=(initialWindow in pages?initialWindow:'overview') as PageKey
@@ -93,6 +93,8 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
  const [error,setError]=useState('')
  const [testResults,setTestResults]=useState<Record<string,string>>({})
  const [googleConnection,setGoogleConnection]=useState<GoogleConnection|null>(null)
+ const [googleCredentialsConfigured,setGoogleCredentialsConfigured]=useState<boolean|null>(null)
+ const [googleRedirectUri,setGoogleRedirectUri]=useState(defaultGoogleRedirectUri)
  const [googleChecking,setGoogleChecking]=useState(false)
  const [googleAction,setGoogleAction]=useState<'connect'|'test'|'disconnect'|null>(null)
  const [googleError,setGoogleError]=useState('')
@@ -118,6 +120,8 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
    if(invokeError)throw invokeError
    if(data?.error)throw new Error(String(data.error))
    setGoogleConnection((data?.connection??null) as GoogleConnection|null)
+   setGoogleCredentialsConfigured(Boolean(data?.credentialsConfigured))
+   setGoogleRedirectUri(String(data?.redirectUri??defaultGoogleRedirectUri))
   }catch(e){setGoogleError(e instanceof Error?e.message:'Google Classroom connection status could not be checked.')}
   finally{setGoogleChecking(false)}
  },[user?.id,user?.institutionId,user?.role])
@@ -242,12 +246,13 @@ export function IntegrationManagementWorkspace({initialWindow='overview',onToast
    <section className="ed360-integration-google-controls">
     <div><span className="ed360-google-eyebrow">SECURE ACCOUNT CONTROL</span><h2>Google Classroom account</h2><p>Only active GIDC owners and administrators can manage the college connection. Google tokens stay encrypted in Supabase Vault.</p></div>
     <div className="ed360-google-actions">
-     <button type="button" className="button button-primary" disabled={googleAction!==null||googleChecking||!['owner','admin'].includes(user?.role??'')} onClick={()=>void connectGoogle()}>{googleAction==='connect'?'Opening Google…':googleConnection?'Reconnect Google account':'Connect Google account'} <ArrowUpRight size={14}/></button>
+     <button type="button" className="button button-primary" disabled={googleAction!==null||googleChecking||googleCredentialsConfigured!==true||!['owner','admin'].includes(user?.role??'')} onClick={()=>void connectGoogle()}>{googleAction==='connect'?'Opening Google…':googleConnection?'Reconnect Google account':'Connect Google account'} <ArrowUpRight size={14}/></button>
      <button type="button" className="button button-outline" disabled={googleAction!==null||googleChecking||!googleConnection} onClick={()=>void testGoogle()}>{googleAction==='test'?'Testing Classroom…':'Test Classroom API'}</button>
      {googleConnection&&<button type="button" className="button button-outline" disabled={googleAction!==null||googleChecking} onClick={()=>void disconnectGoogle()}>{googleAction==='disconnect'?'Disconnecting…':'Disconnect'}</button>}
     </div>
     {googleConnection&&<div className="ed360-google-test-result"><span>LAST CLASSROOM TEST</span><b className={googleConnection.lastTestSuccess===true?'is-ready':googleConnection.lastTestSuccess===false?'is-pending':''}>{googleConnection.lastTestedAt?new Date(googleConnection.lastTestedAt).toLocaleString():'Not tested yet'}</b><p>{googleConnection.lastTestMessage??'Run a live API test before enabling synchronisation.'}</p></div>}
    </section>
+   {googleCredentialsConfigured===false&&<div className="ed360-integration-alert"><AlertCircle size={16}/><span>Google Client ID or Client Secret is not configured in Supabase Edge Function Secrets. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET there, then refresh this page. Never enter the secret in the browser.</span></div>}
    <section className="ed360-integration-secrets">
     <div className="ed360-integration-section-heading"><span>ONE-TIME SERVER CONFIGURATION</span><h2>Google OAuth callback</h2></div>
     <div className="ed360-integration-secret"><KeyRound size={15}/><span>Authorized JavaScript origin</span><code>https://gidcbadin.pages.dev</code></div>
