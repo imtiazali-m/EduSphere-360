@@ -34,7 +34,7 @@ const settingDefaults = (institutionId: string): Settings => ({
   institution_id: institutionId, registration_enabled: false, student_registration_enabled: false,
   guardian_registration_enabled: false, allow_graduated_student_accounts: false,
   opening_at: null, closing_at: null,
-  required_student_fields: ["admission_no","full_name","date_of_birth","guardian_name","academic_session"],
+  required_student_fields: ["admission_no","full_name","date_of_birth","guardian_name","academic_session","class_name"],
   required_guardian_fields: ["admission_no","student_name","guardian_name","relationship","email"],
   eligible_academic_sessions: [], eligible_classes: [], verification_method: "email",
   required_document_types: [], notification_rules: {},
