@@ -7,3 +7,6 @@
 .portal-admin-document small{font-size:11px;color:#807b8e;overflow-wrap:anywhere}
 .portal-admin-document a{display:inline-flex;align-items:center;justify-content:center;border-radius:9px;background:#f1eef8;color:#6035b5;padding:8px 10px;font-size:12px;font-weight:750;text-decoration:none;white-space:nowrap}
 @media(max-width:700px){.portal-admin-document{align-items:flex-start;flex-direction:column}}
+
+.portal-forgot-password{align-self:center;border:0;background:transparent;color:#6035b5;padding:8px 10px;font:inherit;font-size:12px;font-weight:750;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.portal-forgot-password:disabled{opacity:.55;cursor:not-allowed}
