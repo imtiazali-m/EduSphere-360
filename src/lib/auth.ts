@@ -1,5 +1,5 @@
 import type { AppRole, AppUser } from './types'
-import { supabase } from './supabase'
+import { setAuthRememberPreference, supabase } from './supabase'
 
 export async function getCloudUserContext(userId: string): Promise<AppUser> {
   if (!supabase) throw new Error('Cloud mode is not configured. Add the Supabase URL and publishable key to .env.local.')
@@ -75,8 +75,9 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
   }
 }
 
-export async function cloudSignIn(email: string, password: string) {
+export async function cloudSignIn(email: string, password: string, rememberMe = true) {
   if (!supabase) throw new Error('Cloud mode is not configured. Add your Supabase settings first.')
+  setAuthRememberPreference(rememberMe)
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
   if (error) {
     const message = `${error.message} ${'code' in error ? String(error.code ?? '') : ''}`.toLowerCase()
