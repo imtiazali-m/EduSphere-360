@@ -862,7 +862,7 @@ export function Dashboard({ onToast }: Props) {
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},class_name.ilike.${pattern},subject.ilike.${pattern}`)
               .limit(6),
-            'Examination', 'institutional:examinations:examination-programs', 'examinations', 'examinations',
+            'Examination', user!.role === 'student' || user!.role === 'parent' ? 'institutional:examinations:examination-timetable' : 'institutional:examinations:examination-programs', 'examinations', 'examinations',
             ['title'], ['class_name', 'subject', 'exam_date', 'status'],
           ))
         }
@@ -872,7 +872,7 @@ export function Dashboard({ onToast }: Props) {
               .eq('institution_id', institutionId)
               .or(`student_name.ilike.${pattern},exam_title.ilike.${pattern},subject.ilike.${pattern},grade.ilike.${pattern}`)
               .limit(5),
-            'Examination result', 'exam_results:all', 'examinations', 'results-and-result-approval',
+            'Examination result', user!.role === 'student' || user!.role === 'parent' ? 'exam_results:published' : 'exam_results:all', 'examinations', 'results-and-result-approval',
             ['student_name', 'exam_title'], ['subject', 'grade', 'result_status', 'approval_status'],
           ))
         }
@@ -902,7 +902,7 @@ export function Dashboard({ onToast }: Props) {
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},file_name.ilike.${pattern},document_type.ilike.${pattern}`)
               .limit(5),
-            'Student document', 'institutional:certificates:document-records', 'certificates', 'document-records',
+            'Student document', 'students:documents', 'people-hr', 'student-documentation',
             ['title', 'file_name'], ['document_type', 'verification_status'],
           ))
         }
@@ -912,7 +912,7 @@ export function Dashboard({ onToast }: Props) {
               .eq('institution_id', institutionId)
               .or(`title.ilike.${pattern},file_name.ilike.${pattern},document_type.ilike.${pattern}`)
               .limit(5),
-            'Staff document', 'institutional:people-hr:employee-documents', 'people-hr', 'employee-contracts-documents',
+            'Staff document', 'peoplehr:contracts', 'people-hr', 'employee-contracts-documents',
             ['title', 'file_name'], ['document_type', 'status'],
           ))
         }
