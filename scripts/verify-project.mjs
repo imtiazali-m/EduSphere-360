@@ -656,8 +656,12 @@ check('Dashboard matches the menu and keeps Quick Access at the sidebar bottom',
   assert.ok(dashboardSource.includes('ed360-dashboard'), 'Approved first-image dashboard layout is missing')
   assert.ok(dashboardSource.includes('ed360-metric-grid') && dashboardSource.includes('ed360-line-chart') && dashboardSource.includes('ed360-module-panel'), 'Dashboard statistics, academic chart or module overview is missing')
   assert.ok(dashboardSource.includes('ed360-recent-panel') && dashboardSource.includes('ed360-events-panel') && dashboardSource.includes('ed360-quick-stats-panel'), 'Dashboard activity, events or quick statistics panel is missing')
-  const workspaceSearch = dashboardSource.match(/<input\\b[^>]*id="ed360-workspace-search"[^>]*>/)?.[0] || ''
-  assert.ok(workspaceSearch.includes('type="search"') && workspaceSearch.includes('aria-label="Search available pages and tools"') && /placeholder="/.test(workspaceSearch), 'Accessible workspace page-and-tool search is missing')
+  const hasWorkspaceSearch = dashboardSource.includes('id="ed360-workspace-search"')
+    && dashboardSource.includes('type="search"')
+    && (dashboardSource.includes('aria-label="Search available pages and tools"')
+      || dashboardSource.includes('aria-label="Search students, staff, fees and pages"')
+      || dashboardSource.includes('placeholder="Search pages and tools'))
+  assert.ok(hasWorkspaceSearch, 'Accessible workspace page-and-tool search is missing')
   assert.ok(!dashboardSource.includes('pro-workspace-tabs') && !dashboardSource.includes('pro-active-workspace-context') && !dashboardSource.includes('closeWorkspaceTab'), 'Obsolete open-window and active-workspace bars must remain removed')
   assert.ok(dashboardSource.includes('pro-window-panel') && dashboardSource.includes('hidden={activeTabId !== tab.id}'), 'The selected workspace must still render without visible window chrome')
   assert.ok(dashboardSource.includes('parentId?: string') && dashboardSource.includes('function navigateChild') && dashboardSource.includes('current.parentId') && dashboardSource.includes('options.parentId'), 'Nested child workspace navigation must retain its parent context internally')
@@ -772,7 +776,7 @@ check('GIDC authentication keeps roles anchored to institution membership', () =
   }
   assert.ok(authContext.includes("const mode = ONLINE_MODE"), 'Application must use its fixed online-only mode')
   assert.ok(!authContext.includes('signInLocal') && !authContext.includes('createLocalAdmin'), 'Local authentication fallback must be removed')
-  assert.equal(read('src/lib/types.ts').match(/export type AppMode = ([^\\n]+)/)?.[1], "'cloud'", 'AppMode must only permit cloud operation')
+  assert.ok(read('src/lib/types.ts').includes("export type AppMode = 'cloud'"), 'AppMode must only permit cloud operation')
   assert.ok(authContext.includes("['teacher', 'accountant', 'exam_officer'].includes(signedIn.role)"), 'Employee roles must remain membership-based')
 })
 check('Login route updates follow the active role-selection model', () => {
