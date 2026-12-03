@@ -108,6 +108,7 @@ async function inspectViewport({name,width,height}) {
     await verticalMenu.waitFor({state:'visible'})
     assert.equal(await verticalMenu.evaluate(element=>getComputedStyle(element).flexDirection),'column',
       `${name} public navigation is not displayed vertically`)
+    await verticalMenu.locator('.gidc-public-nav-more > button').click()
     await verticalMenu.locator('a[href="#/public/events"]').click()
     await page.waitForFunction(()=>location.hash==='#/public/events')
     await assertNoHorizontalOverflow(page,`${name} vertical navigation`)
