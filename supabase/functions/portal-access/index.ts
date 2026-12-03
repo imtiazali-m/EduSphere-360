@@ -171,8 +171,7 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
       student.status === "inactive" ||
       (student.status === "graduated" && !settings.allow_graduated_student_accounts) ||
       (requestType === "student" && student.user_id && student.user_id !== user.id) ||
-      (requestType === "student" && norm(applicantName) !== norm(student.full_name)) ||
-      (requestType === "parent" && norm(applicantName) !== norm(student.guardian_name))) {
+      (requestType === "student" && norm(applicantName) !== norm(student.full_name))) {
     return { success: false, message: GENERIC };
   }
 
@@ -374,11 +373,12 @@ Deno.serve(async (request: Request) => {
           (requestType === "student" && student.user_id)) {
         return reply(request, { error: "This student record is not eligible for a new portal invitation." }, 409);
       }
-      const token = randomToken();
       const email = clean(body.email ?? (requestType === "student" ? student.email : student.guardian_email), 254).toLowerCase();
+      if (!isEmail(email)) return reply(request, { error: "Enter the intended student's or guardian's verified email address before issuing an invitation." }, 400);
+      const token = randomToken();
       const { data: invitation, error: insertError } = await admin.from("portal_access_invitations").insert({
         institution_id: institutionId, student_id: studentId, request_type: requestType,
-        invited_email: isEmail(email) ? email : null, token_hash: await hash(token),
+        invited_email: email, token_hash: await hash(token),
         expires_at: new Date(Date.now() + Math.min(30, Math.max(1, Number(body.expiresInDays) || 14)) * 86400000).toISOString(),
         created_by: user.id,
       }).select("id,expires_at").single();
@@ -386,7 +386,7 @@ Deno.serve(async (request: Request) => {
       await audit(admin, { institution_id: institutionId, actor_user_id: user.id,
         event_key: "portal_invitation.issued", entity_type: "portal_access_invitation", entity_id: invitation.id,
         event_metadata: { student_id: studentId, request_type: requestType, expires_at: invitation.expires_at } });
-      return reply(request, { invitation: { id: invitation.id, code: token, requestType, email: isEmail(email) ? email : null, expiresAt: invitation.expires_at } });
+      return reply(request, { invitation: { id: invitation.id, code: token, requestType, email, expiresAt: invitation.expires_at } });
     }
 
     if (action === "list_requests") {
