@@ -1046,3 +1046,116 @@
   .gidc-public-site .gidc-public-page-hero h1 { font-size: 27px; }
   .gidc-public-site .gidc-public-page-icon { width: 44px; height: 44px; flex-basis: 44px; }
 }
+
+
+/* Additional public routes, portal calls-to-action and accessible navigation menu. */
+.gidc-public-nav-more { position: relative; display: flex; flex-direction: column; }
+.gidc-public-nav-more > button {
+  min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  padding: 9px 7px; border: 0; border-radius: 7px; background: transparent; color: #53625b;
+  font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.gidc-public-nav-more > button:hover,
+.gidc-public-nav-more > button.is-active,
+.gidc-public-nav-more > button[aria-expanded="true"] { color: var(--gidc-forest); background: #f1f7ef; }
+.gidc-public-nav-dropdown { display: grid; gap: 3px; padding: 8px; border: 1px solid #e0e8df; border-radius: 9px; background: white; box-shadow: 0 14px 28px rgba(17,54,35,.12); }
+.gidc-public-nav-dropdown[hidden] { display: none !important; }
+.gidc-public-nav-dropdown a { min-height: 36px; padding: 8px 10px; border-radius: 6px; font-size: 11px; }
+.gidc-public-nav-dropdown a.is-active,
+.gidc-public-nav-dropdown a:hover { background: #f1f7ef; }
+.gidc-public-nav-more:focus-within > button,
+.gidc-public-nav-dropdown a:focus-visible { outline: 3px solid rgba(216,163,60,.55); outline-offset: 2px; }
+.gidc-public-register {
+  min-height: 42px; display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 12px; border: 1px solid #d9e4d8; border-radius: 7px; background: white;
+  color: var(--gidc-forest); font-size: 11px; font-weight: 800; white-space: nowrap;
+  transition: background .18s ease, transform .18s ease;
+}
+.gidc-public-register:hover { background: #f1f7ef; transform: translateY(-1px); }
+.gidc-public-hero-actions .gidc-public-hero-tertiary {
+  border-color: rgba(15,79,54,.15); background: rgba(255,255,255,.78); color: var(--gidc-forest);
+  box-shadow: none;
+}
+.gidc-public-error-row { display: flex; align-items: center; gap: 12px; }
+.gidc-public-error-row .gidc-public-error { flex: 1 1 auto; }
+.gidc-public-error-row > button {
+  flex: 0 0 auto; min-height: 38px; padding: 0 14px; border: 1px solid #d9e4d8;
+  border-radius: 7px; background: white; color: var(--gidc-forest); font-size: 11px; font-weight: 800;
+}
+.gidc-public-admissions-layout { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(260px,.8fr); gap: 24px; align-items: stretch; }
+.gidc-public-admissions-main, .gidc-public-admissions-side,
+.gidc-public-registration-card, .gidc-public-facility-note {
+  padding: clamp(22px,3vw,34px); border: 1px solid var(--gidc-line); border-radius: 15px; background: white;
+}
+.gidc-public-page-kicker { color: #987330; font-size: 10px; font-weight: 900; letter-spacing: .16em; }
+.gidc-public-admissions-main h2, .gidc-public-facility-note h2,
+.gidc-public-registration-card h2 { margin: 10px 0 12px; color: var(--gidc-forest-dark); font: 700 clamp(24px,3vw,34px)/1.2 'Playfair Display',Georgia,serif; }
+.gidc-public-admissions-main p, .gidc-public-admissions-side p,
+.gidc-public-registration-card p, .gidc-public-facility-note p,
+.gidc-public-privacy-content p { color: #5e6e65; font-size: 14px; line-height: 1.8; }
+.gidc-public-admissions-side { background: linear-gradient(145deg,#123f2d,#176342); color: white; }
+.gidc-public-admissions-side small { color: #f2d695; font-size: 9px; font-weight: 900; letter-spacing: .15em; }
+.gidc-public-admissions-side h3 { margin: 13px 0 8px; color: white; font: 700 30px 'Playfair Display',Georgia,serif; }
+.gidc-public-admissions-side p { color: #e0ece2; }
+.gidc-public-admissions-side a { color: #f5d895; font-size: 12px; font-weight: 800; }
+.gidc-public-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; }
+.gidc-public-inline-actions > button, .gidc-public-action-link {
+  min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 14px; border: 1px solid #d8e3d6; border-radius: 7px; background: #f7faf6;
+  color: var(--gidc-forest); font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.gidc-public-action-link { border-color: var(--gidc-forest); background: var(--gidc-forest); color: white; }
+.gidc-public-facility-note { display: flex; gap: 17px; align-items: flex-start; background: #fffdf7; }
+.gidc-public-facility-note > svg { flex: 0 0 auto; color: #987330; margin-top: 6px; }
+.gidc-public-facility-note h2 { font-size: 24px; }
+.gidc-public-facility-note p { margin-bottom: 0; }
+.gidc-public-registration-card { display: flex; align-items: flex-start; gap: 20px; }
+.gidc-public-registration-card > span { flex: 0 0 58px; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 14px; background: #eaf3e8; color: var(--gidc-forest); }
+.gidc-public-registration-card h2 { margin-top: 0; }
+.gidc-public-portal-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.gidc-public-portal-grid button {
+  min-height: 190px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px;
+  padding: 20px; border: 1px solid var(--gidc-line); border-radius: 13px; background: white; text-align: left;
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; cursor: pointer;
+}
+.gidc-public-portal-grid button:hover { transform: translateY(-3px); border-color: #b5ceb4; box-shadow: 0 13px 26px rgba(25,50,34,.08); }
+.gidc-public-portal-grid button > span { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px; background: #eaf3e8; color: var(--gidc-forest); }
+.gidc-public-portal-grid button b { color: var(--gidc-forest-dark); font-size: 15px; }
+.gidc-public-portal-grid button small { color: #6b796f; font-size: 11px; line-height: 1.6; }
+.gidc-public-portal-grid button em { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; color: #8b6c31; font-size: 10px; font-style: normal; font-weight: 900; }
+.gidc-public-portal-owner { margin: 18px 0 0; color: #6b796f; font-size: 12px; }
+.gidc-public-privacy-content { display: grid; gap: 14px; max-width: 900px; }
+.gidc-public-privacy-content section { padding: 22px 24px; border: 1px solid var(--gidc-line); border-radius: 12px; background: white; }
+.gidc-public-privacy-content h2 { margin: 0 0 8px; color: var(--gidc-forest-dark); font: 700 20px 'Playfair Display',Georgia,serif; }
+.gidc-public-privacy-content p { margin: 0; }
+.gidc-public-hero-copy { animation: gidc-content-enter .65s cubic-bezier(.2,.7,.2,1) both; }
+.gidc-public-hero-visual { animation: gidc-image-enter .8s .08s cubic-bezier(.2,.7,.2,1) both; }
+.gidc-public-page-hero-inner { animation: gidc-content-enter .5s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes gidc-content-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes gidc-image-enter { from { opacity: 0; transform: translateY(15px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+@media (max-width: 900px) {
+  .gidc-public-admissions-layout { grid-template-columns: 1fr; }
+  .gidc-public-portal-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 600px) {
+  .gidc-public-site .gidc-public-header-actions { gap: 5px; }
+  .gidc-public-site .gidc-public-register { min-height: 36px; padding: 0 7px; font-size: 8px; }
+  .gidc-public-site .gidc-public-login { min-height: 36px; padding: 0 8px; font-size: 9px; }
+  .gidc-public-nav-more { width: 100%; }
+  .gidc-public-nav-more > button { width: 100%; justify-content: flex-start; min-height: 44px; border-bottom: 1px solid #edf1eb; padding: 10px 8px; }
+  .gidc-public-nav-dropdown { width: 100%; padding: 4px 8px 8px; border: 0; border-radius: 0; box-shadow: none; }
+  .gidc-public-nav-dropdown a { padding-left: 18px; }
+  .gidc-public-admissions-main, .gidc-public-admissions-side { padding: 20px; }
+  .gidc-public-registration-card { flex-direction: column; padding: 20px; }
+  .gidc-public-portal-grid { grid-template-columns: 1fr; }
+  .gidc-public-privacy-content section { padding: 18px; }
+  .gidc-public-error-row { align-items: stretch; flex-direction: column; gap: 0; }
+  .gidc-public-error-row > button { align-self: flex-start; margin-bottom: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gidc-public-site *, .gidc-public-site *::before, .gidc-public-site *::after {
+    scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
