@@ -6,6 +6,8 @@ INSTITUTION_ID='10000000-0000-4000-8000-000000000001'
 INVOICE_A='20000000-0000-4000-8000-000000000002'
 INVOICE_B='20000000-0000-4000-8000-000000000003'
 REQUEST_KEY='40000000-0000-4000-8000-000000000003'
+IDENTICAL_REQUEST_KEY='40000000-0000-4000-8000-000000000004'
+INVOICE_C='20000000-0000-4000-8000-000000000004'
 OUT_A="${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.out"
 OUT_B="${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.out"
 ERR_A="${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.err"
@@ -80,4 +82,56 @@ PAID_TOTAL="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT sum(paid_amount) FROM p
 [[ "$AUDIT_COUNT" == "1" ]] || { echo "Concurrent request created $AUDIT_COUNT audit rows (expected 1)."; exit 1; }
 [[ "$PAID_TOTAL" == "400.00" || "$PAID_TOTAL" == "400" ]] || { echo "Unexpected invoice paid total after duplicate-key race: $PAID_TOTAL"; exit 1; }
 
-echo "PASS: concurrent requests sharing one institution-scoped key produced one payment, one allocation, one audit record and one invoice update."
+echo "PASS: concurrent requests sharing one institution-scoped key across different invoices reject the conflicting request and persist one payment."
+
+# Two simultaneous submissions for the same invoice/key/payload must both
+# receive the same canonical payment ID. The invoice row lock serialises them;
+# the second request finds the first committed row before the balance check.
+OUT_C="${RUNNER_TEMP:-/tmp}/gidc-payment-identical-c.out"
+OUT_D="${RUNNER_TEMP:-/tmp}/gidc-payment-identical-d.out"
+ERR_C="${RUNNER_TEMP:-/tmp}/gidc-payment-identical-c.err"
+ERR_D="${RUNNER_TEMP:-/tmp}/gidc-payment-identical-d.err"
+
+run_identical_request() {
+  local output="$1"
+  local error="$2"
+  psql -X -v ON_ERROR_STOP=1 -qAt \
+    -c "SET \"request.jwt.claim.sub\" = '${OWNER_ID}';
+        SET ROLE authenticated;
+        SELECT payment_id
+        FROM public.record_fee_payment_idempotent(
+          '${IDENTICAL_REQUEST_KEY}'::uuid,
+          '${INVOICE_C}'::uuid,
+          400,
+          'bank_transfer',
+          'IDENTICAL-CONCURRENT-REF',
+          current_date,
+          'identical concurrent retry'
+        );
+        RESET ROLE;" >"$output" 2>"$error"
+}
+
+run_identical_request "$OUT_C" "$ERR_C" &
+PID_C=$!
+sleep 0.2
+run_identical_request "$OUT_D" "$ERR_D" &
+PID_D=$!
+wait "$PID_C"
+wait "$PID_D"
+
+PAYMENT_ID_C="$(tr -d '\r\n' < "$OUT_C")"
+PAYMENT_ID_D="$(tr -d '\r\n' < "$OUT_D")"
+[[ "$PAYMENT_ID_C" =~ ^[0-9a-fA-F-]{36}$ ]] || { echo "First identical retry returned no canonical payment ID: $PAYMENT_ID_C"; cat "$ERR_C"; exit 1; }
+[[ "$PAYMENT_ID_C" == "$PAYMENT_ID_D" ]] || { echo "Identical concurrent retries returned different payment IDs: $PAYMENT_ID_C vs $PAYMENT_ID_D"; cat "$OUT_C" "$OUT_D" "$ERR_C" "$ERR_D"; exit 1; }
+
+IDENTICAL_PAYMENT_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_payments WHERE institution_id='${INSTITUTION_ID}' AND idempotency_key='${IDENTICAL_REQUEST_KEY}';")"
+IDENTICAL_ALLOCATION_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_payment_allocations WHERE payment_id='${PAYMENT_ID_C}';")"
+IDENTICAL_AUDIT_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_audit_logs WHERE record_type='payment' AND record_id='${PAYMENT_ID_C}';")"
+IDENTICAL_PAID="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT paid_amount FROM public.fee_invoices WHERE id='${INVOICE_C}';")"
+
+[[ "$IDENTICAL_PAYMENT_COUNT" == "1" ]] || { echo "Identical concurrent retry created $IDENTICAL_PAYMENT_COUNT payments (expected 1)."; exit 1; }
+[[ "$IDENTICAL_ALLOCATION_COUNT" == "1" ]] || { echo "Identical concurrent retry created $IDENTICAL_ALLOCATION_COUNT allocations (expected 1)."; exit 1; }
+[[ "$IDENTICAL_AUDIT_COUNT" == "1" ]] || { echo "Identical concurrent retry created $IDENTICAL_AUDIT_COUNT audit rows (expected 1)."; exit 1; }
+[[ "$IDENTICAL_PAID" == "400.00" || "$IDENTICAL_PAID" == "400" ]] || { echo "Identical concurrent retry changed invoice paid amount unexpectedly: $IDENTICAL_PAID"; exit 1; }
+
+echo "PASS: simultaneous same-invoice/same-key/same-payload requests returned the same canonical payment ID, with one payment, one allocation, one audit record and one invoice update."
