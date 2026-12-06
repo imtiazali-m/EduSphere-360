@@ -525,3 +525,15 @@ This section records the coordinator's latest implementation and CI inspection. 
 - The connected live `gidc-public-media` bucket still has no upload type/size restrictions. Read-only inventory showed 16 existing JPEG objects, largest reported object size 95,493 bytes. Do not apply P003 until the backup/restore gate and non-production uploader regression are satisfied.
 
 **No Storage bucket setting, public content, object or website deployment was changed.**
+
+
+## 18. Portal Edge Function v11 source reconciliation — 2026-12-06
+
+- Connected Supabase function `portal-access` is now ACTIVE **version 11**, `verify_jwt=true`. This supersedes earlier v10 source-drift observations in Sections 13 and 14.
+- PR #113 branch `feat/gidc-family-portal-ui-mainline-20261206`, current head at this checkpoint: `aed3295fa73407c41a4460caeadd8b94eba9fd21`, has been updated to contain the exact deployed v11 Edge Function source. Read-back comparison verifies byte-for-byte equality: 34,571 characters on each side. This corrects the earlier stale v9/v10 snapshot.
+- The deployed v11 logic has two important guardian lifecycle behaviours: a previously suspended guardian with zero remaining child links can retry registration; a corrected existing portal request can be resubmitted only in `correction_requested` state by the same verified user, reusing the existing request row and preserving previously uploaded private documents. The prior branch source did not include these behaviours.
+- `scripts/test-portal-access-integration.mjs` has been updated to assert the two v11 lifecycle behaviours and the actual guardian-unlink security boundary.
+- The unlink decision still calls `public.portal_unlink_guardian_relationship(uuid,uuid,text)`. Read-only catalog/source inspection confirms the RPC checks same-institution active owner/admin membership, approved parent request, authenticated actor, minimum correction reason, removes both relationship rows, suspends a parent with no remaining child links, updates the request and appends an audit event. EXECUTE is false for `anon` and `authenticated`, true for `service_role`. This is source/ACL evidence; live authenticated negative/positive tests remain outstanding.
+- No Edge Function deployment was performed. Fresh exact-head CI is queued for PR #113 head `aed3295...`: push [47646838219](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646838219); PR [47646842742](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842742), [47646842515](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842515), [47646842577](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842577).
+
+**Release decision:** keep PR #113 draft until exact-head CI, migration reconciliation, seven-role authenticated API isolation, registration/guardian lifecycle tests, private-document access tests, production browser smoke, accessibility, performance and verified restore are complete. Live function v11 remains unchanged.
