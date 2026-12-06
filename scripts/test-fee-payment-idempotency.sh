@@ -138,7 +138,7 @@ echo "PASS: simultaneous same-invoice/same-key/same-payload requests returned th
 
 # Phase 2: retire the old non-idempotent RPCs only after the test suite has
 # completed the compatibility phase and exercised all new RPC scenarios.
-psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql
+psql -X -v ON_ERROR_STOP=1 -f supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql
 psql -X -v ON_ERROR_STOP=1 -qAt <<'SQL'
 DO $retirement_check$
 BEGIN
