@@ -145,6 +145,16 @@ requireText(onlineAssessmentPolicyMigration,/drop policy if exists online_assess
 requireText(onlineAssessmentPolicyMigration,/drop policy if exists online_assessments_staff_update/i,'Existing online assessment update policy must be replaced with the scoped policy.')
 requireText(onlineAssessmentPolicyMigration,/created_by = \(select auth\.uid\(\)\)/,'Teacher direct writes must remain limited to their own assessments.')
 
+const examGuardMigration=read('supabase/migrations/20261206184000_guard_exam_scope_and_marks.sql')
+requireText(examGuardMigration,/exams_total_marks_positive/,'Exams must reject zero or negative maximum marks.')
+requireText(examGuardMigration,/exams_pass_marks_valid/,'Exams must reject pass marks outside the total-mark range.')
+requireText(examGuardMigration,/marks_distribution_object/,'Examination mark distributions must be stored as a JSON object.')
+requireText(examGuardMigration,/c\.institution_id = new\.institution_id/,'Examination class references must stay in the same institution.')
+requireText(examGuardMigration,/s\.institution_id = new\.institution_id/,'Examination subject and session references must stay in the same institution.')
+requireText(examGuardMigration,/t\.institution_id = new\.institution_id/,'Responsible staff references must stay in the same institution.')
+requireText(examGuardMigration,/component_sum - new\.total_marks/,'Mark distribution components must add up to the examination maximum.')
+requireText(examGuardMigration,/create trigger guard_exam_scope_and_marks/i,'The examination integrity function must be attached to every insert/update.')
+
 const onlineAssessmentMigration=read('supabase/migrations/20261206174500_atomic_online_assessment_creation.sql')
 const createAssessmentStart=assessments.indexOf('async function createAssessment(event:FormEvent)')
 const createAssessmentEnd=assessments.indexOf(' async function assessmentStatus',createAssessmentStart)
