@@ -45,8 +45,11 @@ begin
     raise exception 'Your institution role cannot enter examination marks.';
   end if;
 
-  if pg_catalog.jsonb_typeof(p_rows) is distinct from 'array'
-     or pg_catalog.jsonb_array_length(p_rows) = 0 then
+  if pg_catalog.jsonb_typeof(p_rows) is distinct from 'array' then
+    raise exception 'Provide a JSON array of student mark rows.';
+  end if;
+
+  if pg_catalog.jsonb_array_length(p_rows) = 0 then
     raise exception 'Provide at least one valid student mark row.';
   end if;
 
@@ -161,7 +164,7 @@ begin
         v_expected_marks := (v_item ->> 'expected_marks_obtained')::numeric;
         v_expected_absent := (v_item ->> 'expected_is_absent')::boolean;
       exception
-        when invalid_text_representation or numeric_value_out_of_range or datetime_field_overflow then
+        when invalid_text_representation or numeric_value_out_of_range or invalid_datetime_format or datetime_field_overflow then
           raise exception 'The saved result snapshot is invalid. Refresh the register and try again.';
       end;
 
