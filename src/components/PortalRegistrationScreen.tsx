@@ -63,6 +63,36 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [correctionRequested, setCorrectionRequested] = useState(false);
+  const [checkingCorrectionRequest, setCheckingCorrectionRequest] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function checkCorrectionRequest() {
+      if (!user || user.role !== "student" || !supabase) {
+        setCorrectionRequested(false);
+        setCheckingCorrectionRequest(false);
+        return;
+      }
+      setCheckingCorrectionRequest(true);
+      try {
+        const { data, error } = await supabase.functions.invoke("portal-access", {
+          body: { action: "my_requests" },
+        });
+        if (error) throw error;
+        const found = Array.isArray(data?.requests) &&
+          data.requests.some((item: { request_type?: string; request_status?: string }) =>
+            item.request_type === "student" && item.request_status === "correction_requested");
+        if (active) setCorrectionRequested(found);
+      } catch {
+        if (active) setCorrectionRequested(false);
+      } finally {
+        if (active) setCheckingCorrectionRequest(false);
+      }
+    }
+    void checkCorrectionRequest();
+    return () => { active = false; };
+  }, [user?.id, user?.role]);
 
   useEffect(() => {
     if (user) {
@@ -74,7 +104,8 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
   }, [user?.id, user?.email, user?.fullName]);
 
   const isFamilyAccount = user?.role === "parent";
-  const canSubmit = !user || isFamilyAccount || user.unlinkedRegistration === true;
+  const canSubmit = !user || isFamilyAccount || user.unlinkedRegistration === true ||
+    (user.role === "student" && correctionRequested);
   const typeLabel = requestType === "student" ? "Student portal" : "Parent / guardian portal";
 
   async function resendVerification() {
@@ -105,7 +136,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
       return;
     }
     if (!canSubmit) {
-      setError("Only a parent or guardian account can request another child. Sign in with the verified family account.");
+      setError("This account has no correctable portal request. Contact the college office for a new authorised invitation.");
       return;
     }
     const normalizedEmail = email.trim().toLowerCase();
@@ -242,7 +273,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
                     onClick={() => { setRequestType("parent"); if (!user && !applicantFullName.trim()) setApplicantFullName(""); }}>
                     <Users size={17} /> Parent / guardian
                   </button>}
-                  {user && !user.unlinkedRegistration && <div className="es-portal-authenticated-type"><Users size={17}/> Parent / guardian access</div>}
+                  {user && !user.unlinkedRegistration && <div className="es-portal-authenticated-type">{user.role === "student" ? <GraduationCap size={17}/> : <Users size={17}/>} {user.role === "student" ? "Student portal access" : "Parent / guardian access"}</div>}
                 </div>
 
                 <Field label="College-issued invitation code" value={invitationCode} onChange={setInvitationCode}
@@ -310,8 +341,8 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
                   <ShieldCheck size={17} />
                   <span>Your information is checked privately against an existing approved record. The college reviews every requested student or family link.</span>
                 </div>
-                <button className="es-auth-submit" type="submit" disabled={busy}>
-                  {busy ? "Submitting securely…" : user ? "Submit access request" : "Create account & verify email"}
+                <button className="es-auth-submit" type="submit" disabled={busy || checkingCorrectionRequest || (!!user && !canSubmit)}>
+                  {busy ? "Submitting securely…" : checkingCorrectionRequest ? "Checking request status…" : user ? "Submit access request" : "Create account & verify email"}
                   <ArrowRight size={17} />
                 </button>
               </form>
