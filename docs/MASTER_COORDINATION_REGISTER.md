@@ -567,3 +567,11 @@ Current main remains `6f5169ab57d1f27105a693cb6110c69274cd6dee`. No branch in th
 - No production merge, Cloudflare deployment, Supabase migration or live bucket setting mutation was performed in this snapshot.
 
 **Release status remains NOT ACCEPTED.** Continue only on frozen exact-head branches, with production deployment gated on all acceptance evidence.
+
+
+### 15.1 Prompt-5 pagination verifier correction — 6 Dec 2026
+
+- Latest Prompt-5 CI failure on head `e2821fbc452a190ea87bef1de9afdbab87b1a2c1` was a malformed, over-escaped regex in `scripts/test-prompt5-hardening.mjs` for the placement pagination contract. The application code itself already paginated 1,000-row pages with stable `effective_from` + `id` ordering, a 100,000-row ceiling and a fail-closed path beyond the ceiling.
+- Corrected the regex to match the actual implementation; no code or data change was made to the database.
+- Current new exact-head commit: `a1e24f653c1b0dfa9f3cdaa4c1a65d62d45f99ec`. Push [47647142525](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647142525), PR privacy [47647147687](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647147687), PR build [47647147674](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647147674), PR display [47647147718](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647147718) are queued.
+- PR #110 remains draft and diverged from main. Late-marking attendance policy remains unconfirmed and is not being changed.
