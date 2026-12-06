@@ -33,7 +33,7 @@ Phase 2 — contract: `supabase/migrations/20261206123000_retire_legacy_fee_paym
 - Uses the unique index as the concurrency guard. A concurrent unique-key collision reloads and validates the canonical payment instead of creating another.
 - Grants the new RPC to authenticated users only, with a fixed search path.
 - Phase 1 deliberately retains authenticated execution of both legacy overloads so the already-deployed frontend remains available during the deployment window.
-- Phase 2 revokes both unkeyed legacy overloads only after the new frontend has been deployed and verified.
+- Phase 2 revokes both unkeyed legacy overloads only after the new frontend has been deployed and verified. Emergency rollback file: `supabase/rollback/rollback_20261206123000_restore_legacy_payment_rpc_grants.sql` restores authenticated execution only (never anon/PUBLIC) while retaining the new RPC.
 - Notifies PostgREST to reload the function schema.
 
 ### Frontend retry continuity
@@ -73,6 +73,7 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] New idempotent database RPC implemented with invoice lock, canonical retry lookup, immutable payload comparison and concurrent unique-key fallback.
 - [x] Phase 1 retains legacy RPC execution for backwards compatibility.
 - [x] Phase 2 retires both legacy RPCs after frontend verification.
+- [x] Rollback SQL restores authenticated-only grants to the legacy RPCs and preserves the new idempotent RPC.
 - [x] Frontend sends a stable key and persists exact attempt details before submitting.
 - [x] Retry dialog preserves exact data and remains accessible when the invoice balance reaches zero.
 - [x] Source regression checks added to `scripts/test-finance.mjs` for both payment screens.
