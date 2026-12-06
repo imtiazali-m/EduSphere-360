@@ -90,3 +90,10 @@ The following branch sources need approved integration into `main` before they b
 - `integration/college-operations-2026-11-14`: three recovered November 14 SQL sources; retained under docs for provenance pending version mapping.
 
 The 7 unresolved earlier November 14 migration sources must be recovered before claiming full historical source completeness. The local-only attendance-device review SQL must be compared against live RPC/trigger definitions before it can be classified as superseded or unapplied.
+
+
+## 6 December 2026 — fee-payment retry protection (pending release)
+
+`20261206120000_fee_payment_idempotency.sql` is a new migration committed on the WS1 review branch. It adds a nullable institution-scoped idempotency UUID to fee payments, a unique partial index and a replacement RPC that returns the canonical payment on a same-request retry. It also revokes the two unkeyed legacy payment RPC overloads so they cannot bypass the new contract. The frontend changes in the same PR persist the request UUID and exact request payload across uncertain HTTP outcomes.
+
+**This migration has not been applied to the linked production project.** It is not part of the remote applied migration ledger. Do not run it in isolation from the matching frontend release, and do not mark it applied manually. Before release, reconcile the historical migration ledger, verify a backup and restore, apply to a safe non-production database, exercise the retry/concurrency tests and then schedule the coordinated frontend + database rollout. Existing payment rows remain untouched and receive a null idempotency key.
