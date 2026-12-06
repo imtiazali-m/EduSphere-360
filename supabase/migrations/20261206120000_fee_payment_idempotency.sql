@@ -1,4 +1,4 @@
--- GIDC 360: make fee-payment RPC retries idempotent.
+-- GIDC 360: phase 1 (expand) — install idempotent fee-payment RPC while retaining legacy compatibility.
 -- Safe for existing payment history: idempotency_key is nullable for historical rows.
 -- This migration intentionally does not rewrite or backfill any financial records.
 
@@ -251,10 +251,9 @@ $function$;
 revoke all on function public.record_fee_payment_idempotent(uuid,uuid,numeric,text,text,date,text) from public, anon, authenticated;
 grant execute on function public.record_fee_payment_idempotent(uuid,uuid,numeric,text,text,date,text) to authenticated;
 
--- Disable both unkeyed legacy entry points. All supported clients must call the
--- idempotent RPC; otherwise a stale client could bypass the unique request key.
-revoke all on function public.record_fee_payment(uuid,numeric,text,text,date,text) from public, anon, authenticated;
-revoke all on function public.record_fee_payment(uuid,numeric,text,text,text,text,text) from public, anon, authenticated;
+-- Keep both legacy RPCs executable during the compatibility window.
+-- Retire them only after the new frontend has been deployed and verified, in
+-- the follow-up 20261206123000 migration.
 
 comment on function public.record_fee_payment_idempotent(uuid,uuid,numeric,text,text,date,text) is
   'Records a fee payment exactly once per institution-scoped idempotency UUID and returns the canonical payment on retry.';
