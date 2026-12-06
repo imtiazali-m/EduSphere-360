@@ -342,6 +342,7 @@ export async function recordFeePayment(
     paymentReference?: string
     paymentDate?: string
     notes?: string
+    idempotencyKey: string
   },
 ) {
   void mode
@@ -349,8 +350,12 @@ export async function recordFeePayment(
   if (!['owner', 'admin', 'accountant'].includes(user.role)) {
     throw new Error('Only the owner, administrator or accountant can record fee payments.')
   }
+  if (!input.idempotencyKey || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(input.idempotencyKey)) {
+    throw new Error('The payment attempt identifier is missing or invalid. Reopen the payment form and retry.')
+  }
   await verifyCloudActor(user)
-  const { data, error } = await supabase!.rpc('record_fee_payment', {
+  const { data, error } = await supabase!.rpc('record_fee_payment_idempotent', {
+    p_idempotency_key: input.idempotencyKey,
     p_invoice_id: input.invoiceId,
     p_amount: input.amount,
     p_payment_method: input.paymentMethod,
