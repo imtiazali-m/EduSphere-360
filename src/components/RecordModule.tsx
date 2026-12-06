@@ -563,7 +563,7 @@ function FeePaymentDialog({ invoice, onClose, onSaved }: {
         ? String((saveError as { message?: unknown }).message ?? '')
         : ''
       const conflictingKey = message.toLowerCase().includes('already linked to different payment details')
-      const definitiveRejection = (/^[0-9A-Z]{5}$/.test(code) || /^PGRST\\d+$/.test(code))
+      const definitiveRejection = (/^[0-9A-Z]{5}$/.test(code))
         && !code.startsWith('08') && code !== '40003' && !code.startsWith('57') && !conflictingKey
       if (definitiveRejection) {
         try {
