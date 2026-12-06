@@ -388,3 +388,18 @@ The machine-readable-by-markdown table/column/relationship inventory is committe
 - `docs/GIDC_RLS_FUNCTION_TRIGGER_INVENTORY_2026-12-04.md` — all 788 public RLS policies and predicates, 108 function signatures/security attributes, 50 trigger definitions and 20 Storage object policies.
 
 All three are read-only catalogue snapshots. They contain no student/staff/finance row values and are not migration scripts.
+
+
+## 19. Google Classroom OAuth token storage — source and live-state verification
+
+The deployed `google-classroom-oauth` Edge Function is active v7 with gateway JWT verification disabled. Its handlers perform their own Bearer JWT validation and institution owner/admin membership checks. The function delegates token persistence to five database RPCs:
+
+- `gidc_store_google_classroom_connection` creates a Vault secret using `vault.create_secret` and writes only its UUID to `google_classroom_connections.token_secret_id` with non-secret connection metadata.
+- `gidc_read_google_classroom_tokens` reads the secret through `vault.decrypted_secrets`.
+- `gidc_update_google_classroom_tokens` rotates the secret value with `vault.update_secret`.
+- `gidc_disconnect_google_classroom` deletes the connection row and its Vault secret.
+- `gidc_record_google_classroom_test` stores only the status/message of a connection test.
+
+All five RPCs require `auth.jwt()->>'role' = 'service_role'`; catalogue grant checks report EXECUTE denied to `anon` and `authenticated`, and allowed to `service_role`. The connection table does not hold the raw token payload. This is a positive source/grant-level security finding.
+
+**Live connection status (4 December 2026):** zero rows in `google_classroom_connections`, zero OAuth state rows and zero `gidc-google-classroom-%` Vault secrets. Therefore token persistence is implemented in the deployed source but no Google Classroom account is currently connected. End-to-end OAuth callback, Vault write/read/refresh and classroom API tests remain pending until an authorised account completes consent.
