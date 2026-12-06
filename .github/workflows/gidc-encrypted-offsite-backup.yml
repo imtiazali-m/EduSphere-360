@@ -25,6 +25,8 @@ jobs:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
       AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
       R2_BACKUP_STORAGE_BUDGET_BYTES: ${{ vars.R2_BACKUP_STORAGE_BUDGET_BYTES }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       AWS_DEFAULT_REGION: auto
       AWS_EC2_METADATA_DISABLED: "true"
     steps:
