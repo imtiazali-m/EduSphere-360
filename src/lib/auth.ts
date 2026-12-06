@@ -124,7 +124,7 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     linkedStudentIds = Array.from(new Set((guardianLinks ?? []).map(row => String(row.student_id))))
   }
   const linkedStudentId = linkedStudentIds[0] ?? null
-  const unlinkedParentRegistration = role === 'parent' && membership.status === 'suspended' && linkedStudentIds.length === 0
+  const unlinkedPortalRegistration = ['parent','student'].includes(role) && membership.status === 'suspended' && linkedStudentIds.length === 0
   return {
     id: userId,
     email: authData.user?.email ?? profile?.email ?? '',
@@ -136,7 +136,7 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     linkedStudentId,
     linkedStudentIds,
     membershipStatus: membership.status as 'active' | 'invited' | 'suspended',
-    unlinkedRegistration: unlinkedParentRegistration,
+    unlinkedRegistration: unlinkedPortalRegistration,
     customAccessConfigured,
     customRolePermissions,
     customRoleScopes: activeAssignments.map(row => ({ campusId: row.campus_id, departmentId: row.department_id })),
