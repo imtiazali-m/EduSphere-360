@@ -16,15 +16,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
-      SUPABASE_DB_URL: \${{ secrets.SUPABASE_DB_URL }}
-      SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: \${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      R2_ACCOUNT_ID: \${{ secrets.R2_ACCOUNT_ID }}
-      R2_ACCESS_KEY_ID: \${{ secrets.R2_ACCESS_KEY_ID }}
-      R2_SECRET_ACCESS_KEY: \${{ secrets.R2_SECRET_ACCESS_KEY }}
-      R2_BUCKET: \${{ secrets.R2_BUCKET }}
-      AGE_RECIPIENT: \${{ vars.AGE_RECIPIENT }}
-      R2_BACKUP_STORAGE_BUDGET_BYTES: \${{ vars.R2_BACKUP_STORAGE_BUDGET_BYTES }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+      R2_BACKUP_STORAGE_BUDGET_BYTES: ${{ vars.R2_BACKUP_STORAGE_BUDGET_BYTES }}
       AWS_DEFAULT_REGION: auto
       AWS_EC2_METADATA_DISABLED: "true"
     steps:
@@ -39,10 +39,10 @@ jobs:
           for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY \
             R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET \
             AGE_RECIPIENT R2_BACKUP_STORAGE_BUDGET_BYTES; do
-            if [[ -z "\${!name:-}" ]]; then missing+=("$name"); fi
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
           done
-          if (( \${#missing[@]} )); then
-            printf 'Backup is not configured. Missing protected settings: %s\n' "\${missing[*]}"
+          if (( ${#missing[@]} )); then
+            printf 'Backup is not configured. Missing protected settings: %s\n' "${missing[*]}"
             echo "No database connection, Storage export or upload was attempted."
             exit 1
           fi
@@ -74,7 +74,7 @@ jobs:
       - name: Export application database, Auth and every Storage object
         shell: bash
         env:
-          RUNNER_TEMP: \${{ runner.temp }}
+          RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
           set +x
