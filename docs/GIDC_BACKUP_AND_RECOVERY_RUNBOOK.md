@@ -45,8 +45,9 @@ For encryption, use an age public recipient in a GitHub Actions variable and kee
 The repository now contains:
 
 - `.github/workflows/gidc-encrypted-offsite-backup.yml` — manual-only GitHub Actions workflow.
-- `scripts/backup-gidc.mjs` — exports application roles/schema/data, a separate Auth schema data dump, all six Storage bucket configurations, recursively enumerated Storage objects, and a SHA-256 manifest.
+- `scripts/backup-gidc.mjs` — exports application roles/schema/data, a separate Auth schema data dump, `runtime-inventory.json` records PostgreSQL and extension versions; `managed-schema-customizations.json` records policies and triggers on managed schemas. The bundle also includes PostgreSQL version and extension inventory, all six Storage bucket configurations, recursively enumerated Storage objects including owner/content/user metadata, and a SHA-256 manifest. It also inventories all visible `auth`/`storage` RLS policies and non-internal triggers because the CLI dump omits those managed schemas.
 - The workflow packages the exports, encrypts the entire bundle with an age public recipient before upload, uploads only ciphertext to private Cloudflare R2, checks the R2 object size and SHA-256 metadata, downloads the uploaded ciphertext again, and verifies its SHA-256.
+- The managed-schema customization inventory is a restore reference, not an automatically replayed SQL script. Review it against the target Supabase Auth/Storage platform version before recreating custom policies or triggers; do not recreate Supabase-owned policies/triggers a second time.
 - It applies a configured per-backup-prefix storage budget and stops before upload if the next generation would exceed it. It does not delete old generations.
 
 The workflow is intentionally manual-only and does not run until an institution administrator configures the following under GitHub repository Settings → Secrets and variables → Actions.
