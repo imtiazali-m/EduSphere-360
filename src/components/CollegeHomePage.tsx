@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ExternalLink,
+  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ExternalLink,
   Facebook, FileText, GraduationCap, Landmark, Mail, MapPin, Menu,
   Newspaper, Phone, School, ShieldCheck, Users, X, Microscope, Image as ImageIcon,
-  Building2, Award, BookMarked, Compass,
+  Building2, Award, BookMarked,
 } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { AppRole } from '../lib/types'
@@ -89,16 +89,21 @@ const pages = [
   { id: 'home', label: 'Home', icon: Landmark },
   { id: 'about', label: 'About', icon: Building2 },
   { id: 'academics', label: 'Academics', icon: BookOpen },
+  { id: 'admissions', label: 'Admissions', icon: GraduationCap },
   { id: 'principal', label: 'Principal', icon: Award },
   { id: 'faculty', label: 'Faculty', icon: Users },
   { id: 'departments', label: 'Departments', icon: Users },
-  { id: 'campus', label: 'Campus & facilities', icon: School },
+  { id: 'campus', label: 'Campus', icon: School },
+  { id: 'facilities', label: 'Facilities', icon: Building2 },
   { id: 'student-life', label: 'Student life', icon: Users },
   { id: 'events', label: 'Events', icon: CalendarDays },
   { id: 'content', label: 'News & announcements', icon: Newspaper },
   { id: 'gallery', label: 'Gallery', icon: ImageIcon },
   { id: 'emagazine', label: 'E-magazine', icon: BookMarked },
   { id: 'contact', label: 'Contact', icon: MapPin },
+  { id: 'student-registration', label: 'Student registration', icon: GraduationCap },
+  { id: 'portal-login', label: 'Portal login', icon: ShieldCheck },
+  { id: 'privacy', label: 'Privacy information', icon: ShieldCheck },
 ]
 
 function textValue(value: unknown, fallback = '') {
@@ -133,19 +138,30 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
   const [principal, setPrincipal] = useState<FacultyProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [loadAttempt, setLoadAttempt] = useState(0)
 
   useEffect(() => {
     let live = true
+    let activeController: AbortController | null = null
+
     async function loadPublicContent(showLoading = false) {
+      activeController?.abort()
+      const controller = new AbortController()
+      activeController = controller
+      const timeoutId = window.setTimeout(() => controller.abort(), 15000)
       if (showLoading) setLoading(true)
       setLoadError('')
+
       if (!supabase) {
+        window.clearTimeout(timeoutId)
         if (live) {
           setLoading(false)
+          activeController = null
           setLoadError('The public content service is not connected.')
         }
         return
       }
+
       try {
         const [settingsResult, facultyResult, announcementsResult] = await Promise.all([
           supabase.from('institution_settings')
@@ -156,19 +172,22 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
             .eq('is_public', true)
             .order('updated_at', { ascending: false })
             .limit(1)
+            .abortSignal(controller.signal)
             .maybeSingle(),
           supabase.from('teachers')
             .select('id,institution_id,full_name,department,subject,is_public_profile,is_principal,public_designation,public_qualification,public_bio,public_photo_url,public_profile_order')
             .in('institution_id', PUBLIC_INSTITUTION_IDS)
             .eq('is_public_profile', true)
             .order('public_profile_order', { ascending: true })
-            .order('full_name', { ascending: true }),
+            .order('full_name', { ascending: true })
+            .abortSignal(controller.signal),
           supabase.from('announcements')
             .select('id,title,body,created_at,published_at,image_url')
             .in('institution_id', PUBLIC_INSTITUTION_IDS)
             .eq('is_public', true)
             .order('created_at', { ascending: false })
-            .limit(50),
+            .limit(50)
+            .abortSignal(controller.signal),
         ])
         if (settingsResult.error) throw settingsResult.error
         if (facultyResult.error) throw facultyResult.error
@@ -195,33 +214,55 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           published: true,
           imageUrl: item.image_url || undefined,
         }))
-        if (live) {
+        if (live && activeController === controller) {
           setContent(merged)
           setFaculty(profiles.filter(item => item.is_principal !== true))
           setPrincipal(profiles.find(item => item.is_principal === true) ?? null)
           setInternalNews(publicNotices)
         }
       } catch (error) {
-        if (live) setLoadError(error instanceof Error ? error.message : 'Public college information could not be loaded.')
+        if (live && activeController === controller) {
+          setLoadError(controller.signal.aborted
+            ? 'The public college information service did not respond within 15 seconds. Check your connection and try again.'
+            : error instanceof Error ? error.message : 'Public college information could not be loaded.')
+        }
       } finally {
-        if (live && showLoading) setLoading(false)
+        window.clearTimeout(timeoutId)
+        if (live && activeController === controller) {
+          activeController = null
+          if (showLoading) setLoading(false)
+        }
       }
     }
     const refresh = () => {
-      if (document.visibilityState === 'visible') void loadPublicContent(false)
+      if (!activeController && document.visibilityState === 'visible') void loadPublicContent(false)
     }
     void loadPublicContent(true)
     window.addEventListener('focus', refresh)
     const refreshTimer = window.setInterval(refresh, 60000)
     return () => {
       live = false
+      activeController?.abort()
       window.removeEventListener('focus', refresh)
       window.clearInterval(refreshTimer)
     }
-  }, [])
+  }, [loadAttempt])
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' })
+    const pageTitle = pages.find(item => item.id === page)?.label || 'Home'
+    document.title = page === 'home'
+      ? 'Government Islamia Degree College Badin'
+      : pageTitle + ' | Government Islamia Degree College Badin'
+    let description = document.querySelector('meta[name="description"]') as HTMLMetaElement | null
+    if (!description) {
+      description = document.createElement('meta')
+      description.name = 'description'
+      document.head.appendChild(description)
+    }
+    description.content = page === 'home'
+      ? 'Official public website of Government Islamia Degree College Badin, Sindh, Pakistan.'
+      : pageTitle + ' information from Government Islamia Degree College Badin, Sindh, Pakistan.'
   }, [page])
 
   const galleryItems = useMemo(() => {
@@ -232,6 +273,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
   const news = [...internalNews, ...(content.news ?? []).filter(item => item.published !== false)]
   const magazines = (content.magazines ?? []).filter(item => item.published !== false)
   const programmeList = content.programs?.length ? content.programs : DEFAULT_CONTENT.programs ?? []
+  const heroImageUrl = content.heroPhotoUrl || galleryItems.find(item => item.id === 'gidc-college-entrance-and-assembly')?.imageUrl || ''
   const facultyGroups = useMemo(() => {
     const grouped = new Map<string, FacultyProfile[]>()
     faculty.forEach(person => {
@@ -266,8 +308,11 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           </a>
           <PublicNavigation activePage={page}/>
           <div className="gidc-public-header-actions">
-            <button type="button" className="gidc-public-login" onClick={() => navigate('login')}>
-              <ShieldCheck size={16}/> Log in
+            <button type="button" className="gidc-public-register" onClick={() => goToPage('student-registration')}>
+              Student registration
+            </button>
+            <button type="button" className="gidc-public-login" onClick={() => goToPage('portal-login')}>
+              <ShieldCheck size={16}/> Portal login
             </button>
           </div>
         </div>
@@ -288,7 +333,8 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
         <div className="gidc-public-footer-social">
           <a href="https://www.facebook.com/GIDCBadin/" target="_blank" rel="noreferrer"><Facebook size={17}/> Official Facebook page</a>
           <a href={mapUrl} target="_blank" rel="noreferrer"><MapPin size={17}/> Find the college</a>
-          <button type="button" onClick={() => navigate('login')}>College portal <ArrowUpRight size={15}/></button>
+          <button type="button" onClick={() => goToPage('portal-login')}>College portal <ArrowUpRight size={15}/></button>
+          <a href="#/public/privacy" onClick={event => { event.preventDefault(); goToPage('privacy') }}>Privacy information</a>
         </div>
       </div>
       <div className="gidc-public-footer-bottom">
@@ -301,7 +347,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
     <div className="gidc-public-site" style={{ '--gidc-accent': content.accentColor || '#176342' } as CSSProperties}>
       {header}
       <main>
-        {loadError && <div className="gidc-public-shell"><p className="gidc-public-error" role="status">{loadError}</p></div>}
+        {loadError && <div className="gidc-public-shell gidc-public-error-row"><p className="gidc-public-error" role="status">{loadError}</p><button type="button" onClick={() => setLoadAttempt(value => value + 1)}>Retry</button></div>}
         {page === 'home' && (
           <>
             <section className="gidc-public-hero">
@@ -311,8 +357,9 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
                   <h1>{textValue(content.heroHeading, 'Government Islamia Degree College Badin')}</h1>
                   <p>{textValue(content.heroText, 'A government degree college serving the Badin community.')}</p>
                   <div className="gidc-public-hero-actions">
-                    <button type="button" onClick={() => goToPage('academics')}>Explore academics <ArrowRight size={18}/></button>
-                    <button type="button" className="gidc-public-hero-secondary" onClick={() => goToPage('campus')}>Explore the campus <Compass size={17}/></button>
+                    <button type="button" onClick={() => goToPage('admissions')}>Admissions information <ArrowRight size={18}/></button>
+                    <button type="button" className="gidc-public-hero-secondary" onClick={() => goToPage('portal-login')}>Student portal <ShieldCheck size={17}/></button>
+                    <button type="button" className="gidc-public-hero-tertiary" onClick={() => goToPage('student-registration')}>Student registration</button>
                   </div>
                   <div className="gidc-public-hero-tags">
                     <span><ShieldCheck size={16}/> Government institution</span>
@@ -320,8 +367,8 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
                   </div>
                 </div>
                 <div className="gidc-public-hero-visual">
-                  {content.heroPhotoUrl ? (
-                    <img className="gidc-public-hero-photo" src={content.heroPhotoUrl} alt="Approved photograph of Government Islamia Degree College Badin"/>
+                  {heroImageUrl ? (
+                    <img className="gidc-public-hero-photo" src={heroImageUrl} alt="Approved photograph of the Government Islamia Degree College Badin entrance" width="1280" height="960" loading="eager" fetchPriority="high" decoding="async"/>
                   ) : (
                     <div className="gidc-public-hero-emblem">
                       <span className="gidc-public-emblem-orbit gidc-orbit-one"/>
@@ -441,6 +488,43 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           </PageFrame>
         )}
 
+
+        {page === 'admissions' && (
+          <PageFrame eyebrow="ADMISSIONS & APPLICATION GUIDANCE" title="Admissions" lead="Official routes for admission information and session-specific instructions." icon={GraduationCap}>
+            <div className="gidc-public-admissions-layout">
+              <div className="gidc-public-admissions-main">
+                <span className="gidc-public-page-kicker">OFFICIAL ADMISSIONS ROUTE</span>
+                <h2>Check the current admission process before applying</h2>
+                <p>Admission dates, eligibility, required documents, merit lists and available choices can change by academic session. This website does not publish a current deadline or an unverified admission form. Use the official Sindh admissions portal and the latest college announcement for the instructions that apply to your session.</p>
+                <div className="gidc-public-inline-actions">
+                  <a className="gidc-public-action-link" href="https://seccap.dgcs.gos.pk/" target="_blank" rel="noreferrer">Open official SECCAP portal <ExternalLink size={15}/></a>
+                  <button type="button" onClick={() => goToPage('content')}>View college announcements <ArrowRight size={15}/></button>
+                </div>
+              </div>
+              <aside className="gidc-public-admissions-side">
+                <small>VERIFIED ACADEMIC LISTING</small>
+                <h3>Science</h3>
+                <p>The Government of Sindh college directory lists Science for Government Islamia Degree College Badin. Confirm the current session's offering and eligibility on the official portal.</p>
+                <a href="https://college.sindh.gov.pk/government-colleges" target="_blank" rel="noreferrer">Check the government directory <ExternalLink size={14}/></a>
+              </aside>
+            </div>
+            <div className="gidc-public-source-note">Do not submit passwords, identity documents or payments through unofficial links. The college website will publish a session-specific notice when one is approved for public release.</div>
+          </PageFrame>
+        )}
+
+        {page === 'facilities' && (
+          <PageFrame eyebrow="CAMPUS FACILITIES" title="Facilities" lead="Published campus photographs and the facilities information approved by the college." icon={Building2}>
+            {content.facilities?.length ? (
+              <div className="gidc-public-facility-list">{content.facilities.map((facility, index) => <div key={facility}><span><Building2 size={18}/></span><b>{facility}</b><small>{String(index + 1).padStart(2, '0')}</small></div>)}</div>
+            ) : (
+              <div className="gidc-public-facility-note"><Building2 size={26}/><div><h2>Facility details are being verified</h2><p>The college has not yet published an approved written facilities inventory. The gallery below shows the photographs currently approved for public display; no additional facility claims are made here.</p></div></div>
+            )}
+            {galleryItems.filter(item => item.category === 'campus-facility' || item.category === 'academic-learning').length > 0 && (
+              <div className="gidc-public-subsection"><SectionHeading eyebrow="APPROVED CAMPUS PHOTOGRAPHS" title="Learning spaces and facilities" intro="Photographs published in the college's approved website gallery."/><div className="gidc-public-photo-grid">{galleryItems.filter(item => item.category === 'campus-facility' || item.category === 'academic-learning').map(item => <PhotoCard item={item} key={item.id}/>)}</div></div>
+            )}
+          </PageFrame>
+        )}
+
         {page === 'principal' && (
           <PageFrame eyebrow="COLLEGE LEADERSHIP" title="Principal" lead="Principal's profile and message." icon={Award}>
             {principal ? (
@@ -528,6 +612,47 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           </PageFrame>
         )}
 
+
+        {page === 'student-registration' && (
+          <PageFrame eyebrow="STUDENT REGISTRATION" title="Student registration" lead="Start with the official admission process; portal accounts are linked to verified college records." icon={GraduationCap}>
+            <div className="gidc-public-registration-card">
+              <span><GraduationCap size={30}/></span>
+              <div><h2>New admission and student portal access are separate steps</h2><p>For admission applications, check the official SECCAP portal and the latest college notice. This public website does not collect a self-registration form or passwords. After admission is confirmed and a student record is created by the college, the institution can issue the relevant student portal account.</p>
+                <div className="gidc-public-inline-actions"><a className="gidc-public-action-link" href="https://seccap.dgcs.gos.pk/" target="_blank" rel="noreferrer">Go to SECCAP <ExternalLink size={15}/></a><button type="button" onClick={() => goToPage('portal-login')}>Open portal login <ArrowRight size={15}/></button></div>
+              </div>
+            </div>
+            <div className="gidc-public-source-note">Only use an admission destination linked from an official Government of Sindh or college announcement. The college has not published a current session deadline on this website.</div>
+          </PageFrame>
+        )}
+
+        {page === 'portal-login' && (
+          <PageFrame eyebrow="SECURE COLLEGE ACCESS" title="Portal login" lead="Choose the portal that matches the account issued by Government Islamia Degree College Badin." icon={ShieldCheck}>
+            <div className="gidc-public-portal-grid">
+              {[
+                { role: 'student' as AppRole, title: 'Student portal', detail: 'Attendance, learning, examinations and personal student records.', icon: GraduationCap },
+                { role: 'parent' as AppRole, title: 'Parent / guardian', detail: 'Linked student attendance, progress and notices.', icon: Users },
+                { role: 'teacher' as AppRole, title: 'Teacher / staff', detail: 'Teaching, attendance and assigned academic work.', icon: BookOpen },
+                { role: 'accountant' as AppRole, title: 'Accounts', detail: 'Authorised finance and payment records.', icon: FileText },
+                { role: 'exam_officer' as AppRole, title: 'Examination office', detail: 'Examination schedules and results workflow.', icon: BookMarked },
+                { role: 'admin' as AppRole, title: 'Management', detail: 'Institution administration and public website management.', icon: ShieldCheck },
+              ].map(item => <button type="button" key={item.role} onClick={() => navigate('login', item.role)}>
+                <span><item.icon size={24}/></span><b>{item.title}</b><small>{item.detail}</small><em>Continue to login <ArrowRight size={14}/></em>
+              </button>)}
+            </div>
+            <p className="gidc-public-portal-owner">Institution owners can select the management login and use their issued owner account.</p>
+          </PageFrame>
+        )}
+
+        {page === 'privacy' && (
+          <PageFrame eyebrow="WEBSITE INFORMATION" title="Privacy & information use" lead="A plain-language summary of what this public website displays and what remains behind portal access." icon={ShieldCheck}>
+            <div className="gidc-public-privacy-content">
+              <section><h2>Publicly displayed information</h2><p>Public pages display college content that has been marked for publication, including approved website text, public announcements, gallery photographs and faculty profiles selected for public display.</p></section>
+              <section><h2>Private portal records</h2><p>Student records, guardian links, internal staff records and administrative information are not part of the public pages. Portal access requires an account and is controlled by institution roles and permissions.</p></section>
+              <section><h2>Approved institutional policy</h2><p>A complete, institutionally approved privacy notice and the college's verified privacy contact have not yet been supplied for publication. This summary describes current website access behaviour only; it is not presented as a complete legal privacy policy. The approved notice can be added by authorised college management.</p></section>
+            </div>
+          </PageFrame>
+        )}
+
         {page === 'contact' && (
           <PageFrame eyebrow="CONTACT THE COLLEGE" title="Contact & location" lead="Official contact details and campus location." icon={MapPin}>
             <div className="gidc-public-contact-grid">
@@ -547,11 +672,28 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
 
 function PublicNavigation({ activePage }: { activePage: string }) {
   const [open, setOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const primaryIds = ['home', 'about', 'academics', 'admissions', 'faculty', 'content', 'contact']
+  const primary = pages.filter(item => primaryIds.includes(item.id))
+  const more = pages.filter(item => !primaryIds.includes(item.id))
+
+  function navigateTo(itemId: string) {
+    setOpen(false)
+    setMoreOpen(false)
+    goToPage(itemId)
+  }
+
   return (
     <>
-      <button type="button" className="gidc-public-menu-toggle" onClick={() => setOpen(value => !value)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X size={22}/> : <Menu size={22}/>}</button>
-      <nav className={open ? 'gidc-public-nav is-open' : 'gidc-public-nav'} aria-label="Public website pages">
-        {pages.map(item => <a key={item.id} className={activePage === item.id ? 'is-active' : ''} href={'#/public/' + item.id} onClick={event => { event.preventDefault(); setOpen(false); goToPage(item.id) }}>{item.label}</a>)}
+      <button type="button" className="gidc-public-menu-toggle" onClick={() => setOpen(value => !value)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} aria-controls="gidc-public-navigation">{open ? <X size={22}/> : <Menu size={22}/>}</button>
+      <nav id="gidc-public-navigation" className={open ? 'gidc-public-nav is-open' : 'gidc-public-nav'} aria-label="Public website pages">
+        {primary.map(item => <a key={item.id} className={activePage === item.id ? 'is-active' : ''} href={'#/public/' + item.id} aria-current={activePage === item.id ? 'page' : undefined} onClick={event => { event.preventDefault(); navigateTo(item.id) }}>{item.label}</a>)}
+        <div className="gidc-public-nav-more">
+          <button type="button" className={more.some(item => item.id === activePage) ? 'is-active' : ''} aria-expanded={moreOpen} aria-controls="gidc-public-more-links" onClick={() => setMoreOpen(value => !value)}>More <ChevronDown size={14}/></button>
+          <div id="gidc-public-more-links" className="gidc-public-nav-dropdown" hidden={!moreOpen}>
+            {more.map(item => <a key={item.id} className={activePage === item.id ? 'is-active' : ''} href={'#/public/' + item.id} aria-current={activePage === item.id ? 'page' : undefined} onClick={event => { event.preventDefault(); navigateTo(item.id) }}>{item.label}</a>)}
+          </div>
+        </div>
       </nav>
     </>
   )

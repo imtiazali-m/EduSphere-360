@@ -18,6 +18,7 @@
     "audit:modal-windows": "node scripts/audit-modal-windows.mjs",
     "test:account-provisioning": "node scripts/test-account-provisioning.mjs",
     "test:responsive:public": "node scripts/test-responsive-public.mjs",
+    "test:gidc-public-website": "node --test scripts/test-gidc-public-website.mjs",
     "test:workspace-privacy": "node scripts/test-workspace-privacy.mjs",
     "test:display-preferences": "node --test scripts/test-display-preferences.mjs",
     "test:device-signature": "node --test scripts/test-device-signature.mjs",

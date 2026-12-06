@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { ChangeEvent } from 'react'
 import {
   AlertCircle, BookMarked, Building2, Check, CheckCircle2, ExternalLink, Facebook, Globe2,
-  ImagePlus, Megaphone, Plus, Save, ShieldCheck, Trash2, Upload, Users, X,
+  History, ImagePlus, Megaphone, Plus, Save, ShieldCheck, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -63,6 +63,16 @@ type Teacher = {
   public_photo_url: string | null
   public_profile_order: number
 }
+type WebsiteContentVersion = {
+  id: string
+  version_number: number
+  website_setting_id: string | null
+  operation: 'save_draft' | 'publish' | 'unpublish' | 'restore'
+  snapshot: SiteContent
+  is_public: boolean
+  created_by: string | null
+  created_at: string
+}
 
 const coverChoices = [
   { id: 'gidc-facebook-photo-1', title: 'Choice 1 · Facebook photo', url: 'https://www.facebook.com/photo.php?fbid=1563832945546004&set=pb.100057579394832.-2207520000&type=3' },
@@ -118,7 +128,25 @@ function AdminSection({ icon: Icon, title, description, children }: { icon: type
 }
 
 
+const PUBLIC_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const PUBLIC_IMAGE_MAX_BYTES = 20 * 1024 * 1024
+const PUBLIC_ARCHIVE_MAX_BYTES = 100 * 1024 * 1024
+const PUBLIC_ARCHIVE_MAX_IMAGES = 100
+const PUBLIC_ARCHIVE_MAX_TOTAL_BYTES = 120 * 1024 * 1024
+const PUBLIC_PDF_MAX_BYTES = 30 * 1024 * 1024
+
+async function detectImageMime(blob: Blob): Promise<string | null> {
+  const signature = new Uint8Array(await blob.slice(0, 12).arrayBuffer())
+  if (signature.length >= 3 && signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff) return 'image/jpeg'
+  if (signature.length >= 8 && signature[0] === 0x89 && signature[1] === 0x50 && signature[2] === 0x4e && signature[3] === 0x47 && signature[4] === 0x0d && signature[5] === 0x0a && signature[6] === 0x1a && signature[7] === 0x0a) return 'image/png'
+  if (signature.length >= 12 && signature[0] === 0x52 && signature[1] === 0x49 && signature[2] === 0x46 && signature[3] === 0x46 && signature[8] === 0x57 && signature[9] === 0x45 && signature[10] === 0x42 && signature[11] === 0x50) return 'image/webp'
+  return null
+}
+
 async function extractImageFilesFromZip(archive: File): Promise<File[]> {
+  if (archive.size === 0 || archive.size > PUBLIC_ARCHIVE_MAX_BYTES) {
+    throw new Error('The image ZIP must be larger than 0 bytes and no more than 100 MB.')
+  }
   const bytes = await archive.arrayBuffer()
   const view = new DataView(bytes)
   const minOffset = Math.max(0, bytes.byteLength - 65_557)
@@ -135,9 +163,10 @@ async function extractImageFilesFromZip(archive: File): Promise<File[]> {
   const decoder = new TextDecoder()
   const output: File[] = []
   const supported = /\.(jpe?g|png|webp)$/i
+  let totalUncompressedBytes = 0
 
   for (let index = 0; index < entryCount; index += 1) {
-    if (view.getUint32(centralOffset, true) !== 0x02014b50) {
+    if (centralOffset + 46 > endOffset || view.getUint32(centralOffset, true) !== 0x02014b50) {
       throw new Error('The ZIP directory is incomplete. Please re-select the supplied archive.')
     }
     const flags = view.getUint16(centralOffset + 8, true)
@@ -148,33 +177,66 @@ async function extractImageFilesFromZip(archive: File): Promise<File[]> {
     const extraLength = view.getUint16(centralOffset + 30, true)
     const commentLength = view.getUint16(centralOffset + 32, true)
     const localHeaderOffset = view.getUint32(centralOffset + 42, true)
+    const entryEnd = centralOffset + 46 + nameLength + extraLength + commentLength
+    if (entryEnd > endOffset) throw new Error('The ZIP directory contains an incomplete entry.')
     const relativePath = decoder.decode(new Uint8Array(bytes, centralOffset + 46, nameLength)).replace(/\\/g, '/')
-    centralOffset += 46 + nameLength + extraLength + commentLength
+    centralOffset = entryEnd
 
     if (!supported.test(relativePath) || relativePath.startsWith('__MACOSX/')) continue
-    if (uncompressedSize > 20 * 1024 * 1024) throw new Error('An image in the archive exceeds the 20 MB import limit.')
+    if (output.length >= PUBLIC_ARCHIVE_MAX_IMAGES) throw new Error('The image ZIP may contain no more than 100 supported photographs.')
+    if (uncompressedSize === 0 || uncompressedSize > PUBLIC_IMAGE_MAX_BYTES) throw new Error('An image in the archive must be no more than 20 MB.')
+    totalUncompressedBytes += uncompressedSize
+    if (totalUncompressedBytes > PUBLIC_ARCHIVE_MAX_TOTAL_BYTES) throw new Error('The extracted photographs exceed the 120 MB total import limit.')
     if ((flags & 1) !== 0) throw new Error('The ZIP archive is password-protected. Use an unencrypted ZIP.')
     if (method !== 0 && method !== 8) throw new Error('The ZIP contains an unsupported compression method.')
 
     if (view.getUint32(localHeaderOffset, true) !== 0x04034b50) {
       throw new Error('An image entry in the ZIP could not be read.')
     }
+    if (localHeaderOffset + 30 > bytes.byteLength) throw new Error('An image entry points outside the ZIP archive.')
     const localNameLength = view.getUint16(localHeaderOffset + 26, true)
     const localExtraLength = view.getUint16(localHeaderOffset + 28, true)
     const dataOffset = localHeaderOffset + 30 + localNameLength + localExtraLength
+    if (dataOffset + compressedSize > bytes.byteLength) throw new Error('An image entry is incomplete or exceeds the ZIP archive boundary.')
     const compressedBytes = bytes.slice(dataOffset, dataOffset + compressedSize)
     let imageBlob: Blob
     if (method === 0) {
+      if (compressedBytes.byteLength !== uncompressedSize) throw new Error('An image entry has an invalid stored size.')
       imageBlob = new Blob([compressedBytes])
     } else {
-      const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-      imageBlob = await new Response(stream).blob()
+      const reader = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+      const chunks: Blob[] = []
+      let actualUncompressedBytes = 0
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          actualUncompressedBytes += value.byteLength
+          if (actualUncompressedBytes > uncompressedSize || actualUncompressedBytes > PUBLIC_IMAGE_MAX_BYTES) {
+            await reader.cancel()
+            throw new Error('The ZIP image expands beyond its declared size or the 20 MB image limit.')
+          }
+          const safeBuffer = new Uint8Array(value).buffer as ArrayBuffer
+          chunks.push(new Blob([safeBuffer]))
+        }
+      } finally {
+        reader.releaseLock()
+      }
+      if (actualUncompressedBytes !== uncompressedSize) throw new Error('The extracted image size does not match the ZIP directory.')
+      imageBlob = new Blob(chunks)
     }
 
+    if (imageBlob.size !== uncompressedSize || imageBlob.size > PUBLIC_IMAGE_MAX_BYTES) {
+      throw new Error('An extracted image did not match its declared size or exceeded the 20 MB limit.')
+    }
     const filename = relativePath.split('/').pop() || 'college-image.jpg'
     const extension = filename.split('.').pop()?.toLowerCase()
-    const mime = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg'
-    const imageFile = new File([imageBlob], filename, { type: mime })
+    const declaredMime = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg'
+    const detectedMime = await detectImageMime(imageBlob)
+    if (!detectedMime || detectedMime !== declaredMime) {
+      throw new Error('An archive image extension does not match its actual JPEG, PNG or WebP content.')
+    }
+    const imageFile = new File([imageBlob], filename, { type: detectedMime })
     Object.defineProperty(imageFile, 'webkitRelativePath', { value: relativePath })
     output.push(imageFile)
   }
@@ -186,7 +248,8 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   const [content, setContent] = useState<SiteContent>(emptyContent)
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [internalAnnouncements, setInternalAnnouncements] = useState<InternalAnnouncement[]>([])
-  const [recordId, setRecordId] = useState<string | null>(null)
+  const [versions, setVersions] = useState<WebsiteContentVersion[]>([])
+  const [, setRecordId] = useState<string | null>(null)
   const [published, setPublished] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -209,9 +272,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       setLoading(true)
       setLoadError('')
       try {
-        const [settingsResult, teachersResult, announcementsResult] = await Promise.all([
+        const [settingsResult, teachersResult, announcementsResult, versionsResult] = await Promise.all([
           supabase.from('institution_settings')
-            .select('id,setting_value,is_public')
+            .select('id,setting_value,is_public,updated_at')
             .eq('institution_id', user.institutionId)
             .eq('category', 'website')
             .eq('setting_key', 'public_site')
@@ -225,27 +288,36 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             .eq('institution_id', user.institutionId)
             .order('created_at', { ascending: false })
             .limit(50),
+          supabase.from('website_content_versions')
+            .select('id,version_number,website_setting_id,operation,snapshot,is_public,created_by,created_at')
+            .eq('institution_id', user.institutionId)
+            .order('created_at', { ascending: false })
+            .limit(30),
         ])
         if (settingsResult.error) throw settingsResult.error
         if (teachersResult.error) throw teachersResult.error
         if (announcementsResult.error) throw announcementsResult.error
-        if (settingsResult.data) {
-          setRecordId(String(settingsResult.data.id))
-          const savedContent = settingsResult.data.setting_value as Partial<SiteContent>
-          const savedGallery = Array.isArray(savedContent.gallery) ? savedContent.gallery : []
-          setContent({
-            ...emptyContent,
-            ...savedContent,
-            gallery: [
-              ...savedGallery.map(item => {
-                const seed = emptyContent.gallery.find(candidate => candidate.id === item.id)
-                return seed ? { ...item, imageUrl: item.imageUrl || seed.imageUrl, alt: item.alt || seed.alt } : item
-              }),
-              ...emptyContent.gallery.filter(seed => !savedGallery.some(item => item.id === seed.id)),
-            ],
-          })
-          setPublished(Boolean(settingsResult.data.is_public))
-        }
+        if (versionsResult.error) throw versionsResult.error
+
+        const history = (versionsResult.data ?? []) as WebsiteContentVersion[]
+        setVersions(history)
+        const latestVersion = history[0]
+        const latestPrivateDraft = latestVersion && !latestVersion.is_public ? latestVersion : null
+        const savedContent = (latestPrivateDraft?.snapshot ?? settingsResult.data?.setting_value ?? {}) as Partial<SiteContent>
+        setRecordId(settingsResult.data?.id ? String(settingsResult.data.id) : null)
+        const savedGallery = Array.isArray(savedContent.gallery) ? savedContent.gallery : []
+        setContent({
+          ...emptyContent,
+          ...savedContent,
+          gallery: [
+            ...savedGallery.map(item => {
+              const seed = emptyContent.gallery.find(candidate => candidate.id === item.id)
+              return seed ? { ...item, imageUrl: item.imageUrl || seed.imageUrl, alt: item.alt || seed.alt } : item
+            }),
+            ...emptyContent.gallery.filter(seed => !savedGallery.some(item => item.id === seed.id)),
+          ],
+        })
+        setPublished(latestPrivateDraft ? false : Boolean(settingsResult.data?.is_public))
         setTeachers((teachersResult.data ?? []) as Teacher[])
         setInternalAnnouncements((announcementsResult.data ?? []) as InternalAnnouncement[])
       } catch (error) {
@@ -267,8 +339,11 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
 
   async function uploadImage(file: File, folder: string) {
     if (!supabase || !user) throw new Error('The college media service is not available.')
-    if (!file.type.startsWith('image/')) throw new Error('Choose an image file.')
-    const extension = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+    if (!PUBLIC_IMAGE_MIME_TYPES.has(file.type)) throw new Error('Choose a JPEG, PNG or WebP image.')
+    if (file.size === 0 || file.size > PUBLIC_IMAGE_MAX_BYTES) throw new Error('Each public photograph must be larger than 0 bytes and no more than 20 MB.')
+    const detectedMime = await detectImageMime(file)
+    if (detectedMime !== file.type) throw new Error('The selected image content does not match its file type.')
+    const extension = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg'
     const safeName = file.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'college-image'
     const path = user.institutionId + '/website/' + folder + '/' + Date.now() + '-' + safeName + '.' + extension
     const { error } = await supabase.storage.from('gidc-public-media').upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type })
@@ -446,7 +521,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   async function uploadMagazinePdf(file: File) {
     if (!supabase || !user) throw new Error('The college media service is not available.')
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) throw new Error('Choose a PDF magazine issue.')
-    if (file.size > 30 * 1024 * 1024) throw new Error('The PDF must be 30 MB or smaller.')
+    if (file.size === 0 || file.size > PUBLIC_PDF_MAX_BYTES) throw new Error('The PDF must be larger than 0 bytes and no more than 30 MB.')
+    const pdfSignature = new TextDecoder().decode(new Uint8Array(await file.slice(0, 5).arrayBuffer()))
+    if (pdfSignature !== '%PDF-') throw new Error('The selected magazine file does not contain a valid PDF header.')
     const safeName = file.name.replace(/\.pdf$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 48) || 'college-magazine'
     const storagePath = user.institutionId + '/website/magazines/' + Date.now() + '-' + safeName + '.pdf'
     const { error } = await supabase.storage.from('gidc-public-media').upload(storagePath, file, {
@@ -501,25 +578,48 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     }
   }
 
-  async function persistWebsiteContent(nextContent: SiteContent, makePublic: boolean) {
+  async function persistWebsiteContent(
+    nextContent: SiteContent,
+    makePublic: boolean,
+    operation: WebsiteContentVersion['operation'] = makePublic ? 'publish' : 'save_draft',
+  ) {
     if (!supabase || !user) throw new Error('The public website service is not available.')
-    const payload = {
-      institution_id: user.institutionId,
-      category: 'website',
-      setting_key: 'public_site',
-      setting_value: nextContent,
-      is_public: makePublic,
-      updated_by: user.id,
-    }
-    if (recordId) {
-      const { error } = await supabase.from('institution_settings').update(payload).eq('id', recordId)
-      if (error) throw error
-    } else {
-      const { data, error } = await supabase.from('institution_settings').insert(payload).select('id').single()
-      if (error) throw error
-      setRecordId(String(data.id))
-    }
+    const { data, error } = await supabase.rpc('persist_gidc_website_content', {
+      p_institution_id: user.institutionId,
+      p_content: nextContent,
+      p_make_public: makePublic,
+      p_operation: operation,
+    })
+    if (error) throw error
+    const result = data as { setting_id?: string | null; version?: WebsiteContentVersion } | null
+    if (!result?.version) throw new Error('The website save completed without a version-history confirmation. Refresh the editor before making another change.')
+    setRecordId(result.setting_id || null)
+    setVersions(current => [result.version!, ...current.filter(item => item.id !== result.version!.id)].slice(0, 30))
     setPublished(makePublic)
+  }
+
+  async function restoreWebsiteVersion(version: WebsiteContentVersion) {
+    const restoreUnpublish = version.operation === 'unpublish'
+    const label = restoreUnpublish ? 'restore and unpublish' : version.is_public ? 'restore and republish' : 'restore as a private draft'
+    if (!window.confirm('Do you want to ' + label + ' version ' + version.version_number + '? The current content will remain in version history.')) return
+    setSaving(true)
+    setStatusMessage('')
+    try {
+      await persistWebsiteContent(version.snapshot, version.is_public, restoreUnpublish ? 'unpublish' : 'restore')
+      setContent({ ...emptyContent, ...version.snapshot })
+      setStatusMessage(restoreUnpublish
+        ? 'The selected version has been restored and the public site has been unpublished.'
+        : version.is_public
+          ? 'The selected version has been restored and published as a new version.'
+          : 'The selected version has been restored as a private draft. The current public website remains unchanged.')
+      onToast(restoreUnpublish ? 'Website unpublished.' : version.is_public ? 'Website version restored and published.' : 'Website draft version restored.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The website version could not be restored.'
+      setStatusMessage(message)
+      onToast(message, true)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function saveWebsite() {
@@ -531,6 +631,24 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       onToast(published ? 'Public website updated.' : 'Website draft saved.')
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Website changes could not be saved.'
+      setStatusMessage(message)
+      onToast(message, true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+
+  async function unpublishWebsite() {
+    if (!window.confirm('Unpublish the GIDC public website now? Public visitors will no longer see the website content until it is published again. A version snapshot will be saved.')) return
+    setSaving(true)
+    setStatusMessage('')
+    try {
+      await persistWebsiteContent(content, false, 'unpublish')
+      setStatusMessage('The public website has been unpublished. Your saved content and version history are retained.')
+      onToast('Public website unpublished.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'The public website could not be unpublished.'
       setStatusMessage(message)
       onToast(message, true)
     } finally {
@@ -632,7 +750,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     <div className="cwm-page">
       <div className="cwm-header">
         <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE CONTROL</span><h1>Website & Public Content</h1><p>Manage information that appears on the college's external website.</p></div>
-        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish'}</button></div>
+        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span>{published && <button type="button" className="cwm-unpublish" onClick={() => void unpublishWebsite()} disabled={saving || loading}>Unpublish</button>}<button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish' : 'Save draft'}</button></div>
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
       {statusMessage && <div className="cwm-status" role="status"><CheckCircle2 size={16}/>{statusMessage}</div>}
@@ -664,7 +782,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           <p className="cwm-help">Yes records your approval of that Facebook source. To publish it, download that exact image from Facebook, upload it below in the gallery editor, and choose its correct category. No Facebook photo becomes the homepage image automatically.</p>
           <TextInput label="Homepage image URL (optional override)" value={content.heroPhotoUrl} onChange={value => set('heroPhotoUrl', value)} placeholder="Paste a college-owned or approved image URL"/>
           <TextInput label="Source link for homepage image" value={content.heroPhotoSource} onChange={value => set('heroPhotoSource', value)} placeholder="Original Facebook post or album link"/>
-          <label className="cwm-upload"><Upload size={17}/><span>{uploading ? 'Uploading…' : 'Upload an approved campus image'}</span><input type="file" accept="image/*" disabled={uploading} onChange={event => void handleImageUpload(event, 'homepage', url => set('heroPhotoUrl', url))}/></label>
+          <label className="cwm-upload"><Upload size={17}/><span>{uploading ? 'Uploading…' : 'Upload an approved campus image'}</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={event => void handleImageUpload(event, 'homepage', url => set('heroPhotoUrl', url))}/></label>
         </AdminSection>
 
         <AdminSection icon={Globe2} title="Homepage, identity & college introduction" description="The official crest is already installed. It is displayed as a horizontal logo lockup without a square badge.">
@@ -705,7 +823,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
                   <div className="cwm-internal-announcement-meta"><span>{item.audience.replaceAll('_', ' ')}</span><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' })}</time></div>
                   <h3>{item.title}</h3><p>{item.body}</p>
                   {item.image_url && <img className="cwm-announcement-image" src={item.image_url} alt={item.title + ' poster'}/>}
-                  <label className="cwm-upload cwm-upload-small"><Upload size={14}/><span>{item.image_url ? 'Replace poster image' : 'Add poster image'}</span><input type="file" accept="image/*" disabled={uploading} onChange={event => void handleAnnouncementImageUpload(event, item)}/></label>
+                  <label className="cwm-upload cwm-upload-small"><Upload size={14}/><span>{item.image_url ? 'Replace poster image' : 'Add poster image'}</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={event => void handleAnnouncementImageUpload(event, item)}/></label>
                   <small>{item.is_public ? 'Visible on the external website' : 'Internal only'}</small>
                 </div>
                 <button type="button" className={item.is_public ? 'cwm-publish-toggle is-public' : 'cwm-publish-toggle'} onClick={() => void setInternalAnnouncementPublic(item, !item.is_public)}>{item.is_public ? 'Remove from website' : 'Publish on website'}</button>
@@ -727,7 +845,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div><b>Import the approved GIDC image ZIP</b><span>One archive upload imports classrooms, campus, student-life, facilities, Events and the Pakistan Navy poster. The poster becomes a public internal announcement. The unidentified office portrait and logo reference are skipped automatically.</span></div>
             <div className="cwm-bulk-upload-actions">
               <label className="cwm-upload"><Upload size={17}/><span>{uploading ? 'Importing archive…' : 'Import ZIP archive'}</span><input type="file" accept=".zip,application/zip" disabled={uploading} onChange={event => void handleArchiveUpload(event)}/></label>
-              <label className="cwm-upload cwm-upload-secondary"><ImagePlus size={16}/><span>Or select images</span><input type="file" accept="image/*" multiple disabled={uploading} onChange={event => void handleBulkPhotoUpload(event)}/></label>
+              <label className="cwm-upload cwm-upload-secondary"><ImagePlus size={16}/><span>Or select images</span><input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={uploading} onChange={event => void handleBulkPhotoUpload(event)}/></label>
             </div>
           </div>
           <p className="cwm-help">Placement guide: campus/building views go under Main campus; classroom photos under Academics & classrooms; room and shelf photographs under Campus facilities; student-only assemblies under Student life; staff presentations, mixed student-and-teacher group photographs, guest visits and sessions under College events. The fifth image is classified as an Event, not Student life.</p>
@@ -735,7 +853,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div className="cwm-repeat-top"><b>Photograph {index + 1}</b><button type="button" aria-label="Remove photograph" onClick={() => set('gallery', content.gallery.filter(item => item.id !== photo.id))}><Trash2 size={15}/></button></div>
             <div className="cwm-fields-two"><TextInput label="Photo title" value={photo.title} onChange={value => updatePhoto(photo.id, { title: value })}/><label className="cwm-field"><span>Category</span><select value={photo.category} onChange={event => updatePhoto(photo.id, { category: event.target.value as PhotoCategory })}>{categories.map(item => <option value={item.value} key={item.value}>{item.label}</option>)}</select></label></div>
             <div className="cwm-fields-two"><TextInput label="Image URL" value={photo.imageUrl} onChange={value => updatePhoto(photo.id, { imageUrl: value })}/><TextInput label="Original source link" value={photo.sourceUrl} onChange={value => updatePhoto(photo.id, { sourceUrl: value })}/></div>
-            <div className="cwm-fields-two"><TextInput label="Image description" value={photo.alt} onChange={value => updatePhoto(photo.id, { alt: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload photo</span><input type="file" accept="image/*" disabled={uploading} onChange={event => void handleImageUpload(event, 'gallery', url => updatePhoto(photo.id, { imageUrl: url }))}/></label></div>
+            <div className="cwm-fields-two"><TextInput label="Image description" value={photo.alt} onChange={value => updatePhoto(photo.id, { alt: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload photo</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={event => void handleImageUpload(event, 'gallery', url => updatePhoto(photo.id, { imageUrl: url }))}/></label></div>
             <label className="cwm-check"><input type="checkbox" checked={photo.published} onChange={event => updatePhoto(photo.id, { published: event.target.checked })}/> Publish this photograph in the public gallery</label>
           </div>)}
           <button type="button" className="cwm-add" onClick={addPhoto}><Plus size={16}/> Add gallery photograph</button>
@@ -747,7 +865,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div className="cwm-fields-two"><TextInput label="Title" value={notice.title} onChange={value => updateNotice(notice.id, { title: value })}/><TextInput label="Publication date" type="date" value={notice.date} onChange={value => updateNotice(notice.id, { date: value })}/></div>
             <TextArea label="Announcement details" value={notice.body} onChange={value => updateNotice(notice.id, { body: value })} rows={3}/>
             <TextInput label="Official notice / source link (optional)" value={notice.url} onChange={value => updateNotice(notice.id, { url: value })}/>
-            <div className="cwm-fields-two"><TextInput label="Announcement image URL (optional)" value={notice.imageUrl || ''} onChange={value => updateNotice(notice.id, { imageUrl: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload notice image</span><input type="file" accept="image/*" disabled={uploading} onChange={event => void handleImageUpload(event, 'news', url => updateNotice(notice.id, { imageUrl: url }))}/></label></div>
+            <div className="cwm-fields-two"><TextInput label="Announcement image URL (optional)" value={notice.imageUrl || ''} onChange={value => updateNotice(notice.id, { imageUrl: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload notice image</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={event => void handleImageUpload(event, 'news', url => updateNotice(notice.id, { imageUrl: url }))}/></label></div>
             <label className="cwm-check"><input type="checkbox" checked={notice.published} onChange={event => updateNotice(notice.id, { published: event.target.checked })}/> Publish this announcement</label>
           </div>)}
           <button type="button" className="cwm-add" onClick={addNotice}><Plus size={16}/> Add college announcement</button>
@@ -759,7 +877,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div className="cwm-fields-two"><TextInput label="Magazine title" value={issue.title} onChange={value => updateMagazine(issue.id, { title: value })}/><TextInput label="Issue / volume" value={issue.issue} onChange={value => updateMagazine(issue.id, { issue: value })}/></div>
             <div className="cwm-fields-two"><TextInput label="Year" value={issue.year} onChange={value => updateMagazine(issue.id, { year: value })}/><TextInput label="PDF issue URL" value={issue.pdfUrl} onChange={value => updateMagazine(issue.id, { pdfUrl: value })}/></div>
             <label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>{uploading ? 'Uploading PDF…' : 'Upload PDF issue'}</span><input type="file" accept="application/pdf,.pdf" disabled={uploading} onChange={event => void handleMagazinePdfUpload(event, issue)}/></label>
-            <div className="cwm-fields-two"><TextInput label="Cover image URL" value={issue.coverUrl} onChange={value => updateMagazine(issue.id, { coverUrl: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload cover</span><input type="file" accept="image/*" disabled={uploading} onChange={event => void handleImageUpload(event, 'magazine-covers', url => updateMagazine(issue.id, { coverUrl: url }))}/></label></div>
+            <div className="cwm-fields-two"><TextInput label="Cover image URL" value={issue.coverUrl} onChange={value => updateMagazine(issue.id, { coverUrl: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload cover</span><input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploading} onChange={event => void handleImageUpload(event, 'magazine-covers', url => updateMagazine(issue.id, { coverUrl: url }))}/></label></div>
             <label className="cwm-check"><input type="checkbox" checked={issue.published} onChange={event => updateMagazine(issue.id, { published: event.target.checked })}/> Publish this magazine issue</label>
           </div>)}
           <button type="button" className="cwm-add" onClick={addMagazine}><Plus size={16}/> Add e-magazine issue</button>
@@ -771,7 +889,27 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           <p className="cwm-help">The public Contact page displays phone and email only when you enter and publish them here. The address field is managed in the Campus section above.</p>
         </AdminSection>
 
-        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish website'}</button></div>
+
+        <AdminSection icon={History} title="Website version history" description="Every saved draft, publication and restoration is recorded with its editor and timestamp. Draft snapshots remain private and do not replace the last published website.">
+          {versions.length === 0 ? <div className="cwm-empty"><History size={25}/><b>No saved versions yet</b><span>The current published website has been captured as the initial version. New saves will appear here.</span></div> : (
+            <div className="cwm-version-list">
+              {versions.map(version => {
+                const changedFields = (Object.keys(emptyContent) as Array<keyof SiteContent>)
+                  .filter(key => JSON.stringify(content[key]) !== JSON.stringify(version.snapshot[key]))
+                return <article className="cwm-version-card" key={version.id}>
+                  <div className="cwm-version-main">
+                    <div className="cwm-version-heading"><b>Version {version.version_number}</b><span className={version.is_public ? 'is-published' : 'is-draft'}>{version.is_public ? 'Published snapshot' : 'Private draft'}</span></div>
+                    <small>{version.operation.replaceAll('_', ' ')} · {new Date(version.created_at).toLocaleString('en-PK', { dateStyle: 'medium', timeStyle: 'short' })}</small>
+                    <p>{changedFields.length === 0 ? 'This snapshot matches the content currently open in the editor.' : 'Current editor differs in ' + changedFields.length + ' content area(s): ' + changedFields.slice(0, 4).join(', ') + (changedFields.length > 4 ? ', …' : '') + '.'}</p>
+                  </div>
+                  <button type="button" onClick={() => void restoreWebsiteVersion(version)} disabled={saving || loading}>{version.is_public ? 'Restore & publish' : 'Restore draft'}</button>
+                </article>
+              })}
+            </div>
+          )}
+        </AdminSection>
+
+        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><div className="cwm-bottom-actions">{published && <button type="button" className="cwm-unpublish" onClick={() => void unpublishWebsite()} disabled={saving || uploading}>Unpublish website</button>}<button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish website' : 'Save draft privately'}</button></div></div>
       </>}
     </div>
   )
@@ -785,7 +923,7 @@ function FacultyEditor({ person, onChange, onSave, onUpload }: { person: Teacher
       <label className="cwm-check"><input type="checkbox" checked={person.is_public_profile} onChange={event => onChange({ is_public_profile: event.target.checked, is_principal: event.target.checked ? person.is_principal : false })}/> Publish profile</label>
     </div>
     <div className="cwm-fields-two"><TextInput label="Public designation" value={person.public_designation || ''} onChange={value => onChange({ public_designation: value })} placeholder="Principal / Lecturer / Assistant Professor"/><TextInput label="Public qualification" value={person.public_qualification || ''} onChange={value => onChange({ public_qualification: value })}/></div>
-    <div className="cwm-fields-two"><TextInput label="Public photograph URL" value={person.public_photo_url || ''} onChange={value => onChange({ public_photo_url: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload portrait</span><input type="file" accept="image/*" onChange={onUpload}/></label></div>
+    <div className="cwm-fields-two"><TextInput label="Public photograph URL" value={person.public_photo_url || ''} onChange={value => onChange({ public_photo_url: value })}/><label className="cwm-upload cwm-upload-small"><Upload size={15}/><span>Upload portrait</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={onUpload}/></label></div>
     <TextArea label="Public profile / biography" value={person.public_bio || ''} onChange={value => onChange({ public_bio: value })} rows={2}/>
     <div className="cwm-faculty-actions"><label className="cwm-check"><input type="checkbox" checked={person.is_principal} disabled={!person.is_public_profile} onChange={event => onChange({ is_principal: event.target.checked })}/> Use as principal profile</label><button type="button" onClick={onSave}><Check size={15}/> Save profile</button></div>
   </article>

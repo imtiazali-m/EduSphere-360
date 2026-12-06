@@ -102,6 +102,9 @@ jobs:
           google-chrome --version
           test -x /usr/bin/google-chrome
 
+      - name: Test GIDC public website routes, content timeout and CMS version safeguards
+        run: npm run test:gidc-public-website
+
       - name: Build production website
         run: npm run build
 
