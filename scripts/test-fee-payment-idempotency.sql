@@ -34,13 +34,17 @@ $$;
 GRANT EXECUTE ON FUNCTION public.has_institution_role(uuid, text[]) TO PUBLIC;
 
 CREATE TABLE public.fee_invoices (
-  id uuid PRIMARY KEY, institution_id uuid NOT NULL,
-  amount numeric(12,2) NOT NULL,
+  id uuid PRIMARY KEY,
+  institution_id uuid NOT NULL REFERENCES public.institutions(id) ON DELETE CASCADE,
+  amount numeric(12,2) NOT NULL CHECK (amount >= 0),
   fine_amount numeric(12,2) NOT NULL DEFAULT 0,
   discount_amount numeric(12,2) NOT NULL DEFAULT 0,
-  paid_amount numeric(12,2) NOT NULL DEFAULT 0,
-  due_date date, status text NOT NULL DEFAULT 'unpaid',
-  updated_at timestamptz NOT NULL DEFAULT now()
+  paid_amount numeric(12,2) NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
+  due_date date,
+  status text NOT NULL DEFAULT 'unpaid'
+    CHECK (status IN ('unpaid','partial','paid','overdue')),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (paid_amount <= amount)
 );
 CREATE TABLE public.fee_payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -74,9 +78,9 @@ CREATE TABLE public.fee_audit_logs (
 
 -- Stand-ins for currently deployed unkeyed legacy overloads.
 CREATE OR REPLACE FUNCTION public.record_fee_payment(uuid, numeric, text, text, date, text)
-RETURNS void LANGUAGE plpgsql AS $ BEGIN RETURN; END; $;
+RETURNS void LANGUAGE plpgsql AS $legacy6$ BEGIN RETURN; END; $legacy6$;
 CREATE OR REPLACE FUNCTION public.record_fee_payment(uuid, numeric, text, text, text, text, text)
-RETURNS void LANGUAGE plpgsql AS $ BEGIN RETURN; END; $;
+RETURNS void LANGUAGE plpgsql AS $legacy7$ BEGIN RETURN; END; $legacy7$;
 REVOKE ALL ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, date, text) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, date, text) TO authenticated;
@@ -86,7 +90,7 @@ GRANT EXECUTE ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, t
 -- columns are synchronized exactly as they are in the connected project.
 CREATE OR REPLACE FUNCTION public.sync_fee_payment_compat_columns()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
-AS $
+AS $payment_compat$
 BEGIN
   IF NEW.receipt_no IS NULL OR btrim(NEW.receipt_no) = '' THEN
     NEW.receipt_no := NULLIF(btrim(NEW.receipt_number), '');
@@ -102,7 +106,7 @@ BEGIN
   NEW.remarks := NEW.notes;
   RETURN NEW;
 END;
-$;
+$payment_compat$;
 CREATE TRIGGER sync_fee_payment_compat_columns
 BEFORE INSERT OR UPDATE ON public.fee_payments
 FOR EACH ROW EXECUTE FUNCTION public.sync_fee_payment_compat_columns();
