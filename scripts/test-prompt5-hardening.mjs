@@ -99,3 +99,16 @@ requireText(atomicExamMigration,/New marks cannot be added after the examination
 requireText(atomicExamMigration,/revoke all on function public\.save_exam_marks_batch\(uuid,uuid,jsonb\) from public, anon/i,'Atomic marks RPC must not be executable by anonymous/public callers.')
 
 console.log('PASS Prompt 5 hardening source regression checks, including atomic examination mark persistence.')
+
+const authorizationSearchPathMigration=read('supabase/migrations/20261206170000_harden_authorization_helper_search_paths.sql')
+for(const signature of [
+  'public.can_teach_class(uuid, uuid)',
+  'public.can_view_class(uuid, text)',
+  'public.can_view_student(uuid)',
+  'public.has_institution_role(uuid, text)',
+  'public.has_institution_role(uuid, text[])',
+  'public.is_admin_for_user(uuid)',
+  'public.is_institution_member(uuid)',
+]){
+  requireText(authorizationSearchPathMigration,new RegExp('alter function '+signature.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+' set search_path = \'\';','i'),'Authorization helper must pin search_path to empty: '+signature)
+}
