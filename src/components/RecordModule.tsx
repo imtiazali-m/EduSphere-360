@@ -556,7 +556,33 @@ function FeePaymentDialog({ invoice, onClose, onSaved }: {
         onSaved(receiptFallback, 'Payment was recorded, but the formal receipt could not be issued. Open the Receipt Register to retry; do not record the payment again.')
       }
     } catch (saveError) {
-      setAttemptLocked(true)
+      const code = saveError && typeof saveError === 'object' && 'code' in saveError
+        ? String((saveError as { code?: unknown }).code ?? '')
+        : ''
+      const message = saveError && typeof saveError === 'object' && 'message' in saveError
+        ? String((saveError as { message?: unknown }).message ?? '')
+        : ''
+      const conflictingKey = message.toLowerCase().includes('already linked to different payment details')
+      const definitiveRejection = (/^[0-9A-Z]{5}$/.test(code) || /^PGRST\\d+$/.test(code))
+        && !code.startsWith('08') && code !== '40003' && !code.startsWith('57') && !conflictingKey
+      if (definitiveRejection) {
+        try {
+          const cleared = clearPendingFeePaymentAttempt(institutionId, invoice.id)
+          if (cleared) {
+            const nextKey = crypto.randomUUID()
+            savePendingFeePaymentAttempt(institutionId, invoice.id, { idempotencyKey: nextKey, payload: null })
+            setIdempotencyKey(nextKey)
+            setAttemptLocked(false)
+          } else {
+            setAttemptLocked(true)
+          }
+        } catch {
+          setAttemptLocked(true)
+        }
+      } else {
+        // Transport and unknown outcomes preserve the same key and immutable payload.
+        setAttemptLocked(true)
+      }
       setError(userFacingError(saveError, 'The payment result is not confirmed. Retry the same saved payment details; do not create a new payment until the ledger has been checked.'))
     } finally {
       setBusy(false)
