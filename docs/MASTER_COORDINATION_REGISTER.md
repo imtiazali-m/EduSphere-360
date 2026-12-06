@@ -512,3 +512,16 @@ This section records the coordinator's latest implementation and CI inspection. 
 - PR #110 remains based on older main and diverged. No production schema or data change occurred.
 
 **Open requirement:** the Late attendance-marking business rule still requires confirmation from the college; preserve audit/history and do not infer policy.
+
+
+## 17. Public media upload hardening — 2026-12-06
+
+- [PR #108](https://github.com/imtiazali-m/EduSphere-360/pull/108) branch `feat/gidc-public-website-portal`, current inspected head: `13b7301ba00c3cb45ccc503b1884f2cd1e86acfa` (draft).
+- `CollegeWebsiteManager.tsx` now accepts only JPEG/PNG/WebP for public photos; verifies actual file signatures match claimed MIME types; enforces a 20 MiB per-image limit; applies explicit input accept types; validates PDF signature and a 30 MiB magazine limit.
+- ZIP importer now rejects archives over 100 MiB, imports at most 100 supported images and 120 MiB total uncompressed image data, verifies directory/data boundaries and actual image content, and streams deflate data with declared-size and 20 MiB decompression bounds to reduce ZIP-bomb risk.
+- `scripts/test-gidc-public-website.mjs` adds assertions for these media rules.
+- Backend review branch `redesign/platform-backend` P003 proposal was corrected to allow JPEG/PNG/WebP and PDF with a 30 MiB bucket-level cap; frontend keeps stricter per-type limits (20 MiB image / 30 MiB PDF). **The proposal remains outside `supabase/migrations/` and is NOT applied.** This distinction prevents the bucket policy from inadvertently breaking e-magazine PDFs stored in the same bucket.
+- Exact-head CI for PR #108 is queued: push [47646576998](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646576998), PR build [47646581069](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581069), privacy [47646581047](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581047), display [47646581045](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581045).
+- The connected live `gidc-public-media` bucket still has no upload type/size restrictions. Read-only inventory showed 16 existing JPEG objects, largest reported object size 95,493 bytes. Do not apply P003 until the backup/restore gate and non-production uploader regression are satisfied.
+
+**No Storage bucket setting, public content, object or website deployment was changed.**
