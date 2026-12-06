@@ -50,6 +50,8 @@ The repository now contains:
 - The managed-schema customization inventory is a restore reference, not an automatically replayed SQL script. Review it against the target Supabase Auth/Storage platform version before recreating custom policies or triggers; do not recreate Supabase-owned policies/triggers a second time.
 - It applies a configured per-backup-prefix storage budget and stops before upload if the next generation would exceed it. It does not delete old generations.
 
+The backup runner installs PostgreSQL client 17 from the official PostgreSQL APT repository and verifies the published signing-key fingerprint before installation. The Auth dump and managed-schema inventory use the explicitly pinned `/usr/lib/postgresql/17/bin/pg_dump` and `psql` binaries so the client major version matches the live PostgreSQL 17 server.
+
 The workflow is intentionally manual-only and does not run until an institution administrator configures the following under GitHub repository Settings → Secrets and variables → Actions.
 
 **GitHub Actions secrets (never paste these into chat or commit them):**
