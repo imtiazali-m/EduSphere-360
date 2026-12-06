@@ -46,13 +46,12 @@ export function readPendingFeePaymentAttempt(
       || !UUID_PATTERN.test(value.idempotencyKey)
       || !(value.payload === null || isPayload(value.payload))
       || (value.payload !== null && value.payload.invoiceId !== invoiceId)) {
-      window.localStorage.removeItem(key)
-      return null
+      throw new Error('A saved payment retry record is damaged or does not match this invoice. Do not create a new payment until the original payment attempt has been reconciled.')
     }
     return value
-  } catch {
-    window.localStorage.removeItem(key)
-    return null
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('A saved payment retry record')) throw error
+    throw new Error('The saved payment retry record cannot be read. Do not create a new payment until the original payment attempt has been reconciled.')
   }
 }
 
