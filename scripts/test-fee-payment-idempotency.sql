@@ -6,6 +6,8 @@ CREATE ROLE authenticated NOLOGIN;
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 
 CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE TABLE public.institutions (id uuid PRIMARY KEY);
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE
 AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid; $$;
@@ -42,28 +44,32 @@ CREATE TABLE public.fee_invoices (
 );
 CREATE TABLE public.fee_payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  institution_id uuid NOT NULL, invoice_id uuid NOT NULL,
+  institution_id uuid NOT NULL REFERENCES public.institutions(id) ON DELETE CASCADE,
+  invoice_id uuid NOT NULL REFERENCES public.fee_invoices(id),
   receipt_number text NOT NULL, receipt_no text,
   payment_date timestamptz NOT NULL DEFAULT now(),
   amount numeric(12,2) NOT NULL CHECK (amount > 0),
   payment_method text NOT NULL,
   transaction_reference text, payment_reference text,
   status text NOT NULL, remarks text, notes text,
-  received_by uuid, created_at timestamptz NOT NULL DEFAULT now()
+  received_by uuid REFERENCES auth.users(id), created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX fee_payments_institution_receipt_no_compat_uidx
   ON public.fee_payments (institution_id, receipt_no)
   WHERE receipt_no IS NOT NULL;
 CREATE TABLE public.fee_payment_allocations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  institution_id uuid NOT NULL, payment_id uuid NOT NULL,
-  invoice_id uuid NOT NULL, amount numeric(12,2) NOT NULL
+  institution_id uuid NOT NULL REFERENCES public.institutions(id) ON DELETE CASCADE,
+  payment_id uuid NOT NULL REFERENCES public.fee_payments(id) ON DELETE CASCADE,
+  invoice_id uuid NOT NULL REFERENCES public.fee_invoices(id),
+  amount numeric(12,2) NOT NULL CHECK (amount > 0)
 );
 CREATE TABLE public.fee_audit_logs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  institution_id uuid NOT NULL, record_type text NOT NULL,
-  record_id uuid NOT NULL, action text NOT NULL, details jsonb NOT NULL,
-  performed_by uuid, created_at timestamptz NOT NULL DEFAULT now()
+  institution_id uuid NOT NULL REFERENCES public.institutions(id) ON DELETE CASCADE,
+  record_type text NOT NULL,
+  record_id uuid, action text NOT NULL, details jsonb NOT NULL,
+  performed_by uuid REFERENCES auth.users(id), created_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- Stand-ins for currently deployed unkeyed legacy overloads.
@@ -100,6 +106,15 @@ $;
 CREATE TRIGGER sync_fee_payment_compat_columns
 BEFORE INSERT OR UPDATE ON public.fee_payments
 FOR EACH ROW EXECUTE FUNCTION public.sync_fee_payment_compat_columns();
+
+-- Seed institution and auth identities to retain production-style foreign-key checks.
+INSERT INTO public.institutions (id)
+VALUES ('10000000-0000-4000-8000-000000000001')
+ON CONFLICT DO NOTHING;
+INSERT INTO auth.users (id) VALUES
+  ('30000000-0000-4000-8000-000000000001'),
+  ('30000000-0000-4000-8000-000000000002')
+ON CONFLICT DO NOTHING;
 
 -- Verify existing rows are left intact when the nullable request-key column is added.
 INSERT INTO public.fee_invoices (id, institution_id, amount, paid_amount, due_date, status)
