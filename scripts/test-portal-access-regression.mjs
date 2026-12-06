@@ -37,6 +37,8 @@ assert.match(registration, /portal-registration-private/, 'Supporting documents 
 
 assert.match(auth, /user_metadata\?\.portal_registration/, 'Auth recovery must preserve the pending registration payload')
 assert.match(auth, /action: 'submit_request', registration: pendingRegistration/, 'Verified Auth recovery must submit the pending registration')
+assert.match(auth, /if \(!membership\) \{[\s\S]*?membershipStatus: 'invited',[\s\S]*?unlinkedRegistration: true/, 'An existing Auth identity without a college membership must enter the restricted registration-only state')
+assert.match(registration, /An account already exists for this email/, 'Existing Auth users must be guided back to the invitation-backed registration flow')
 assert.match(edge, /if \(!user\.email \|\| !user\.email_confirmed_at\)/, 'The Edge Function must reject unverified email identities')
 assert.match(edge, /async function requireAdmin[\s\S]*?\["owner", "admin"\]\.includes\(data\.role\)/, 'Management actions must require an active owner/admin membership')
 assert.match(workspace, /if\(!user \|\| !\["owner","admin"\]\.includes\(user\.role\)\) return/, 'The management workspace must not load for non-admin roles')
