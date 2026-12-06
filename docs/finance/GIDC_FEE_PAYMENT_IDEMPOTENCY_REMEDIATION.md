@@ -94,22 +94,22 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] Frontend sends a stable key and persists exact attempt details before submitting.
 - [x] Retry dialog preserves exact data and remains accessible when the invoice balance reaches zero.
 - [x] Source regression checks added to `scripts/test-finance.mjs` for both payment screens.
-- [x] Disposable PostgreSQL 17 migration and concurrency test harness added to GitHub Actions, including separate preflight-failure and adjusted-total settlement cases; latest execution is pending.
+- [x] Disposable PostgreSQL 17 migration and concurrency test harness passed in run #5105 on commit `280d9e00` (including the negative preflight database).
 
 ### Not yet proven
 
-- [x] Finance source regression checks passed in GitHub Actions run #4722.
-- [x] TypeScript type-check and production asset build passed in PR checks #4724 / #1257.
-- [x] Disposable PostgreSQL 17 CI execution applied the exact proposed migration and passed (GitHub Actions run #4722 on commit `f6d1d85`).
+- [x] Finance source regression checks passed in GitHub Actions run #5105.
+- [x] TypeScript type-check and production asset build passed in PR check #5106.
+- [x] Disposable PostgreSQL 17 CI execution applied both staged migrations and rollback in order and passed (GitHub Actions run #5105 on commit `280d9e00`).
 - [x] Same-key/same-payload sequential retry returned one payment and the same receipt, with exactly one allocation and audit entry.
 - [x] Same-key/different-payload request was rejected.
 - [x] Cross-invoice concurrent use of one institution-scoped key was guarded by the unique index; only one payment persisted and the conflicting payload was rejected.
 - [x] Two legitimate, different-key partial payments updated the invoice and created one allocation/audit event per payment.
 - [x] Historical payment row remained unchanged; owner collection allowed; student and anon denied; legacy unkeyed functions revoked in the disposable test.
-- [x] Simultaneous same-invoice/same-key/same-payload test has passed on the earlier staged migration revision (run #4811); the same scenario is retained in the current fixture.
-- [x] Fine/discount adjusted invoice settlement (1,100 PKR), full-balance retry returning the same payment/receipt, invalid-existing-row preflight abort with unchanged schema, and Phase 2 rollback grants passed in run #5094.
+- [x] Simultaneous same-invoice/same-key/same-payload test returned the same payment ID and one payment/allocation/audit entry in run #5105.
+- [x] Fine/discount adjusted invoice settlement (1,100 PKR), full-balance retry returning the same payment/receipt, invalid-existing-row preflight abort with unchanged schema, and Phase 2 rollback grants passed in run #5105.
 - [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
-- [ ] Backup and restore verified before a production migration. The encrypted manual-only workflow is source-checked, but no GitHub secrets, R2 bucket, private age identity or real backup/restore has been configured. The encrypted manual-only workflow is prepared, but no GitHub credentials, R2 bucket, private age identity or real backup object has been configured.
+- [ ] Backup and restore verified before a production migration. The encrypted manual-only workflow is source-checked, but no GitHub secrets, private R2 bucket, age recipient/private identity or real backup object has been configured; no restore drill has run.
 - [ ] Production migration and frontend release executed together.
 - [ ] Post-release HTTP/PostgREST retry test with a controlled test invoice and full ledger reconciliation.
 
