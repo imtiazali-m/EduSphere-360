@@ -1746,13 +1746,13 @@ check('GIDC encrypted off-site backup exports app DB, Auth and every Storage obj
     '.storage.from(bucketId).download',
     'sha256',
     'backup-manifest.json',
-    'AGE_RECIPIENT',
-    'R2_BACKUP_STORAGE_BUDGET_BYTES',
   ]) {
     assert.ok(backup.includes(value), 'Backup exporter is missing required safeguard/export: ' + value)
   }
   for (const value of [
     'workflow_dispatch:',
+    'AGE_RECIPIENT',
+    'R2_BACKUP_STORAGE_BUDGET_BYTES',
     'SUPABASE_DB_URL',
     'SUPABASE_SERVICE_ROLE_KEY',
     'R2_ACCESS_KEY_ID',
