@@ -107,9 +107,9 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] Two legitimate, different-key partial payments updated the invoice and created one allocation/audit event per payment.
 - [x] Historical payment row remained unchanged; owner collection allowed; student and anon denied; legacy unkeyed functions revoked in the disposable test.
 - [x] Simultaneous same-invoice/same-key/same-payload test has passed on the earlier staged migration revision (run #4811); the same scenario is retained in the current fixture.
-- [ ] Fine/discount adjusted invoice settlement, full-balance retry, invalid-existing-row preflight failure, and Phase 2 rollback tests are awaiting CI on the current branch head.
+- [x] Fine/discount adjusted invoice settlement (1,100 PKR), full-balance retry returning the same payment/receipt, invalid-existing-row preflight abort with unchanged schema, and Phase 2 rollback grants passed in run #5094.
 - [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
-- [ ] Backup and restore verified before a production migration. The encrypted manual-only workflow is prepared, but no GitHub credentials, R2 bucket, private age identity or real backup object has been configured.
+- [ ] Backup and restore verified before a production migration. The encrypted manual-only workflow is source-checked, but no GitHub secrets, R2 bucket, private age identity or real backup/restore has been configured. The encrypted manual-only workflow is prepared, but no GitHub credentials, R2 bucket, private age identity or real backup object has been configured.
 - [ ] Production migration and frontend release executed together.
 - [ ] Post-release HTTP/PostgREST retry test with a controlled test invoice and full ledger reconciliation.
 
