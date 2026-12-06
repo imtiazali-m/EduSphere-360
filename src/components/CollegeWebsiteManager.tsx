@@ -166,7 +166,7 @@ async function extractImageFilesFromZip(archive: File): Promise<File[]> {
   let totalUncompressedBytes = 0
 
   for (let index = 0; index < entryCount; index += 1) {
-    if (view.getUint32(centralOffset, true) !== 0x02014b50) {
+    if (centralOffset + 46 > endOffset || view.getUint32(centralOffset, true) !== 0x02014b50) {
       throw new Error('The ZIP directory is incomplete. Please re-select the supplied archive.')
     }
     const flags = view.getUint16(centralOffset + 8, true)
@@ -177,8 +177,10 @@ async function extractImageFilesFromZip(archive: File): Promise<File[]> {
     const extraLength = view.getUint16(centralOffset + 30, true)
     const commentLength = view.getUint16(centralOffset + 32, true)
     const localHeaderOffset = view.getUint32(centralOffset + 42, true)
+    const entryEnd = centralOffset + 46 + nameLength + extraLength + commentLength
+    if (entryEnd > endOffset) throw new Error('The ZIP directory contains an incomplete entry.')
     const relativePath = decoder.decode(new Uint8Array(bytes, centralOffset + 46, nameLength)).replace(/\\/g, '/')
-    centralOffset += 46 + nameLength + extraLength + commentLength
+    centralOffset = entryEnd
 
     if (!supported.test(relativePath) || relativePath.startsWith('__MACOSX/')) continue
     if (output.length >= PUBLIC_ARCHIVE_MAX_IMAGES) throw new Error('The image ZIP may contain no more than 100 supported photographs.')
@@ -199,10 +201,29 @@ async function extractImageFilesFromZip(archive: File): Promise<File[]> {
     const compressedBytes = bytes.slice(dataOffset, dataOffset + compressedSize)
     let imageBlob: Blob
     if (method === 0) {
+      if (compressedBytes.byteLength !== uncompressedSize) throw new Error('An image entry has an invalid stored size.')
       imageBlob = new Blob([compressedBytes])
     } else {
-      const stream = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-      imageBlob = await new Response(stream).blob()
+      const reader = new Blob([compressedBytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+      const chunks: Blob[] = []
+      let actualUncompressedBytes = 0
+      try {
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          actualUncompressedBytes += value.byteLength
+          if (actualUncompressedBytes > uncompressedSize || actualUncompressedBytes > PUBLIC_IMAGE_MAX_BYTES) {
+            await reader.cancel()
+            throw new Error('The ZIP image expands beyond its declared size or the 20 MB image limit.')
+          }
+          const safeBuffer = new Uint8Array(value).buffer as ArrayBuffer
+          chunks.push(new Blob([safeBuffer]))
+        }
+      } finally {
+        reader.releaseLock()
+      }
+      if (actualUncompressedBytes !== uncompressedSize) throw new Error('The extracted image size does not match the ZIP directory.')
+      imageBlob = new Blob(chunks)
     }
 
     if (imageBlob.size !== uncompressedSize || imageBlob.size > PUBLIC_IMAGE_MAX_BYTES) {
