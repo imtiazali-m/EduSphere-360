@@ -105,3 +105,10 @@
 .es-portal-admin-error{padding:12px 14px;border:1px solid #efd5ce;border-radius:10px;color:#984b41;background:#fff4f1;font-size:11px}
 @media(max-width:840px){.es-portal-admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.es-portal-review-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.es-portal-admin-overview,.es-portal-admin-settings,.es-portal-admin-invitations,.es-portal-admin-requests,.es-portal-admin-history{padding:16px}.es-portal-settings-grid,.es-portal-admin-lower{grid-template-columns:1fr}.es-portal-review-head{flex-direction:column}.es-portal-review-details{grid-template-columns:1fr 1fr}.es-portal-review-buttons{display:grid;grid-template-columns:1fr}.es-portal-admin-metrics{gap:8px}.es-portal-admin-metrics>div{padding:10px}}
+
+.es-portal-request-history{display:flex;flex-direction:column;gap:10px;margin-top:22px;padding-top:18px;border-top:1px solid #e8ece5}
+.es-portal-request-history>h3{margin:0;color:#244632;font-size:13px;font-weight:850}
+.es-portal-request-history .es-portal-request-card{padding:12px 14px;border:1px solid #e5ebe2;border-radius:11px;background:#fbfcf9}
+.es-portal-request-history .es-portal-request-card>b{display:block;margin:4px 0;color:#315d42;font-size:11px;text-transform:capitalize}
+.es-portal-request-history .es-portal-request-card>span{display:block;color:#7e8b80;font-size:9px}
+.es-portal-request-history .es-portal-request-card>p{margin:8px 0 0;color:#765b36;font-size:10px;line-height:1.55}
