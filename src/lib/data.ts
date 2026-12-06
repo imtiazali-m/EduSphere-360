@@ -339,9 +339,9 @@ export async function recordFeePayment(
     invoiceId: string
     amount: number
     paymentMethod: string
-    paymentReference?: string
+    paymentReference?: string | null
     paymentDate?: string
-    notes?: string
+    notes?: string | null
     idempotencyKey: string
   },
 ) {
