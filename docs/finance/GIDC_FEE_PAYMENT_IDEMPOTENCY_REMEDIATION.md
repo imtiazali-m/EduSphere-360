@@ -20,7 +20,8 @@ The current GIDC finance form uses the six-argument overload from `src/lib/data.
 
 ### Database migration
 
-File: `supabase/migrations/20261206120000_fee_payment_idempotency.sql`
+Phase 1 — expand: `supabase/migrations/20261206120000_fee_payment_idempotency.sql`  
+Phase 2 — contract: `supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql`
 
 - Adds nullable `fee_payments.idempotency_key uuid`; historical payments remain null and are not rewritten.
 - Adds a unique partial index on `(institution_id,idempotency_key)` where the key is not null.
@@ -31,7 +32,8 @@ File: `supabase/migrations/20261206120000_fee_payment_idempotency.sql`
 - Creates the payment, allocation, finance audit entry and invoice update in the same database transaction.
 - Uses the unique index as the concurrency guard. A concurrent unique-key collision reloads and validates the canonical payment instead of creating another.
 - Grants the new RPC to authenticated users only, with a fixed search path.
-- Revokes authenticated/public execution of both unkeyed legacy overloads so old clients cannot bypass retry protection once the migration is released.
+- Phase 1 deliberately retains authenticated execution of both legacy overloads so the already-deployed frontend remains available during the deployment window.
+- Phase 2 revokes both unkeyed legacy overloads only after the new frontend has been deployed and verified.
 - Notifies PostgREST to reload the function schema.
 
 ### Frontend retry continuity
@@ -58,7 +60,7 @@ The request UUID guarantees idempotency for retries of the same persisted paymen
 
 Every other payment writer must be checked before rollout. The live database inspection found no other database function calling either legacy overload. Both active browser payment entry points (`FinanceWorkspace` and the Student Record fee window) now target the new RPC. Gateway review records and the hostel/transport payment ledgers are separate workflows/tables and are not being converted by this migration.
 
-Because old frontends call the six-argument RPC, the new frontend and migration must be released together. The migration revokes those old RPCs; a stale client will receive a permission error rather than bypass idempotency.
+Release is staged to avoid downtime: apply the additive Phase 1 migration first (the old frontend keeps working); deploy the new frontend that calls the idempotent RPC; verify both finance entry points and a controlled test payment; only then apply Phase 2 to revoke the old unkeyed RPCs. Do not apply Phase 2 before the deployed frontend and old browser sessions have been checked.
 
 ## Required verification and acceptance
 
@@ -69,7 +71,8 @@ Because old frontends call the six-argument RPC, the new frontend and migration 
 - [x] Existing receipt issuance retry behavior confirmed.
 - [x] Nullable idempotency column and unique institution-scoped index implemented in the PR migration.
 - [x] New idempotent database RPC implemented with invoice lock, canonical retry lookup, immutable payload comparison and concurrent unique-key fallback.
-- [x] Unkeyed legacy RPC execution revoked in the proposed migration.
+- [x] Phase 1 retains legacy RPC execution for backwards compatibility.
+- [x] Phase 2 retires both legacy RPCs after frontend verification.
 - [x] Frontend sends a stable key and persists exact attempt details before submitting.
 - [x] Retry dialog preserves exact data and remains accessible when the invoice balance reaches zero.
 - [x] Source regression checks added to `scripts/test-finance.mjs` for both payment screens.
@@ -93,6 +96,6 @@ Because old frontends call the six-argument RPC, the new frontend and migration 
 
 ## Release decision
 
-**Do not apply this migration to production yet.** The code and migration are on the WS1 review branch, not deployed. The prior audit found no verified backup-and-restore drill and no zero-cost non-production database. This work therefore closes the implementation gap in source, but it does not yet prove production acceptance.
+**Do not apply these migrations to production yet.** Both staged migrations and frontend changes are on the WS1 review branch, not deployed. The prior audit found no verified off-site backup-and-restore drill and no zero-cost Supabase development branch. Supabase's current Free-plan guidance confirms no automatic backups; it recommends manual Supabase CLI exports. The standard CLI dump excludes platform-managed `auth` and `storage` schemas, and database backups do not contain Storage file contents, so a complete recovery set must separately cover user identity data and every Storage object. This has not yet been accomplished.
 
 No existing payment, receipt, allocation, invoice, audit record, RLS policy, production RPC or production Storage setting has been changed by this branch work.
