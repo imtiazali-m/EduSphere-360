@@ -135,3 +135,23 @@ IDENTICAL_PAID="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT paid_amount FROM pu
 [[ "$IDENTICAL_PAID" == "400.00" || "$IDENTICAL_PAID" == "400" ]] || { echo "Identical concurrent retry changed invoice paid amount unexpectedly: $IDENTICAL_PAID"; exit 1; }
 
 echo "PASS: simultaneous same-invoice/same-key/same-payload requests returned the same canonical payment ID, with one payment, one allocation, one audit record and one invoice update."
+
+# Phase 2: retire the old non-idempotent RPCs only after the test suite has
+# completed the compatibility phase and exercised all new RPC scenarios.
+psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql
+psql -X -v ON_ERROR_STOP=1 -qAt <<'SQL'
+DO $retirement_check$
+BEGIN
+  IF has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy six-argument payment RPC remains executable after phase 2';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy seven-argument payment RPC remains executable after phase 2';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.record_fee_payment_idempotent(uuid,uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'New idempotent payment RPC must remain executable after phase 2';
+  END IF;
+END;
+$retirement_check$;
+SQL
+echo "PASS: phase-two migration retires both legacy RPCs while retaining authenticated access to the idempotent RPC."
