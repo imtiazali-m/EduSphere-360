@@ -85,7 +85,7 @@ assert.match(edge, /duplicate\.request_status !== "correction_requested" \|\| du
 assert.match(edge, /request_status: "contact_verification_pending"/, 'Corrected requests must re-enter the verified claim flow')
 assert.match(auth, /unlinkedPortalRegistration = \['parent','student'\]\.includes\(role\) && membership\.status === 'suspended' && linkedStudentIds\.length === 0/, 'A suspended, unlinked student or parent must get the invitation-backed recovery path')
 assert.match(registration, /const statusHeading = requiresFamilyRelink\s+\?\s+"Complete or correct family registration"/, 'The status screen must explain and expose the family relink recovery path')
-assert.match(registration, /requiresStudentReapplication \? "Request student portal access again"/, 'A rejected student with an unlinked admission must have a controlled reapplication path')
+assert.match(registration, /requiresStudentReapplication\s+\?\s+"Request student portal access again"/, 'A rejected student with an unlinked admission must have a controlled reapplication path')
 assert.match(registration, /Use a fresh student invitation/, 'Student reapplication must clearly require a fresh college invitation')
 assert.match(registration, /Request access to the correct child/, 'A suspended unlinked parent must be able to start a corrected request')
 assert.match(registration, /canCorrectRequest = !suspended && studentOrGuardian && requests\.some\(request => request\.request_status === "correction_requested"\)/, 'All correction-required applicants must be able to reopen their submitted details')
