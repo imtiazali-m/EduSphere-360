@@ -15,6 +15,7 @@ const edge = read('supabase/functions/portal-access/index.ts')
 const css = read('src/styles/auth-experience.css')
 const sql = read('supabase/migrations/20261203190743_student_guardian_portal_access.sql')
 const guardianRecovery = read('supabase/migrations/20261206115351_20261206114500_allow_guardian_relink_after_unlink.sql')
+const studentRecovery = read('supabase/migrations/20261206123500_allow_rejected_unlinked_student_portal_reinvitation.sql')
 
 assert.match(app, /routePath\.startsWith\('#\/portal-register'\)/, 'The direct portal-registration route must be recognised')
 assert.match(app, /route\.screen==='portal-register'\?<PortalRegistrationScreen/, 'The registration route must render the registration screen')
@@ -90,5 +91,8 @@ assert.match(sql, /ENABLE ROW LEVEL SECURITY/i, 'Portal tables must enable row-l
 assert.match(guardianRecovery, /v_role <> 'parent' or exists/i, 'Suspended memberships may only be reopened for parent accounts with no remaining child links')
 assert.match(guardianRecovery, /set status = 'invited'/i, 'Recovered parent membership must remain invitation-pending until management approval')
 assert.match(guardianRecovery, /reopened_unlinked_parent/, 'Parent recovery must be recorded in the audit event')
+assert.match(studentRecovery, /v_student\.user_id is not null/, 'A previously linked student account cannot be reopened by the invitation recovery path')
+assert.match(studentRecovery, /v_reopened_unlinked_student/, 'A rejected but unlinked student recovery must be recorded in the audit event')
+assert.match(studentRecovery, /grant execute on function public\.portal_claim_access_request\(uuid,uuid,text\) to service_role/i, 'Student recovery must keep the claim RPC restricted to service role')
 
 console.log('PASS: GIDC student/guardian portal routes, verified signup, invitation-gated request flow, admin-only management, private documents and restricted approval RPCs')
