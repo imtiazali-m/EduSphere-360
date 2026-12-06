@@ -1,9 +1,15 @@
-CREATE OR REPLACE FUNCTION public.portal_approve_access_request(p_request_id uuid, p_actor_id uuid, p_guardian_id uuid DEFAULT NULL::uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
-AS $function$
+-- Require selected existing guardian contact to match both verified email and applicant name.
+-- Enforce management-configured supporting documents before portal access is approved.
+create or replace function public.portal_approve_access_request(
+  p_request_id uuid,
+  p_actor_id uuid,
+  p_guardian_id uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
 declare
   v_request public.portal_access_requests%rowtype;
   v_student public.students%rowtype;
@@ -244,10 +250,6 @@ begin
     'membership_status','active'
   );
 end;
-$function$
-
--- Keep the privileged admission activation operation service-role only.
-REVOKE ALL ON FUNCTION public.portal_approve_access_request(uuid, uuid, uuid)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.portal_approve_access_request(uuid, uuid, uuid)
-  TO service_role;
+$$;
+revoke all on function public.portal_approve_access_request(uuid,uuid,uuid) from public, anon, authenticated;
+grant execute on function public.portal_approve_access_request(uuid,uuid,uuid) to service_role;
