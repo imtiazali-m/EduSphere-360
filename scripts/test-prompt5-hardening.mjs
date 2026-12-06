@@ -147,6 +147,16 @@ requireText(onlineAssessmentMigration,/v_question\.subject_id <> v_assessment\.s
 requireText(onlineAssessmentMigration,/marks_override > v_question\.marks/,'Question mark overrides must not exceed the source question maximum.')
 requireText(onlineAssessmentMigration,/revoke all on function public\.create_online_assessment_with_questions[\s\S]*from public, anon/i,'Online assessment RPC must not be executable by anonymous/public callers.')
 
+requireText(assessments,/from\('student_placements'\)\.select\('student_id,class_id,effective_from,effective_to,status'\)/,'Examination rosters must load dated student placements.')
+requireText(assessments,/placementsAvailable/,'Examination marks entry must remain unavailable when placement history cannot be verified.')
+requireText(assessments,/effective_from/,'Examination rosters must use the class placement effective on the paper date.')
+requireText(assessments,/overlapping placements on this exam date/,'Overlapping student placements must be surfaced rather than silently guessed.')
+const atomicMarksMigration=read('supabase/migrations/20261206162000_atomic_exam_marks_batch.sql')
+requireText(atomicMarksMigration,/sp\.effective_from <= v_exam\.exam_date/,'Atomic marks save must validate enrollment against the examination date.')
+requireText(atomicMarksMigration,/sp\.effective_to is null or sp\.effective_to >= v_exam\.exam_date/,'Atomic marks save must respect placement end dates.')
+requireText(atomicMarksMigration,/overlapping class placements on the examination date/,'Atomic marks save must reject ambiguous student class placements.')
+requireText(atomicMarksMigration,/no class placement covering the examination date/,'Atomic marks save must not fall back to stale class snapshots when placement history exists.')
+
 const authorizationSearchPathMigration=read('supabase/migrations/20261206170000_harden_authorization_helper_search_paths.sql')
 for(const signature of [
   'public.can_teach_class(uuid, uuid)',
