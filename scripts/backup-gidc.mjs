@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { mkdir, writeFile, stat } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
