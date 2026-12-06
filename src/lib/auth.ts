@@ -19,15 +19,39 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     const { data: submitted, error: submitError } = await supabase.functions.invoke('portal-access', {
       body: { action: 'submit_request', registration: pendingRegistration },
     })
-    if (submitError || submitted?.success !== true) {
-      throw new Error('Your portal request could not be verified. Check the college-issued access code and details, then contact the college office if the problem continues.')
+    if (!submitError && submitted?.success === true) {
+      const result = await supabase.from('memberships')
+        .select('institution_id,role,status,institutions(name,institution_type)')
+        .eq('user_id', userId).in('status', ['active','invited','suspended']).limit(1).maybeSingle()
+      membership = result.data
+      membershipError = result.error
+      if (membershipError) throw membershipError
     }
-    const result = await supabase.from('memberships')
-      .select('institution_id,role,status,institutions(name,institution_type)')
-      .eq('user_id', userId).in('status', ['active','invited','suspended']).limit(1).maybeSingle()
-    membership = result.data
-    membershipError = result.error
-    if (membershipError) throw membershipError
+
+    // Keep a verified but not-yet-linked identity in a restricted registration-only
+    // state. It receives no institution membership and cannot open the dashboard.
+    // This allows the applicant to correct an expired invitation or mistyped detail
+    // without creating a second Auth identity or revealing whether a student exists.
+    if (!membership) {
+      const registration = pendingRegistration as Record<string, unknown>
+      const role: AppRole = registration.requestType === 'parent' ? 'parent' : 'student'
+      return {
+        id: userId,
+        email: authData.user?.email ?? profile?.email ?? '',
+        fullName: String(registration.applicantFullName ?? profile?.full_name ?? 'Portal applicant'),
+        role,
+        institutionId: '',
+        institutionName: 'Government Islamia Degree College Badin',
+        institutionType: 'college',
+        linkedStudentId: null,
+        linkedStudentIds: [],
+        membershipStatus: 'invited',
+        unlinkedRegistration: true,
+        customAccessConfigured: false,
+        customRolePermissions: {},
+        customRoleScopes: [],
+      }
+    }
   }
   if (!membership) throw new Error('This login has no active college portal access. Complete the verified registration process or contact your institution administrator.')
   const institution = membership.institutions as unknown as { name: string; institution_type?: string } | null
@@ -90,6 +114,7 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     linkedStudentId,
     linkedStudentIds,
     membershipStatus: membership.status as 'active' | 'invited' | 'suspended',
+    unlinkedRegistration: false,
     customAccessConfigured,
     customRolePermissions,
     customRoleScopes: activeAssignments.map(row => ({ campusId: row.campus_id, departmentId: row.department_id })),
