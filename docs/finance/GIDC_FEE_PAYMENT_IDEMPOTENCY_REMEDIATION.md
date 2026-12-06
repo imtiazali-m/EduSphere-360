@@ -1,107 +1,94 @@
-# GIDC fee-payment idempotency — P0 remediation design
+# GIDC fee-payment retry protection — implementation and release gates
 
-**Status:** Design only; no production change applied.  
-**Live project:** `osqhgsqrqhollxxtwrgy`  
-**Reviewed:** 4 December 2026
+**Implementation branch:** `redesign/platform-backend`  
+**Production project:** `osqhgsqrqhollxxtwrgy`  
+**Reviewed:** 6 December 2026  
+**Production status:** Not applied. The implementation is committed to the review branch only.
 
-## Why this is P0
+## Defect confirmed in the production source
 
-The live database exposes two authenticated, SECURITY DEFINER overloads of `public.record_fee_payment`. Both lock the target invoice row with `SELECT ... FOR UPDATE`, validate the amount against the outstanding balance, create a fresh random receipt number, insert a new `fee_payments` row, insert an allocation and audit event, and then update the invoice paid amount.
+The production database currently exposes two authenticated, SECURITY DEFINER overloads of `public.record_fee_payment`:
 
-The primary frontend path in `src/lib/data.ts` calls the first overload using `p_payment_reference`, `p_payment_date`, and `p_notes`. `FinanceWorkspace.tsx` then issues a formal receipt as a separate step. The frontend does not provide a stable idempotency key.
+- `record_fee_payment(uuid,numeric,text,text,date,text)`
+- `record_fee_payment(uuid,numeric,text,text,text,text,text)`
 
-The live `fee_payments` unique indexes are currently only:
-- `fee_payments_pkey` on `id`;
-- `fee_payments_institution_receipt_no_compat_uidx` on `(institution_id, receipt_no)` when receipt number is non-null.
+Both lock the invoice and validate the remaining balance, but neither accepts a stable request key. If an accepted partial-payment request commits and its HTTP response is lost, a user retry can create a second payment while the invoice still has an outstanding balance. The invoice lock prevents concurrent over-collection; it does not identify the second request as a retry of the first.
 
-There is no unique index on `transaction_reference`, `payment_reference`, or a request/idempotency key. The current sample has one payment row, no non-empty reference, and no duplicate reference groups. No duplicate is observed in current data.
+The current GIDC finance form uses the six-argument overload from `src/lib/data.ts`, then issues a formal receipt through `issue_fee_receipt`. The receipt function already has a unique `(institution_id,payment_id)` guard and returns the existing receipt on repeat. The payment transaction itself was not retry-safe.
 
-**Risk:** when an invoice is partially paid, a client retry after a timeout may run the same accepted payment a second time. The invoice lock prevents concurrent over-collection, but it does not identify the retry as the same request if an outstanding balance remains. A new receipt ID is generated on every accepted execution.
+## What has been implemented on this branch
 
-## Required idempotency contract
+### Database migration
 
-Every attempt to record a payment must carry a client-generated, stable UUID `p_idempotency_key`:
+File: `supabase/migrations/20261206120000_fee_payment_idempotency.sql`
 
-1. Generate the UUID once when the payment form/attempt is created.
-2. Reuse exactly the same UUID after timeouts, lost responses, double-clicks, reconnects and explicit retry.
-3. Keep the pending key until the server confirms the operation or the user explicitly cancels the payment attempt.
-4. Do not generate a new key just because a request failed at the transport layer.
-5. Once the payment is confirmed, retire the key and clear it from pending client state.
+- Adds nullable `fee_payments.idempotency_key uuid`; historical payments remain null and are not rewritten.
+- Adds a unique partial index on `(institution_id,idempotency_key)` where the key is not null.
+- Adds `public.record_fee_payment_idempotent` with a required UUID request key and the existing payment response shape.
+- Locks the invoice and verifies authenticated owner/admin/accountant membership.
+- Looks up an existing payment by institution + request key **before** checking current outstanding balance. That ordering is important: after a successful partial payment, the retry returns the original payment even though the outstanding balance has changed.
+- Compares the original invoice, amount, method, reference, date and notes. A reused key with changed details is rejected instead of silently returning or creating an unrelated payment.
+- Creates the payment, allocation, finance audit entry and invoice update in the same database transaction.
+- Uses the unique index as the concurrency guard. A concurrent unique-key collision reloads and validates the canonical payment instead of creating another.
+- Grants the new RPC to authenticated users only, with a fixed search path.
+- Revokes authenticated/public execution of both unkeyed legacy overloads so old clients cannot bypass retry protection once the migration is released.
+- Notifies PostgREST to reload the function schema.
 
-The key is only a request token; the official financial record remains server-side. Do not use browser-side totals or local data as the source of truth.
+### Frontend retry continuity
 
-## Proposed schema change (not applied)
+Files:
+- `src/lib/feePaymentAttempts.ts`
+- `src/lib/data.ts`
+- `src/components/FinanceWorkspace.tsx`
 
-Add nullable `idempotency_key uuid` to `public.fee_payments`, then add:
+- A new payment dialog reserves a UUID and persists it before any payment request.
+- Before the first RPC call, the exact immutable request payload is saved in browser local storage, scoped by institution and invoice.
+- On a network timeout or unknown outcome, the key and exact payload remain saved; the form locks those fields and offers a retry of the same request.
+- If a prior request is restored after refresh or from another tab, the UI restores the exact saved amount, method, date, reference and notes.
+- A pending request remains available from the invoice register even if the invoice now shows a zero balance; this supports recovery after a server commit whose response was lost.
+- Malformed saved retry state fails closed instead of being silently discarded.
+- On confirmed success, the client attempts to clear the retry marker. If that local cleanup fails, a repeat remains safe because the server returns the canonical payment.
+- Formal receipt issuance remains a separate, already-idempotent operation keyed by the canonical payment ID.
 
-```sql
-create unique index fee_payments_institution_idempotency_key_uq
-on public.fee_payments (institution_id, idempotency_key)
-where idempotency_key is not null;
-```
+The browser stores only the payment attempt UUID and the form fields required to replay that attempt; it does not store credentials or access tokens.
 
-Consider a second partial unique index for non-empty external transaction references:
+## Scope and limitations
 
-```sql
-create unique index fee_payments_institution_transaction_reference_uq
-on public.fee_payments (institution_id, lower(btrim(transaction_reference)))
-where nullif(btrim(transaction_reference), '') is not null;
-```
+The request UUID guarantees idempotency for retries of the same persisted payment attempt. It does not by itself detect a second, independently-created attempt on another device for the same real-world bank transfer or cash collection. External provider reference uniqueness is intentionally not added until reference normalization and uniqueness semantics are approved for each provider; a vague free-text reference must not be turned into a dangerous global constraint.
 
-Before adding either index, run duplicate preflight queries on the complete historical dataset, normalise provider references using agreed provider-specific rules, review collision groups and preserve an approved exception path. Do not assume all banks/gateways format references identically.
+Every other payment writer must be checked before rollout. The live database inspection found no other database function calling either legacy overload. The main browser caller now targets the new RPC. Gateway review records and the hostel/transport payment ledgers are separate workflows/tables and are not being converted by this migration.
 
-## Proposed RPC behavior
+Because old frontends call the six-argument RPC, the new frontend and migration must be released together. The migration revokes those old RPCs; a stale client will receive a permission error rather than bypass idempotency.
 
-Implement a new typed/idempotent payment RPC and migrate the one frontend caller to it. Preserve a compatibility wrapper only if existing deployed callers genuinely require it.
+## Required verification and acceptance
 
-Within one database transaction:
+### Completed source-level work
 
-1. Authenticate and require the active institutional finance role.
-2. Validate amount, method, date, invoice scope and tenant.
-3. Lock the invoice row.
-4. Look for an existing payment by `(institution_id, idempotency_key)`.
-5. If found, compare the immutable request attributes (invoice, amount, method, normalized external reference, date). If they match, return the existing payment ID and receipt number without inserting another payment, allocation or audit event. If they differ, return a conflict error.
-6. If no existing request exists, check whether a non-empty external transaction reference is already used for another payment in the institution. Reject conflicting reference reuse.
-7. Insert one payment, one allocation and one audit event; update the invoice exactly once.
-8. Return the canonical payment result.
-9. A database unique constraint is the final concurrency guard. Handle unique-conflict races by loading and validating the winning row; never generate a second payment on retry.
+- [x] Both live legacy payment RPCs inspected.
+- [x] Existing finance UI caller traced.
+- [x] Existing receipt issuance retry behavior confirmed.
+- [x] Nullable idempotency column and unique institution-scoped index implemented in the PR migration.
+- [x] New idempotent database RPC implemented with invoice lock, canonical retry lookup, immutable payload comparison and concurrent unique-key fallback.
+- [x] Unkeyed legacy RPC execution revoked in the proposed migration.
+- [x] Frontend sends a stable key and persists exact attempt details before submitting.
+- [x] Retry dialog preserves exact data and remains accessible when the invoice balance reaches zero.
+- [x] Source regression checks added to `scripts/test-finance.mjs`.
 
-The new function must have a fixed search path, institution/role/permission checks, bounded input validation, explicit EXECUTE grants, and regression tests for both overloads. Review whether the current legacy overload is still used outside the main frontend before deprecating or restricting it.
+### Not yet proven
 
-## Frontend integration
+- [ ] Finance regression test execution in GitHub Actions on the final implementation commit.
+- [ ] PostgreSQL migration compiled/applied and exercised against a safe non-production database.
+- [ ] Same-key/same-payload duplicate submission returns one payment, one allocation and one audit entry.
+- [ ] Same-key/different-payload request is rejected.
+- [ ] Concurrent duplicate requests return the same canonical payment.
+- [ ] Two legitimate, different-key partial payments update the invoice correctly.
+- [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
+- [ ] Backup and restore verified before a production migration.
+- [ ] Production migration and frontend release executed together.
+- [ ] Post-release HTTP/PostgREST retry test with a controlled test invoice and full ledger reconciliation.
 
-The current caller is `recordFeePayment` in `src/lib/data.ts`, invoked by `FinanceWorkspace.tsx`. It currently passes invoice ID, amount, payment method, optional user-entered reference, date and notes only.
+## Release decision
 
-The frontend must generate a stable UUID before the first RPC request, preserve it across retry and pass it to the new RPC. It must not reset the key on a network timeout or a receipt-printing failure. Formal receipt issuance remains a separate idempotent RPC keyed by the canonical payment ID; receipt issuance must not create a second payment.
+**Do not apply this migration to production yet.** The code and migration are on the WS1 review branch, not deployed. The prior audit found no verified backup-and-restore drill and no zero-cost non-production database. This work therefore closes the implementation gap in source, but it does not yet prove production acceptance.
 
-Review the other entry points (bulk imports, gateway reviews, manual payment entry, refunds and any legacy app clients) before rollout so every payment writer uses the same idempotency contract.
-
-## Mandatory non-production tests
-
-- Same idempotency key + identical payload submitted twice → one payment ID, one receipt number, one allocation, one audit event, invoice balance changes once.
-- Same key + different amount → conflict; no extra payment.
-- Same key + different invoice → conflict; no extra payment.
-- Same external transaction reference with a new idempotency key → rejected as already used.
-- Two concurrent requests with the same key → one committed payment, both callers resolve to the same canonical result.
-- Two separate keys for two legitimate partial payments → two distinct payments and allocations; correct final invoice balance.
-- Timeout after server commit, followed by client retry → return the existing payment.
-- Timeout before commit, followed by retry → process once.
-- Cash payment with no external transaction reference → idempotency key still prevents duplicate.
-- Owner/admin/accountant can record within permission scope; teacher/student/parent/exam-officer cannot.
-- A receipt issue retry cannot create another payment or another formal receipt for an already-issued payment.
-- Audit event remains immutable and no historical payment/receipt is rewritten.
-
-## Current acceptance status
-
-- [x] Existing payment RPC source inspected (both overloads).
-- [x] Current frontend caller traced.
-- [x] Current payment unique indexes and constraints inspected.
-- [x] Current data checked for reference collisions (one payment; no non-empty references and no duplicate groups).
-- [ ] Idempotency column and unique index designed and applied in a non-production environment.
-- [ ] Both RPC overloads reconciled and idempotent behavior implemented.
-- [ ] Frontend stable key persisted through retry and wired to new RPC.
-- [ ] Concurrency and negative permission tests passed in non-production.
-- [ ] Backup/restore verified before production migration.
-- [ ] Production migration approved and applied.
-
-Do not declare fee-payment duplicate prevention complete until every unchecked test above has evidence. No production table, function, index, or frontend code was modified by this design document.
+No existing payment, receipt, allocation, invoice, audit record, RLS policy, production RPC or production Storage setting has been changed by this branch work.
