@@ -14,6 +14,7 @@ const auth = read('src/lib/auth.ts')
 const edge = read('supabase/functions/portal-access/index.ts')
 const css = read('src/styles/auth-experience.css')
 const sql = read('supabase/migrations/20261203190743_student_guardian_portal_access.sql')
+const guardianRecovery = read('supabase/migrations/20261206114500_allow_guardian_relink_after_unlink.sql')
 
 assert.match(app, /routePath\.startsWith\('#\/portal-register'\)/, 'The direct portal-registration route must be recognised')
 assert.match(app, /route\.screen==='portal-register'\?<PortalRegistrationScreen/, 'The registration route must render the registration screen')
@@ -56,5 +57,8 @@ assert.match(auth, /unlinkedParentRegistration = role === 'parent' && membership
 assert.match(registration, /requiresFamilyRelink \? "Complete or correct family registration"/, 'The status screen must explain and expose the family relink recovery path')
 assert.match(registration, /Request access to the correct child/, 'A suspended unlinked parent must be able to start a corrected request')
 assert.match(sql, /ENABLE ROW LEVEL SECURITY/i, 'Portal tables must enable row-level security')
+assert.match(guardianRecovery, /v_role <> 'parent' or exists/i, 'Suspended memberships may only be reopened for parent accounts with no remaining child links')
+assert.match(guardianRecovery, /set status = 'invited'/i, 'Recovered parent membership must remain invitation-pending until management approval')
+assert.match(guardianRecovery, /reopened_unlinked_parent/, 'Parent recovery must be recorded in the audit event')
 
 console.log('PASS: GIDC student/guardian portal routes, verified signup, invitation-gated request flow, admin-only management, private documents and restricted approval RPCs')
