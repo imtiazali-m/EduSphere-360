@@ -235,6 +235,7 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
   if (membershipError) throw membershipError;
   const expectedRole = requestType === "student" ? "student" : "parent";
   let canReopenParentMembership = false;
+  let canReopenStudentMembership = false;
   if (membership && membership.role === "parent" && requestType === "parent" && membership.status === "suspended") {
     const { count, error: linksError } = await admin.from("student_guardians")
       .select("student_id", { count: "exact", head: true })
@@ -243,8 +244,17 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
     if (linksError) throw linksError;
     canReopenParentMembership = (count ?? 0) === 0;
   }
+  if (membership && membership.role === "student" && requestType === "student" && membership.status === "suspended") {
+    // Rejected student applications can be reconsidered only while the official
+    // admission record remains unlinked. A previously approved/suspended student
+    // keeps students.user_id set and cannot use a fresh invitation to bypass suspension.
+    canReopenStudentMembership = student.user_id === null &&
+      ["approved","enrolled"].includes(student.application_status) &&
+      ["active","graduated"].includes(student.status) &&
+      (student.status !== "graduated" || settings.allow_graduated_student_accounts === true);
+  }
   if (membership && (membership.role !== expectedRole ||
-      (membership.status === "suspended" && !canReopenParentMembership))) {
+      (membership.status === "suspended" && !canReopenParentMembership && !canReopenStudentMembership))) {
     return { success: false, message: GENERIC };
   }
 
