@@ -108,19 +108,20 @@ export function AssessmentWorkspace({workspaceKey,onToast}:Props){
    const rows=nodes.map((node,index)=>{
     const body=node.getElementsByTagNameNS('*','qti-item-body')[0]
     if(!body)throw new Error('QTI item '+(index+1)+' has no question body.')
-    const promptNodes=Array.from(body.getElementsByTagNameNS('*','qti-prompt'))
-    let promptSource=''
-    if(promptNodes.length){
-     promptSource=promptNodes.map(x=>x.textContent??'').join(' ')
-    }else{
-     const promptBody=body.cloneNode(true) as Element
-     for(const interaction of Array.from(promptBody.querySelectorAll('*'))){
-      const local=interaction.localName.toLowerCase()
-      if(local.includes('interaction')||local.includes('simple-choice'))interaction.remove()
+    const promptBody=body.cloneNode(true) as Element
+    const interactionNodes=Array.from(promptBody.querySelectorAll('*')).filter(x=>x.localName.toLowerCase().includes('interaction'))
+    for(const interaction of interactionNodes.reverse()){
+     const embeddedPrompts=Array.from(interaction.getElementsByTagNameNS('*','qti-prompt'))
+     if(embeddedPrompts.length){
+      const fragment=promptBody.ownerDocument.createDocumentFragment()
+      embeddedPrompts.forEach(x=>fragment.append(x.cloneNode(true)))
+      interaction.replaceWith(fragment)
+     }else{
+      interaction.remove()
      }
-     promptSource=promptBody.textContent??''
     }
-    const prompt=promptSource.replace(/\s+/g,' ').trim()
+    for(const choice of Array.from(promptBody.getElementsByTagNameNS('*','qti-simple-choice')))choice.remove()
+    const prompt=(promptBody.textContent??'').replace(/\s+/g,' ').trim()
     if(!prompt)throw new Error('QTI item '+(index+1)+' has no question text. No records were imported.')
     const scoreDeclaration=Array.from(node.getElementsByTagNameNS('*','qti-outcome-declaration')).find(x=>(x.getAttribute('identifier')??'').toLowerCase()==='score')
     const rawMaximum=scoreDeclaration?.getAttribute('normal-maximum')??''
