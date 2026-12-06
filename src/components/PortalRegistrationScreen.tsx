@@ -69,11 +69,12 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
       setApplicantFullName(user.fullName);
       setEmail(user.email);
       if (user.role === "parent") setRequestType("parent");
+      else if (user.role === "student") setRequestType("student");
     }
   }, [user?.id, user?.email, user?.fullName]);
 
   const isFamilyAccount = user?.role === "parent";
-  const canSubmit = !user || isFamilyAccount;
+  const canSubmit = !user || isFamilyAccount || user.unlinkedRegistration === true;
   const typeLabel = requestType === "student" ? "Student portal" : "Parent / guardian portal";
 
   async function resendVerification() {
@@ -233,15 +234,15 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
             {!message && (
               <form className="es-auth-form es-portal-register-form" onSubmit={submit}>
                 <div className="es-portal-type-switch" role="group" aria-label="Portal type">
-                  {!user && <button type="button" className={requestType === "student" ? "is-active" : ""}
+                  {(!user || user.unlinkedRegistration) && <button type="button" className={requestType === "student" ? "is-active" : ""}
                     onClick={() => { setRequestType("student"); if (!user) setApplicantFullName(studentFullName); }}>
                     <GraduationCap size={17} /> Student
                   </button>}
-                  {!user && <button type="button" className={requestType === "parent" ? "is-active" : ""}
+                  {(!user || user.unlinkedRegistration) && <button type="button" className={requestType === "parent" ? "is-active" : ""}
                     onClick={() => { setRequestType("parent"); if (!user && !applicantFullName.trim()) setApplicantFullName(""); }}>
                     <Users size={17} /> Parent / guardian
                   </button>}
-                  {user && <div className="es-portal-authenticated-type"><Users size={17}/> Parent / guardian access</div>}
+                  {user && !user.unlinkedRegistration && <div className="es-portal-authenticated-type"><Users size={17}/> Parent / guardian access</div>}
                 </div>
 
                 <Field label="College-issued invitation code" value={invitationCode} onChange={setInvitationCode}
