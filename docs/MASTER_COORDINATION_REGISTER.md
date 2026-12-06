@@ -441,3 +441,35 @@ Ahead/behind numbers come from GitHub compare against current main at this refre
 PR #113 advanced again during review. The current inspected head is now `70529817cad9ba62070f1306ab27bda061d7bb77`, **10 commits ahead / 0 behind** current main, with 27 changed files. The prior `916833...` snapshot in §13.1 is superseded. Current exact-head Actions runs are still queued: PR runs 47644605017 (family privacy), 47644605066 (dashboard preferences), 47644605113 (project build/release), plus push run 47644601084. The PR remains draft and mergeable.
 
 The deployed `portal-access` remains v10, JWT on. The latest PR #113 branch source remains different from the deployed v10 source in the `unlink_relationship` handler (live 32,490 chars; branch 33,583 chars in the inspected snapshot). This remains an explicit source/release blocker, not an assumed successful deployment. No production actions were taken.
+
+
+## 14. Coordinator implementation checkpoint — 2026-12-06 (fee retry fix and current CI)
+
+This section records the coordinator's latest implementation and CI inspection. It supersedes prior statements only where the specific PR SHA is newer.
+
+### 14.1 Generic fee-payment dialog correction on backend review branch
+
+- PR [#103](https://github.com/imtiazali-m/EduSphere-360/pull/103), branch `redesign/platform-backend`, current inspected head at this checkpoint: `f6d1d8511ec06f0396b7884959fa67276bfa537d`.
+- Fixed the earlier exact-head TypeScript failure in `src/components/RecordModule.tsx`: the legacy student-record fee dialog had called `recordFeePayment` without the now-required idempotency key.
+- The dialog now stores an institution/invoice-scoped UUID before submission, persists the exact request payload, reuses that same key on retry, restores/locks the original payload after an uncertain outcome, and fails closed when retry state cannot be verified.
+- After the payment RPC confirms the canonical `payment_id`, the dialog calls `issueFeeReceipt` for that canonical payment. A receipt error does not ask the user to record payment again; it tells the user to retry from the Receipt Register.
+- `scripts/test-finance.mjs` now asserts both payment entry points, persisted key/payload behavior, the generic dialog retry and formal receipt issuance.
+- On this exact PR #103 head, Dashboard display preferences run [47645633529](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645633529) and Workspace family privacy run [47645633540](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645633540) succeeded. Full source/build run [47645633536](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645633536) was still in progress at inspection. Push build [47645631665](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645631665) was still in progress.
+- The backend branch remains on an old base and compares as diverged from current main (67 ahead, 3 behind at the exact comparison); keep draft and synchronize after the branch owner freezes it.
+
+### 14.2 Portal verifier migration-source correction
+
+- PR [#113](https://github.com/imtiazali-m/EduSphere-360/pull/113), current inspected head: `9879d9d94303dd2fa082f0ee6e3ae7dd9f885287`, based on current main `6f5169ab57d1f27105a693cb6110c69274cd6dee`, 7 ahead / 0 behind, draft and reported mergeable.
+- The previous candidate failed project verifier assertions because the checks expected obsolete online-session migration filenames (`20261115070000_...` / `20261115080000_...`) while the branch source and live history contain `20261115075239_native_online_sessions_calling.sql` and `20261115080217_native_online_sessions_realtime_and_link_guards.sql`. Updated `scripts/verify-project.mjs` to assert the actual source paths; no migration was renamed or replayed.
+- Latest exact-head runs are still in progress at this checkpoint: PR #113 [family privacy 47645672677](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645672677), [display preferences 47645672679](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645672679), [project build 47645672748](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645672748); push [build 47645668486](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645668486), [family privacy 47645668542](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645668542) and [display 47645668488](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645668488) were also in progress.
+- This fixes a stale verifier path only. It does not prove online-call runtime behavior, role isolation, guardian portal lifecycle or production acceptance.
+
+### 14.3 Release constraints unchanged
+
+- The new fee idempotency migration `20261206120000_fee_payment_idempotency.sql` is review-branch code only. Live legacy payment RPCs still lack that request key; no production RPC or financial record was changed.
+- Live `portal-access` remains version 10 with JWT verification enabled; PR #113 source still requires source-diff review and must not be deployed as an assumed exact mirror.
+- The live migration ledger includes the guardian-correction migrations; never replay those versions.
+- No seven-role controlled API suite, backup/restore drill, complete live-domain signed-in browser smoke, public-CMS acceptance, attendance/exam/finance E2E, WCAG review, Core Web Vitals validation, or end-to-end provider delivery proof has been completed.
+- No merge, Cloudflare production deploy, Supabase migration, bucket setting change, or Edge Function replacement was performed in this checkpoint.
+
+**Release status remains NOT ACCEPTED.** Keep PRs draft until the latest exact-head CI turns green, branches are reconciled with current main, live/data acceptance is proven, and the recovery/release gates are signed off.
