@@ -116,7 +116,7 @@ async function exportFolder(bucketId, prefix, seenPrefixes) {
       offset,
       sortBy: { column: 'name', order: 'asc' },
     })
-    if (error) throw new Error('Could not list objects for configured Storage bucket ' + bucketId + ': ' + error.message)
+    if (error) throw new Error('Could not list objects for configured Storage bucket ' + bucketId + ' (Storage API error: ' + (error.statusCode || 'unknown') + ')')
     if (!Array.isArray(entries)) throw new Error('Invalid Storage listing for ' + bucketId + '/' + prefix)
 
     for (const entry of entries) {
@@ -134,7 +134,7 @@ async function exportFolder(bucketId, prefix, seenPrefixes) {
       await mkdir(path.dirname(destination), { recursive: true })
       const { data: blob, error: downloadError } = await client.storage.from(bucketId).download(objectName)
       if (downloadError || !blob) {
-        throw new Error('Could not download an object from configured Storage bucket ' + bucketId + ': ' + (downloadError?.message || 'empty response'))
+        throw new Error('Could not download an object from configured Storage bucket ' + bucketId + ' (Storage API error: ' + (downloadError?.statusCode || 'unknown') + ')')
       }
       const bytes = Buffer.from(await blob.arrayBuffer())
       await writeFile(destination, bytes, { flag: 'wx' })
