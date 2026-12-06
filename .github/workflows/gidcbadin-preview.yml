@@ -54,6 +54,7 @@ jobs:
           npm run test:ai-free-provider
           npm run test:finance
           npm run test:file-access
+          npm run test:portal-access
           npm run test:account-provisioning
 
       - name: Type-check application
