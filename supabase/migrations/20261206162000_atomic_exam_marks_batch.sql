@@ -14,6 +14,10 @@ declare
   v_exam public.exams%rowtype;
   v_item jsonb;
   v_student_id uuid;
+  v_student public.students%rowtype;
+  v_placement_count integer;
+  v_placement_class_id uuid;
+  v_has_placement_history boolean;
   v_marks numeric;
   v_absent boolean;
   v_remarks text;
@@ -105,15 +109,75 @@ begin
       raise exception 'An absent student must have zero marks.';
     end if;
 
-    if not exists (
-      select 1
-        from public.students as s
-       where s.id = v_student_id
-         and s.institution_id = p_institution_id
-         and s.class_name = v_exam.class_name
-    ) then
-      raise exception 'Student % does not belong to the examination institution and class.',
+    select s.*
+      into v_student
+      from public.students as s
+     where s.id = v_student_id
+       and s.institution_id = p_institution_id
+     for share;
+
+    if not found then
+      raise exception 'Student % does not belong to the examination institution.',
         v_student_id;
+    end if;
+
+    select pg_catalog.count(*)::integer
+      into v_placement_count
+      from public.student_placements as sp
+     where sp.institution_id = p_institution_id
+       and sp.student_id = v_student_id
+       and sp.effective_from <= v_exam.exam_date
+       and (sp.effective_to is null or sp.effective_to >= v_exam.exam_date);
+
+    if v_placement_count > 1 then
+      raise exception 'Student % has overlapping class placements on the examination date. Correct the placement history before saving marks.',
+        v_student_id;
+    elsif v_placement_count = 1 then
+      select sp.class_id
+        into v_placement_class_id
+        from public.student_placements as sp
+       where sp.institution_id = p_institution_id
+         and sp.student_id = v_student_id
+         and sp.effective_from <= v_exam.exam_date
+         and (sp.effective_to is null or sp.effective_to >= v_exam.exam_date)
+       order by sp.effective_from desc, sp.created_at desc
+       limit 1
+       for share;
+
+      if v_exam.class_id is not null then
+        if v_placement_class_id is distinct from v_exam.class_id then
+          raise exception 'Student % was assigned to a different class on the examination date.',
+            v_student_id;
+        end if;
+      elsif not exists (
+        select 1
+          from public.classes as c
+         where c.id = v_placement_class_id
+           and c.institution_id = p_institution_id
+           and c.name = v_exam.class_name
+      ) then
+        raise exception 'Student % was assigned to a different class on the examination date.',
+          v_student_id;
+      end if;
+    else
+      select exists (
+        select 1
+          from public.student_placements as sp
+         where sp.institution_id = p_institution_id
+           and sp.student_id = v_student_id
+      )
+      into v_has_placement_history;
+
+      if v_has_placement_history then
+        raise exception 'Student % has placement history but no class placement covering the examination date.',
+          v_student_id;
+      end if;
+
+      if v_student.status <> 'active'
+         or v_student.class_name is distinct from v_exam.class_name then
+        raise exception 'Student % has no verified class placement for this examination date.',
+          v_student_id;
+      end if;
     end if;
 
     if v_item ? 'remarks'
