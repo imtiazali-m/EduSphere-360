@@ -60,7 +60,7 @@ begin
     from public.exams as e
    where e.id = p_exam_id
      and e.institution_id = p_institution_id
-   for update;
+   for share;
 
   if not found then
     raise exception 'The selected examination is not available in this institution.';
