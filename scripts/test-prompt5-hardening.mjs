@@ -130,6 +130,23 @@ requireText(atomicExamMigration,/expected_updated_at/,'Atomic marks RPC must pre
 requireText(atomicExamMigration,/New marks cannot be added after the examination approval workflow has started/,'Atomic marks RPC must protect submitted exam workflows from late draft inserts.')
 requireText(atomicExamMigration,/revoke all on function public\.save_exam_marks_batch\(uuid,uuid,jsonb\) from public, anon/i,'Atomic marks RPC must not be executable by anonymous/public callers.')
 
+const onlineAssessmentMigration=read('supabase/migrations/20261206174500_atomic_online_assessment_creation.sql')
+const createAssessmentStart=assessments.indexOf('async function createAssessment(event:FormEvent)')
+const createAssessmentEnd=assessments.indexOf(' async function assessmentStatus',createAssessmentStart)
+const createAssessmentSource=assessments.slice(createAssessmentStart,createAssessmentEnd)
+requireText(createAssessmentSource,/supabase\.rpc\('create_online_assessment_with_questions'/,'Online assessments and question links must be created in one RPC transaction.')
+requireText(createAssessmentSource,/p_question_ids:selected\.map\(q=>q\.id\)/,'Online assessment creation must pass its exact question selection to the server.')
+if(/from\('online_assessments'\)\.insert|from\('online_assessment_questions'\)\.insert/.test(createAssessmentSource))throw new Error('Online assessment creation must not use a two-step insert that can leave partial records.')
+requireText(onlineAssessmentMigration,/security invoker/i,'Online assessment creation RPC must preserve caller RLS.')
+requireText(onlineAssessmentMigration,/can_teach_class\(p_institution_id,p_class_id\)/,'Teachers must be limited to classes assigned to them.')
+requireText(onlineAssessmentMigration,/q\.institution_id = p_institution_id/,'Online assessment questions must be scoped to the requesting institution.')
+requireText(onlineAssessmentMigration,/q\.status = 'published'/,'Only published questions may be selected for an online assessment.')
+requireText(onlineAssessmentMigration,/v_question\.institution_id is distinct from new\.institution_id/,'The question-link trigger must block cross-institution questions.')
+requireText(onlineAssessmentMigration,/v_question\.class_id <> v_assessment\.class_id/,'Question links must respect optional class scope.')
+requireText(onlineAssessmentMigration,/v_question\.subject_id <> v_assessment\.subject_id/,'Question links must respect optional subject scope.')
+requireText(onlineAssessmentMigration,/marks_override > v_question\.marks/,'Question mark overrides must not exceed the source question maximum.')
+requireText(onlineAssessmentMigration,/revoke all on function public\.create_online_assessment_with_questions[\s\S]*from public, anon/i,'Online assessment RPC must not be executable by anonymous/public callers.')
+
 const authorizationSearchPathMigration=read('supabase/migrations/20261206170000_harden_authorization_helper_search_paths.sql')
 for(const signature of [
   'public.can_teach_class(uuid, uuid)',
