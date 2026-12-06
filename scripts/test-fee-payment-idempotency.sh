@@ -155,3 +155,26 @@ END;
 $retirement_check$;
 SQL
 echo "PASS: phase-two migration retires both legacy RPCs while retaining authenticated access to the idempotent RPC."
+
+# Prove the documented rollback restores the prior authenticated grants only.
+psql -X -v ON_ERROR_STOP=1 -f supabase/rollback/rollback_20261206123000_restore_legacy_payment_rpc_grants.sql
+psql -X -v ON_ERROR_STOP=1 -qAt <<'SQL'
+DO $rollback_check$
+BEGIN
+  IF NOT has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Rollback failed to restore the legacy six-argument authenticated grant';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Rollback failed to restore the legacy seven-argument authenticated grant';
+  END IF;
+  IF has_function_privilege('anon', 'public.record_fee_payment(uuid,numeric,text,text,date,text)', 'EXECUTE')
+    OR has_function_privilege('anon', 'public.record_fee_payment(uuid,numeric,text,text,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Rollback must not restore anonymous payment execution';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.record_fee_payment_idempotent(uuid,uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Rollback must retain the new idempotent payment RPC';
+  END IF;
+END;
+$rollback_check$;
+SQL
+echo "PASS: Phase 2 rollback restored authenticated legacy RPC grants without restoring anon/PUBLIC access or removing the new idempotent RPC."
