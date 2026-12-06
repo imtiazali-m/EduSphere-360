@@ -98,7 +98,7 @@ requireText(assessments,/manualScore,setManualScore\]=useState\(''\)/,'Manual an
 requireText(assessments,/zero must be entered explicitly when appropriate/,'A zero manual mark must be explicitly entered by the marker.')
 requireText(assessments,/overlaps an existing grade band/,'Grade bands must not overlap and create ambiguous grading.')
 requireText(assessments,/combined institution-wide assessment weights cannot exceed 100%/,'Institution-wide assessment weights must not exceed 100%.')
-requireText(assessments,/valid start\/end times/,'Online tests must have an explicit valid start and end time before scheduling.')
+requireText(assessments,/startsAt<Date\.now\(\).*endsAt<=startsAt/,'Online tests must reject past starts and end times that are not after the start.')
 if(/grade_label:'A'|weight_percent:'60'|options:'Option A|pass_marks:'40'|maximum_marks:'10',pass_marks:'4'/.test(assessments))throw new Error('Examination forms must not seed example grade, weighting, answer or pass-mark values.')
 
 const qtiImport=assessments.slice(assessments.indexOf('async function qtiImport('),assessments.indexOf(' function qtiExport()'))
