@@ -18,6 +18,7 @@ import {
 } from '../lib/feePaymentAttempts'
 import { supabase } from '../lib/supabase'
 import { userFacingError } from '../lib/userErrors'
+import { clearPendingFeePaymentAttempt, readPendingFeePaymentAttempt, sameFeePaymentAttemptPayload, savePendingFeePaymentAttempt } from '../lib/feePaymentAttempts'
 import { downloadCsv } from '../lib/csv'
 import { exportDocx, exportXlsx, printOfficeReport, type OfficeColumn } from '../lib/officeExport'
 import { netInvoiceAmount, outstandingInvoiceBalance } from '../lib/finance'
@@ -446,79 +447,62 @@ function hasPendingFeePaymentAttempt(institutionId: string | undefined, invoiceI
 function FeePaymentDialog({ invoice, onClose, onSaved }: {
   invoice: RecordRow
   onClose: () => void
-  onSaved: (receiptNo: string, warning?: string) => void
+  onSaved: (receiptNo: string) => void
 }) {
   const { mode, user } = useAuth()
   useModalControls(onClose)
   const balance = outstandingInvoiceBalance(invoice)
-  const institutionId = user?.institutionId
+  const institutionId = user?.institutionId ?? ''
   const [amount, setAmount] = useState(balance.toFixed(2))
   const [method, setMethod] = useState('cash')
   const [paymentDate, setPaymentDate] = useState(localDateValue())
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
+  const [idempotencyKey, setIdempotencyKey] = useState('')
+  const [attemptLocked, setAttemptLocked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [attempt, setAttempt] = useState<PendingFeePaymentAttempt | null>(null)
-  const [attemptLocked, setAttemptLocked] = useState(false)
-  const [attemptBlocked, setAttemptBlocked] = useState(false)
-  const [attemptReady, setAttemptReady] = useState(false)
 
   useEffect(() => {
-    let active = true
-    setAttemptReady(false)
-    setAttemptBlocked(false)
-    setError('')
     if (!institutionId) {
-      setAttempt(null)
-      setAttemptLocked(true)
-      setAttemptBlocked(true)
       setError('Your institution session is incomplete. Sign in again before recording a payment.')
-      setAttemptReady(true)
-      return () => { active = false }
+      return
     }
     try {
-      let pending = readPendingFeePaymentAttempt(institutionId, invoice.id)
-      if (!pending) {
-        pending = { idempotencyKey: crypto.randomUUID(), payload: null }
-        savePendingFeePaymentAttempt(institutionId, invoice.id, pending)
+      const existing = readPendingFeePaymentAttempt(institutionId, invoice.id)
+      if (existing) {
+        setIdempotencyKey(existing.idempotencyKey)
+        if (existing.payload) {
+          setAmount(String(existing.payload.amount))
+          setMethod(existing.payload.paymentMethod)
+          setPaymentDate(existing.payload.paymentDate)
+          setReference(existing.payload.paymentReference ?? '')
+          setNotes(existing.payload.notes ?? '')
+          setAttemptLocked(true)
+          setError('A previous payment attempt has not been confirmed. Retry these exact details; do not create a second payment.')
+        }
+        return
       }
-      if (!active) return () => { active = false }
-      setAttempt(pending)
-      setAttemptLocked(Boolean(pending.payload))
-      if (pending.payload) {
-        setAmount(String(pending.payload.amount))
-        setMethod(pending.payload.paymentMethod)
-        setPaymentDate(pending.payload.paymentDate)
-        setReference(pending.payload.paymentReference ?? '')
-        setNotes(pending.payload.notes ?? '')
-      } else {
-        setAmount(balance.toFixed(2))
-        setMethod('cash')
-        setPaymentDate(localDateValue())
-        setReference('')
-        setNotes('')
-      }
+      const key = crypto.randomUUID()
+      savePendingFeePaymentAttempt(institutionId, invoice.id, { idempotencyKey: key, payload: null })
+      setIdempotencyKey(key)
     } catch (loadError) {
-      if (active) {
-        setAttempt(null)
-        setAttemptLocked(true)
-        setAttemptBlocked(true)
-        setError(userFacingError(loadError, 'A saved payment retry cannot be read. Do not create a new payment until the original attempt is reconciled.'))
-      }
-    } finally {
-      if (active) setAttemptReady(true)
+      setError(userFacingError(loadError, 'A safe payment retry token could not be saved. No payment was submitted.'))
     }
-    return () => { active = false }
-  }, [institutionId, invoice.id, balance])
+  }, [institutionId, invoice.id])
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!institutionId || !attemptReady || attemptBlocked || !attempt) {
-      setError('A safe payment retry record is not ready. No payment was submitted.')
+    if (!user || !institutionId || !idempotencyKey) {
+      setError('A saved payment request identifier is required. Close and reopen the payment form after checking your institution session.')
       return
     }
     const entered = Number(amount)
+    if (!Number.isFinite(entered) || entered <= 0 || Math.round(entered * 100) !== entered * 100) {
+      setError('Enter a positive payment amount with no more than two decimal places.')
+      return
+    }
+
     const payload = {
       invoiceId: invoice.id,
       amount: entered,
@@ -527,90 +511,46 @@ function FeePaymentDialog({ invoice, onClose, onSaved }: {
       paymentDate,
       notes: notes.trim() || null,
     }
-    let currentAttempt: PendingFeePaymentAttempt
+    let attempt
     try {
-      const saved = readPendingFeePaymentAttempt(institutionId, invoice.id)
-      if (!saved || saved.idempotencyKey !== attempt.idempotencyKey) {
-        throw new Error('The saved payment attempt changed while this dialog was open. Close and reopen the invoice before retrying.')
+      attempt = readPendingFeePaymentAttempt(institutionId, invoice.id)
+      if (!attempt || attempt.idempotencyKey !== idempotencyKey) {
+        throw new Error('The saved payment request key is missing or changed. No payment was submitted.')
       }
-      currentAttempt = saved
-      if (saved.payload) {
-        if (!sameFeePaymentAttemptPayload(saved.payload, payload)) {
-          setAmount(String(saved.payload.amount))
-          setMethod(saved.payload.paymentMethod)
-          setPaymentDate(saved.payload.paymentDate)
-          setReference(saved.payload.paymentReference ?? '')
-          setNotes(saved.payload.notes ?? '')
+      if (attempt.payload) {
+        if (!sameFeePaymentAttemptPayload(attempt.payload, payload)) {
           setAttemptLocked(true)
-          setError('A previous request may have reached the server. The original payment details were restored; retry those exact details to prevent a duplicate.')
-          return
+          setAmount(String(attempt.payload.amount))
+          setMethod(attempt.payload.paymentMethod)
+          setPaymentDate(attempt.payload.paymentDate)
+          setReference(attempt.payload.paymentReference ?? '')
+          setNotes(attempt.payload.notes ?? '')
+          throw new Error('A previous request is still pending. The original details have been restored; retry those exact details to avoid a duplicate.')
         }
       } else {
-        if (!Number.isFinite(entered) || entered <= 0 || entered > balance || Math.round(entered * 100) !== entered * 100) {
-          setError(`Enter a valid positive amount to two decimal places and no more than ${balance.toFixed(2)}.`)
-          return
+        if (entered > balance) {
+          throw new Error('The payment cannot exceed the current outstanding invoice balance.')
         }
-        currentAttempt = { idempotencyKey: saved.idempotencyKey, payload }
-        // Persist the exact request before making any network call.
-        savePendingFeePaymentAttempt(institutionId, invoice.id, currentAttempt)
-        setAttempt(currentAttempt)
+        savePendingFeePaymentAttempt(institutionId, invoice.id, { idempotencyKey, payload })
+        setAttemptLocked(true)
       }
     } catch (storageError) {
-      setAttemptBlocked(true)
-      setAttemptLocked(true)
-      setError(userFacingError(storageError, 'The original payment attempt cannot be verified. No payment was submitted.'))
+      setError(userFacingError(storageError, 'The original payment attempt could not be verified. No payment was submitted.'))
       return
     }
 
     setBusy(true)
     setError('')
-    setAttemptLocked(true)
     try {
-      const result = await recordFeePayment(mode, user!, {
+      const result = await recordFeePayment(mode, user, {
         ...payload,
-        idempotencyKey: currentAttempt.idempotencyKey,
+        idempotencyKey,
       })
-      const markerCleared = clearPendingFeePaymentAttempt(institutionId, invoice.id)
-      let receiptNo = String(result.receipt_no ?? '')
-      let warning = ''
-      try {
-        const issued = await issueFeeReceipt(mode, user!, { paymentId: result.payment_id, templateKey: 'default' })
-        receiptNo = issued.receipt_number
-      } catch (receiptError) {
-        warning = 'Payment was recorded (' + String(result.receipt_no ?? '') + '), but its formal receipt could not be issued: ' + userFacingError(receiptError, 'Receipt service unavailable') + '. Open Receipt Register to retry.'
-      }
-      if (!markerCleared) {
-        warning = 'Payment was recorded (' + String(result.receipt_no ?? '') + '). The local retry marker could not be cleared; any repeat is still safe and will return the original payment.'
-      }
-      onSaved(receiptNo, warning || undefined)
+      clearPendingFeePaymentAttempt(institutionId, invoice.id)
+      onSaved(String(result.receipt_no ?? ''))
     } catch (saveError) {
-      const code = saveError && typeof saveError === 'object' && 'code' in saveError
-        ? String((saveError as { code?: unknown }).code ?? '')
-        : ''
-      const message = saveError && typeof saveError === 'object' && 'message' in saveError
-        ? String((saveError as { message?: unknown }).message ?? '')
-        : ''
-      const conflictingKey = message.toLowerCase().includes('already linked to different payment details')
-      const definitiveRejection = (/^[0-9A-Z]{5}$/.test(code) || /^PGRST\d+$/.test(code))
-        && !code.startsWith('08') && code !== '40003' && !code.startsWith('57') && !conflictingKey
-      if (definitiveRejection) {
-        try {
-          const cleared = clearPendingFeePaymentAttempt(institutionId, invoice.id)
-          if (cleared) {
-            const next = { idempotencyKey: crypto.randomUUID(), payload: null }
-            savePendingFeePaymentAttempt(institutionId, invoice.id, next)
-            setAttempt(next)
-            setAttemptLocked(false)
-          }
-        } catch {
-          setAttemptBlocked(true)
-          setAttemptLocked(true)
-        }
-      } else {
-        // Network, timeout and unknown outcomes keep the same key and payload.
-        setAttemptLocked(true)
-      }
-      setError(userFacingError(saveError, 'Payment result is not confirmed. Retry with the same saved details; do not create another payment.'))
+      setAttemptLocked(true)
+      setError(userFacingError(saveError, 'The payment result is not confirmed. Retry the same saved payment details; do not create a new payment until the ledger has been checked.'))
     } finally {
       setBusy(false)
     }
@@ -618,22 +558,21 @@ function FeePaymentDialog({ invoice, onClose, onSaved }: {
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
     <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="fee-payment-title">
-      <div className="modal-heading"><div><div className="eyebrow">FEE COLLECTION</div><h2 id="fee-payment-title">Record a payment</h2><p>{String(invoice.invoice_no ?? 'Invoice')} · {String(invoice.student_name ?? 'Student')}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Close" disabled={busy}><X size={19}/></button></div>
+      <div className="modal-heading"><div><div className="eyebrow">FEE COLLECTION</div><h2 id="fee-payment-title">Record a payment</h2><p>{String(invoice.invoice_no ?? 'Invoice')} · {String(invoice.student_name ?? 'Student')}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Close" disabled={busy}> <X size={19}/></button></div>
       <div className="student-stat-card" style={{ marginBottom: 16 }}><span className="student-stat-label">Outstanding balance</span><strong>PKR {balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
-      {attemptLocked && <p className="fin-note">A previous request may have reached the server. Retry with these exact details; the system will return the original payment rather than create another.</p>}
+      {attemptLocked && <p role="status" style={{ color: 'var(--warning, #8a5a00)', fontSize: 13 }}>This is a saved retry. Payment details are locked so the original request is not changed.</p>}
       <form className="modal-form" onSubmit={event => void submit(event)}>
-        <label className="field-label">Payment amount (PKR)<input className="input-control" type="number" min="0.01" max={attemptLocked ? undefined : balance} step="0.01" required disabled={busy || attemptLocked || attemptBlocked} value={amount} onChange={event => setAmount(event.target.value)}/></label>
-        <label className="field-label">Payment method<select className="input-control" disabled={busy || attemptLocked || attemptBlocked} value={method} onChange={event => setMethod(event.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="online">Online</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
-        <label className="field-label">Payment date<input className="input-control" type="date" required max={localDateValue()} disabled={busy || attemptLocked || attemptBlocked} value={paymentDate} onChange={event => setPaymentDate(event.target.value)}/></label>
-        <label className="field-label">Reference / transaction ID<input className="input-control" value={reference} onChange={event => setReference(event.target.value)} maxLength={120} disabled={busy || attemptLocked || attemptBlocked}/></label>
-        <label className="field-label">Notes<textarea className="input-control textarea-control" value={notes} onChange={event => setNotes(event.target.value)} maxLength={1000} disabled={busy || attemptLocked || attemptBlocked}/></label>
+        <label className="field-label">Payment amount (PKR)<input className="input-control" type="number" min="0.01" max={balance} step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} disabled={attemptLocked || busy}/></label>
+        <label className="field-label">Payment method<select className="input-control" value={method} onChange={event => setMethod(event.target.value)} disabled={attemptLocked || busy}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="online">Online</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
+        <label className="field-label">Payment date<input className="input-control" type="date" required max={localDateValue()} value={paymentDate} onChange={event => setPaymentDate(event.target.value)} disabled={attemptLocked || busy}/></label>
+        <label className="field-label">Reference / transaction ID<input className="input-control" value={reference} onChange={event => setReference(event.target.value)} maxLength={120} disabled={attemptLocked || busy}/></label>
+        <label className="field-label">Notes<textarea className="input-control textarea-control" value={notes} onChange={event => setNotes(event.target.value)} maxLength={1000} disabled={attemptLocked || busy}/></label>
         {error && <p role="alert" style={{ color: 'var(--danger, #b42318)', fontSize: 13 }}>{error}</p>}
-        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-primary" disabled={busy || !attemptReady || attemptBlocked || !attempt}>{busy ? 'Recording…' : attemptLocked ? 'Retry same payment' : 'Record payment'}</button></div>
+        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-primary" disabled={busy || !idempotencyKey}>{busy ? 'Recording…' : attemptLocked ? 'Retry same payment' : 'Record payment'}</button></div>
       </form>
     </section>
   </div>
 }
-
 function FeePaymentHistoryDialog({ invoice, onClose }: { invoice: RecordRow; onClose: () => void }) {
   const { mode, user } = useAuth()
   useModalControls(onClose)
