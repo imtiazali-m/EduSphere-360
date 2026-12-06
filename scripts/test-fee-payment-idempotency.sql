@@ -44,6 +44,9 @@ CREATE TABLE public.fee_invoices (
   status text NOT NULL DEFAULT 'unpaid'
     CHECK (status IN ('unpaid','partial','paid','overdue')),
   updated_at timestamptz NOT NULL DEFAULT now(),
+  balance numeric GENERATED ALWAYS AS (
+    ((coalesce(amount,0) + coalesce(fine_amount,0)) - coalesce(discount_amount,0)) - coalesce(paid_amount,0)
+  ) STORED,
   CONSTRAINT fee_invoices_check CHECK (paid_amount <= amount)
 );
 CREATE TABLE public.fee_payments (
