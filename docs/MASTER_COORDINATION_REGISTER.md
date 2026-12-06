@@ -488,3 +488,15 @@ This section records the coordinator's latest implementation and CI inspection. 
 - PR #103 advanced again after its green `f6d1d85...` checkpoint. Current inspected head is now `d019c76dafc1af4aa8607a6d6233681adf98e8b2`; it is 69 ahead / 3 behind current main (diverged). New exact-head workflows are queued: push [47645867071](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645867071), PR [47645868731](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645868731), [47645868736](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645868736), [47645868742](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645868742). The green `f6d1d85...` checks are not evidence for the new head.
 - A coordinator comment asks the backend branch owner to freeze the head until exact-head checks complete. PR remains draft.
 - No merge/deploy/migration action was performed. Fee payment idempotency remains un-applied; portal-access v10 remains unchanged.
+
+
+## 15. Prompt-5 acceptance fix — placement identity typing — 2026-12-06
+
+- [PR #110](https://github.com/imtiazali-m/EduSphere-360/pull/110), branch `feature/gidc-prompt5-hardening-20261204`, head at this checkpoint: `2786f2051b9336c735f77175ec1e7628d5cda5b7`.
+- Exact defect found from CI logs: `AssessmentWorkspace.tsx` selected `student_id,class_id,effective_from,effective_to,status` from `student_placements` but its typed `Row[]` state requires an `id`. TypeScript rejected the fallback/union row shape and both dashboard/display and privacy/build checks failed during the production TypeScript build.
+- Corrected the database select to include `id` and added an assertion to `scripts/verify-project.mjs` that requires the typed row identity in the placement query. No database schema or data was changed.
+- Current exact-head CI is still running/queued: push [47646293954](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646293954), [47646293901](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646293901), [47646293863](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646293863); PR [47646299170](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646299170), [47646299189](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646299189), [47646299169](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646299169).
+- PR #110 remains draft and branch comparison is 87 ahead / 2 behind current main (diverged). Synchronization and overlapping Dashboard/navigation/workflow review remain required.
+- The college's Late attendance-marking rule remains unconfirmed. Preserve historical attendance/device evidence; do not merge a policy interpretation until the college owner confirms it.
+
+**No production migration, record mutation, merge or deployment occurred.**
