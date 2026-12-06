@@ -58,6 +58,17 @@ Files:
 
 The browser stores only the payment attempt UUID and the form fields required to replay that attempt; it does not store credentials or access tokens. The request key is browser-local: clearing site data or changing devices/browsers removes the key. In that situation, staff must inspect and reconcile the invoice payment/receipt history before creating a new collection attempt; the system cannot safely infer whether a user-entered cash or bank payment on another device is the same real-world transfer.
 
+### Invoice balance constraint alignment discovered during implementation
+
+The live invoice table uses a generated balance formula of `amount + fine_amount - discount_amount - paid_amount`, and existing finance UI/payment/discount logic calculates the collectible total using the same adjusted formula. However, the table also had a separate check constraint `paid_amount <= amount`, which could reject a legitimate fully paid invoice where a fine makes the adjusted total greater than the base amount.
+
+Phase 1 now includes a guarded preflight:
+- It requires the live constraint definition to match the audited old rule exactly: `CHECK ((paid_amount <= amount))`
+- It counts any existing invoice whose `paid_amount` would exceed `greatest(amount + fine_amount - discount_amount, 0)` and aborts if any are found
+- Only when the preflight passes does it replace the old check with `fee_invoices_paid_amount_adjusted_total_check`, aligned to the generated balance formula
+
+The current live sample had no nonzero fines/discounts and no rows exceeding their adjusted balance. The migration does not update invoice data. Disposable PostgreSQL regression now creates an invoice with amount 1,000, fine 150 and discount 50, records the adjusted 1,100 total, then retries the same request after the invoice reaches zero balance and checks that the exact payment ID and receipt are returned again. This newest test is pending CI; it is not production acceptance.
+
 ## Scope and limitations
 
 The request UUID guarantees idempotency for retries of the same persisted payment attempt. It does not by itself detect a second, independently-created attempt on another device for the same real-world bank transfer or cash collection. External provider reference uniqueness is intentionally not added until reference normalization and uniqueness semantics are approved for each provider; a vague free-text reference must not be turned into a dangerous global constraint.
@@ -76,6 +87,7 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] Nullable idempotency column and unique institution-scoped index implemented in the PR migration.
 - [x] New idempotent database RPC implemented with invoice lock, canonical retry lookup, immutable payload comparison and concurrent unique-key fallback.
 - [x] Phase 1 retains legacy RPC execution for backwards compatibility.
+- [x] Phase 1 has an exact-definition preflight for the legacy invoice paid-total constraint and replaces it with the adjusted total rule only when existing rows are valid.
 - [x] Phase 2 retires both legacy RPCs after frontend verification.
 - [x] Rollback SQL restores authenticated-only grants to the legacy RPCs and preserves the new idempotent RPC.
 - [x] Frontend sends a stable key and persists exact attempt details before submitting.
@@ -93,7 +105,8 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] Cross-invoice concurrent use of one institution-scoped key was guarded by the unique index; only one payment persisted and the conflicting payload was rejected.
 - [x] Two legitimate, different-key partial payments updated the invoice and created one allocation/audit event per payment.
 - [x] Historical payment row remained unchanged; owner collection allowed; student and anon denied; legacy unkeyed functions revoked in the disposable test.
-- [ ] Additional simultaneous same-invoice/same-key/same-payload test (both callers must receive the same canonical payment ID) is added on the latest commit and is awaiting CI run #4760.
+- [x] Simultaneous same-invoice/same-key/same-payload test has passed on the earlier staged migration revision (run #4811); the same scenario is retained in the current fixture.
+- [ ] Fine/discount adjusted invoice settlement and full-balance retry test on the current migration revision is awaiting CI run #5033.
 - [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
 - [ ] Backup and restore verified before a production migration.
 - [ ] Production migration and frontend release executed together.
