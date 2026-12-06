@@ -191,7 +191,7 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
       norm(student.guardian_name) !== norm(guardianName) ||
       String(student.date_of_birth ?? "").slice(0, 10) !== dob ||
       !["approved", "enrolled"].includes(student.application_status) ||
-      student.status === "inactive" ||
+      !["active", "graduated"].includes(student.status) ||
       (student.status === "graduated" && !settings.allow_graduated_student_accounts) ||
       (requestType === "student" && student.user_id && student.user_id !== user.id) ||
       (requestType === "student" && norm(applicantName) !== norm(student.full_name)) ||
@@ -482,7 +482,7 @@ Deno.serve(async (request: Request) => {
         .eq("id", studentId).eq("institution_id", institutionId).maybeSingle();
       if (error) throw error;
       if (!student || !["approved","enrolled"].includes(student.application_status) ||
-          student.status === "inactive" ||
+          !["active", "graduated"].includes(student.status) ||
           (student.status === "graduated" && !settings.allow_graduated_student_accounts) ||
           (requestType === "student" && student.user_id)) {
         return reply(request, { error: "This student record is not eligible for a new portal invitation." }, 409);
