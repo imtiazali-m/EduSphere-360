@@ -44,7 +44,7 @@ CREATE TABLE public.fee_invoices (
   status text NOT NULL DEFAULT 'unpaid'
     CHECK (status IN ('unpaid','partial','paid','overdue')),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (paid_amount <= amount)
+  CONSTRAINT fee_invoices_check CHECK (paid_amount <= amount)
 );
 CREATE TABLE public.fee_payments (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -141,11 +141,14 @@ INSERT INTO public.test_memberships (institution_id, user_id, role) VALUES
   ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'owner'),
   ('10000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', 'student');
 
-INSERT INTO public.fee_invoices (id, institution_id, amount, paid_amount, due_date, status) VALUES
-  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 1000, 0, current_date + 30, 'unpaid'),
-  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid'),
-  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid'),
-  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid');
+INSERT INTO public.fee_invoices (
+  id, institution_id, amount, fine_amount, discount_amount, paid_amount, due_date, status
+) VALUES
+  ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 1000, 0, 0, 0, current_date + 30, 'unpaid'),
+  ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 2000, 0, 0, 0, current_date + 30, 'unpaid'),
+  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 2000, 0, 0, 0, current_date + 30, 'unpaid'),
+  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 2000, 0, 0, 0, current_date + 30, 'unpaid'),
+  ('20000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000001', 1000, 150, 50, 0, current_date + 30, 'unpaid');
 
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', false);
 SET ROLE authenticated;
@@ -212,10 +215,33 @@ BEGIN
 END;
 $partial_payment_test$;
 
+DO $adjusted_total_test$
+DECLARE v_result record;
+BEGIN
+  SELECT * INTO v_result
+  FROM public.record_fee_payment_idempotent(
+    '40000000-0000-4000-8000-000000000006',
+    '20000000-0000-4000-8000-000000000005',
+    1100, 'cash', 'FINE-INVOICE-TEST', current_date, 'pay adjusted invoice total'
+  );
+  IF v_result.paid_amount <> 1100 OR v_result.balance <> 0 OR v_result.invoice_status <> 'paid' THEN
+    RAISE EXCEPTION 'Fine/discount adjusted invoice did not settle at its true total: paid %, balance %, status %',
+      v_result.paid_amount,v_result.balance,v_result.invoice_status;
+  END IF;
+END;
+$adjusted_total_test$;
+
 RESET ROLE;
 
 DO $integrity_test$
 BEGIN
+  IF (SELECT paid_amount FROM public.fee_invoices WHERE id = '20000000-0000-4000-8000-000000000005') <> 1100
+     OR (SELECT balance FROM public.fee_invoices WHERE id = '20000000-0000-4000-8000-000000000005') <> 0 THEN
+    RAISE EXCEPTION 'Fine/discount adjusted invoice should settle at 1100 with zero balance';
+  END IF;
+  IF (SELECT count(*) FROM public.fee_payments WHERE invoice_id = '20000000-0000-4000-8000-000000000005') <> 1 THEN
+    RAISE EXCEPTION 'Fine/discount invoice should have one canonical payment';
+  END IF;
   IF (SELECT count(*) FROM public.fee_payments WHERE invoice_id = '20000000-0000-4000-8000-000000000001') <> 2 THEN
     RAISE EXCEPTION 'Expected exactly two distinct legitimate payments for the invoice';
   END IF;
