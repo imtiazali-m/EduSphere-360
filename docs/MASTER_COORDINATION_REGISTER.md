@@ -584,3 +584,17 @@ Current main remains `6f5169ab57d1f27105a693cb6110c69274cd6dee`. No branch in th
 - Prompt-5 PR #110 head `a1e24f653c1b0dfa9f3cdaa4c1a65d62d45f99ec`: fresh push build and display check are in progress; privacy check queued. Branch remains 94 ahead / 2 behind current main. The corrected placement pagination test is included on this head.
 - Backend PR #103 head `9da46e4d0d1e35bdc0fa5a23941554575a904b48`: exact-head push and PR checks remain queued. Fee payment idempotency and generic record-dialog retry/receipt source changes are committed but not production-applied.
 - All implementation PRs remain drafts; no release deployment, migration or production data edit occurred.
+
+
+## 20. Fee-payment Phase 2 release-order safeguard — 2026-12-06
+
+- Backend PR #103 current exact implementation head at this checkpoint: `4934b6009c3d615e544cf7c8184d37c2a1deae5a`.
+- Confirmed release-order hazard: if the SQL that revokes the two legacy `record_fee_payment` overloads remained under `supabase/migrations/`, a routine Supabase migration push could apply it immediately after Phase 1, before the new frontend was deployed or old clients had expired.
+- Corrected by moving the Phase 2 contract SQL to `supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql` and deleting it from `supabase/migrations/`. Read-back confirmed the old automatic-migration path returns 404 and the proposed file exists.
+- Phase 1 remains timestamped under `supabase/migrations/20261206120000_fee_payment_idempotency.sql`; it adds the idempotency key/index/new RPC but deliberately keeps legacy authenticated RPC grants for backwards compatibility.
+- Updated `scripts/test-fee-payment-idempotency.sh` to apply Phase 2 explicitly from `supabase/proposed/` on its disposable PostgreSQL 17 test service, then verify legacy RPC retirement and test the rollback grants. It does not modify the live Supabase project.
+- Updated `scripts/test-finance.mjs` with a guard that requires the retirement SQL to exist under `supabase/proposed/` and asserts it is absent from `supabase/migrations/`.
+- Updated the remediation runbook, migration README, proposed README and PR #103 description to make rollout order explicit: Phase 1 → release/verify both updated frontend payment writers → wait out old sessions and reconcile payment/receipt ledger → separate approved manual Phase 2. Phase 2 must not be copied into migrations or included in a routine `supabase db push`.
+- Exact-head CI is queued for backend head `4934b600...`: push [47647490400](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647490400); PR privacy [47647497728](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647497728), display [47647497770](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647497770), full build [47647497724](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647497724).
+
+**No production SQL, grants, RPC definitions, payments, receipts or other financial records were modified.** Phase 1 and Phase 2 remain review-only.
