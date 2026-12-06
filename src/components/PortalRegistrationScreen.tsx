@@ -433,6 +433,7 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
     setBusy(true);
     setError("");
     setUploadMessage("");
+    let uploadedPath: string | null = null;
     try {
       const ext = file.type === "application/pdf" ? "pdf" : file.type === "image/png" ? "png" : "jpg";
       const name = crypto.randomUUID() + "." + ext;
@@ -440,13 +441,22 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
       const { error: storageError } = await supabase.storage.from("portal-registration-private")
         .upload(path, file, { contentType: file.type, upsert: false });
       if (storageError) throw storageError;
+      uploadedPath = path;
       const { data, error: registerError } = await supabase.functions.invoke("portal-access", {
         body: { action: "register_document", requestId, fileName: name, documentType: documentTypes[requestId] || "Supporting document" },
       });
       if (registerError || data?.success !== true) throw registerError ?? new Error("Document metadata could not be saved.");
+      uploadedPath = null;
       setUploadMessage("Your document has been uploaded privately.");
       await load();
     } catch {
+      if (uploadedPath) {
+        try {
+          await supabase.storage.from("portal-registration-private").remove([uploadedPath]);
+        } catch {
+          // Keep the original upload error visible even if best-effort cleanup fails.
+        }
+      }
       setError("The document could not be uploaded. Check the file type and size, then retry.");
     } finally { setBusy(false); }
   }
