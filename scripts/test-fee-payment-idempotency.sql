@@ -94,7 +94,8 @@ INSERT INTO public.test_memberships (institution_id, user_id, role) VALUES
 INSERT INTO public.fee_invoices (id, institution_id, amount, paid_amount, due_date, status) VALUES
   ('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', 1000, 0, current_date + 30, 'unpaid'),
   ('20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid'),
-  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid');
+  ('20000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid'),
+  ('20000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000001', 2000, 0, current_date + 30, 'unpaid');
 
 SELECT set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000001', false);
 SET ROLE authenticated;
@@ -224,7 +225,8 @@ AS $$
 BEGIN
   IF NEW.invoice_id IN (
     '20000000-0000-4000-8000-000000000002'::uuid,
-    '20000000-0000-4000-8000-000000000003'::uuid
+    '20000000-0000-4000-8000-000000000003'::uuid,
+    '20000000-0000-4000-8000-000000000004'::uuid
   ) THEN
     PERFORM pg_sleep(2);
   END IF;
