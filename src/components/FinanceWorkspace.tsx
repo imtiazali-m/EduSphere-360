@@ -470,7 +470,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
       const code=err&&typeof err==='object'&&'code' in err?String((err as {code?:unknown}).code??''):''
       const message=err&&typeof err==='object'&&'message' in err?String((err as {message?:unknown}).message??''):''
       const conflictingKey=message.toLowerCase().includes('already linked to different payment details')
-      const definitiveRejection=(/^[0-9A-Z]{5}$/.test(code)||/^PGRST\d+$/.test(code))&&!code.startsWith('08')&&code!=='40003'&&!code.startsWith('57')&&!conflictingKey
+      const definitiveRejection=(/^[0-9A-Z]{5}$/.test(code))&&!code.startsWith('08')&&code!=='40003'&&!code.startsWith('57')&&!conflictingKey
       if(definitiveRejection){
         const cleared=clearPendingFeePaymentAttempt(institutionId,selectedInvoice.id)
         if(cleared){
