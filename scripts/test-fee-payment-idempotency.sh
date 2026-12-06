@@ -28,6 +28,7 @@ CREATE TABLE public.fee_invoices (
   paid_amount numeric(12,2) NOT NULL DEFAULT 0,
   CONSTRAINT fee_invoices_check CHECK (paid_amount <= amount)
 );
+CREATE TABLE public.fee_payments (id uuid PRIMARY KEY, institution_id uuid NOT NULL);
 -- Old check passes (950 <= 1000), but adjusted total is only 900.
 INSERT INTO public.fee_invoices (id,amount,fine_amount,discount_amount,paid_amount)
 VALUES ('90000000-0000-4000-8000-000000000001',1000,0,100,950);
