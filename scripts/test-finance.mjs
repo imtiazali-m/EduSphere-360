@@ -82,6 +82,12 @@ console.log('PASS  payment retry storage is scoped by institution and invoice')
 assert.equal(clearPendingFeePaymentAttempt(institutionId, invoiceId), true)
 assert.equal(readPendingFeePaymentAttempt(institutionId, invoiceId), null)
 console.log('PASS  confirmed payment attempt can be cleared')
+const corruptKey = `gidc360:fee-payment-attempt:v1:${institutionId}:${invoiceId}`
+localValues.set(corruptKey, '{invalid-json')
+assert.throws(() => readPendingFeePaymentAttempt(institutionId, invoiceId), /Do not create a new payment/)
+assert.equal(localValues.has(corruptKey), true)
+console.log('PASS  damaged retry state fails closed and is not silently deleted')
+localValues.delete(corruptKey)
 
 const paymentMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261206120000_fee_payment_idempotency.sql'), 'utf8')
 assert.match(paymentMigration, /add column if not exists idempotency_key uuid/i)
