@@ -13,6 +13,43 @@ OUT_B="${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.out"
 ERR_A="${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.err"
 ERR_B="${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.err"
 
+# Prove Phase 1 refuses to relax the invoice constraint when an existing
+# row is already above its adjusted total. This is an isolated second database.
+PREFLIGHT_DB='gidc_payment_preflight_bad'
+PREFLIGHT_OUT="${RUNNER_TEMP:-/tmp}/gidc-payment-preflight.out"
+PREFLIGHT_ERR="${RUNNER_TEMP:-/tmp}/gidc-payment-preflight.err"
+createdb "$PREFLIGHT_DB"
+psql -X -v ON_ERROR_STOP=1 -d "$PREFLIGHT_DB" <<'SQL'
+CREATE TABLE public.fee_invoices (
+  id uuid PRIMARY KEY,
+  amount numeric(12,2) NOT NULL,
+  fine_amount numeric(12,2) NOT NULL DEFAULT 0,
+  discount_amount numeric(12,2) NOT NULL DEFAULT 0,
+  paid_amount numeric(12,2) NOT NULL DEFAULT 0,
+  CONSTRAINT fee_invoices_check CHECK (paid_amount <= amount)
+);
+-- Old check passes (950 <= 1000), but adjusted total is only 900.
+INSERT INTO public.fee_invoices (id,amount,fine_amount,discount_amount,paid_amount)
+VALUES ('90000000-0000-4000-8000-000000000001',1000,0,100,950);
+SQL
+if psql -X -v ON_ERROR_STOP=1 -d "$PREFLIGHT_DB" -f supabase/migrations/20261206120000_fee_payment_idempotency.sql >"$PREFLIGHT_OUT" 2>"$PREFLIGHT_ERR"; then
+  echo "ERROR: Phase 1 migration accepted an existing invoice above its adjusted total."
+  dropdb "$PREFLIGHT_DB"
+  exit 1
+fi
+if ! grep -qi "existing invoice rows exceed their adjusted total" "$PREFLIGHT_ERR"; then
+  echo "ERROR: Phase 1 aborted for an unexpected reason instead of the adjusted-total preflight."
+  cat "$PREFLIGHT_ERR"
+  dropdb "$PREFLIGHT_DB"
+  exit 1
+fi
+PREFLIGHT_CONSTRAINT="$(psql -X -qAt -v ON_ERROR_STOP=1 -d "$PREFLIGHT_DB" -c "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid='public.fee_invoices'::regclass AND conname='fee_invoices_check';")"
+PREFLIGHT_KEY_COLUMN="$(psql -X -qAt -v ON_ERROR_STOP=1 -d "$PREFLIGHT_DB" -c "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='fee_payments' AND column_name='idempotency_key';")"
+[[ "$PREFLIGHT_CONSTRAINT" == "CHECK ((paid_amount <= amount))" ]] || { echo "Original invoice constraint changed despite the preflight abort."; exit 1; }
+[[ "$PREFLIGHT_KEY_COLUMN" == "0" ]] || { echo "Payment schema changed despite the preflight abort."; exit 1; }
+dropdb "$PREFLIGHT_DB"
+echo "PASS: adjusted-total preflight aborted safely on an invalid historical invoice and left the original constraint/schema unchanged."
+
 psql -X -v ON_ERROR_STOP=1 -f scripts/test-fee-payment-idempotency.sql
 
 run_race_request() {
