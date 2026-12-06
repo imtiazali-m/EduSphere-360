@@ -14,11 +14,9 @@ import {
   readPendingFeePaymentAttempt,
   sameFeePaymentAttemptPayload,
   savePendingFeePaymentAttempt,
-  type PendingFeePaymentAttempt,
 } from '../lib/feePaymentAttempts'
 import { supabase } from '../lib/supabase'
 import { userFacingError } from '../lib/userErrors'
-import { clearPendingFeePaymentAttempt, readPendingFeePaymentAttempt, sameFeePaymentAttemptPayload, savePendingFeePaymentAttempt } from '../lib/feePaymentAttempts'
 import { downloadCsv } from '../lib/csv'
 import { exportDocx, exportXlsx, printOfficeReport, type OfficeColumn } from '../lib/officeExport'
 import { netInvoiceAmount, outstandingInvoiceBalance } from '../lib/finance'
@@ -447,7 +445,7 @@ function hasPendingFeePaymentAttempt(institutionId: string | undefined, invoiceI
 function FeePaymentDialog({ invoice, onClose, onSaved }: {
   invoice: RecordRow
   onClose: () => void
-  onSaved: (receiptNo: string) => void
+  onSaved: (receiptNo: string, warning?: string) => void
 }) {
   const { mode, user } = useAuth()
   useModalControls(onClose)
@@ -547,7 +545,16 @@ function FeePaymentDialog({ invoice, onClose, onSaved }: {
         idempotencyKey,
       })
       clearPendingFeePaymentAttempt(institutionId, invoice.id)
-      onSaved(String(result.receipt_no ?? ''))
+      const receiptFallback = String(result.receipt_no ?? '')
+      try {
+        const receipt = await issueFeeReceipt(mode, user, {
+          paymentId: result.payment_id,
+          templateKey: 'default',
+        })
+        onSaved(receipt.receipt_number)
+      } catch {
+        onSaved(receiptFallback, 'Payment was recorded, but the formal receipt could not be issued. Open the Receipt Register to retry; do not record the payment again.')
+      }
     } catch (saveError) {
       setAttemptLocked(true)
       setError(userFacingError(saveError, 'The payment result is not confirmed. Retry the same saved payment details; do not create a new payment until the ledger has been checked.'))
