@@ -59,6 +59,8 @@ assert.match(edge, /settingsFor\([\s\S]*?registration_enabled !== true/, 'Public
 assert.match(edge, /portal_access_invitations/, 'Portal requests must be backed by college-issued invitations')
 assert.match(edge, /application_status/, 'Portal activation must validate the existing admission status')
 assert.equal((edge.match(/!\["active", "graduated"\]\.includes\(student\.status\)/g) || []).length, 2, 'Request submission and invitation issuance must both reject non-active admission records')
+assert.match(edge, /\.eq\("user_id", user\.id\)[\s\S]*?\.neq\("id", student\.id\)/, 'One Auth identity cannot submit a student request for a second admission record')
+assert.match(edge, /if \(linkedElsewhere\) return \{ success: false, message: GENERIC \}/, 'Conflicting student admission links must fail with a generic response')
 assert.ok(workspace.includes('["active","graduated"].includes(String(row.status??""))'), 'Management eligibility list must match the server and approval active-status rule')
 assert.match(edge, /portal_claim_access_request/, 'Verified registration claims must use the restricted database RPC')
 assert.match(edge, /if \(action === "list_invitations"\)/, 'Administrators must be able to review invitation history')
