@@ -127,6 +127,7 @@ Do not restore directly over production as a test. A production restore is an in
 ## 7. Current blockers
 
 - No off-site backup destination has been configured. Cloudflare R2 Standard is a possible free-tier target, but a private bucket, scoped API token, encryption recipient and retention job are not yet configured.
+- The official Supabase Free-plan FAQ (updated 30 October 2026) confirms there are no automatic daily backups on Free. A manual CLI dump is supported, but CLI exports exclude managed `auth` and `storage` schemas; Auth data and Storage objects therefore require separate secured exports. R2 Standard currently includes 10 GB-month storage, 1M Class A and 10M Class B operations, with free egress; overages are billable and Infrequent Access is not covered by the free allowance.
 - No encrypted application DB/Auth/Storage backup has been created or checksum-verified.
 - No non-production target is available through the connected account at zero cost. Supabase quoted a development branch at $0.01344/hour; no paid branch was created.
 - No restore test has been performed.
