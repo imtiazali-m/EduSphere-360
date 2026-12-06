@@ -116,7 +116,7 @@ async function exportFolder(bucketId, prefix, seenPrefixes) {
       offset,
       sortBy: { column: 'name', order: 'asc' },
     })
-    if (error) throw new Error('Could not list Storage objects in ' + bucketId + '/' + prefix + ': ' + error.message)
+    if (error) throw new Error('Could not list objects for configured Storage bucket ' + bucketId + ': ' + error.message)
     if (!Array.isArray(entries)) throw new Error('Invalid Storage listing for ' + bucketId + '/' + prefix)
 
     for (const entry of entries) {
@@ -134,14 +134,14 @@ async function exportFolder(bucketId, prefix, seenPrefixes) {
       await mkdir(path.dirname(destination), { recursive: true })
       const { data: blob, error: downloadError } = await client.storage.from(bucketId).download(objectName)
       if (downloadError || !blob) {
-        throw new Error('Could not download Storage object ' + bucketId + '/' + objectName + ': ' + (downloadError?.message || 'empty response'))
+        throw new Error('Could not download an object from configured Storage bucket ' + bucketId + ': ' + (downloadError?.message || 'empty response'))
       }
       const bytes = Buffer.from(await blob.arrayBuffer())
       await writeFile(destination, bytes, { flag: 'wx' })
       const digest = createHash('sha256').update(bytes).digest('hex')
       const metadataSize = Number(entry.metadata?.size)
       if (Number.isFinite(metadataSize) && metadataSize >= 0 && metadataSize !== bytes.byteLength) {
-        throw new Error('Storage object size changed while backing up ' + bucketId + '/' + objectName)
+        throw new Error('Storage object size changed while backing up configured bucket ' + bucketId)
       }
 
       objectManifest.push({
