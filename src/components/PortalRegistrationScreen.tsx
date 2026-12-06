@@ -401,20 +401,25 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
   const suspended = user?.membershipStatus === "suspended";
   const invited = user?.membershipStatus === "invited";
   const studentOrGuardian = user?.role === "student" || user?.role === "parent";
-  const statusHeading = suspended
-    ? "Institution access suspended"
-    : studentOrGuardian
-      ? user?.unlinkedRegistration
-        ? "Complete or correct your registration"
-        : invited ? "Portal access awaiting approval" : "Portal access status"
-      : "Institution account awaiting activation";
-  const statusDescription = suspended
-    ? "Your institution access is currently suspended. Contact the college office for an authorised review."
-    : studentOrGuardian
-      ? user?.unlinkedRegistration
-        ? "Your email is verified, but the invitation or submitted details need correction. This account has no access to student or family records. Use the college-issued code and recheck the details, or contact the college office for a fresh invitation."
-        : "Your email identity has been recognised. The college must approve the link to the existing student or family record before portal records become available."
-      : "Your staff or management membership has not been activated by college management. Workspace and student records remain unavailable until an authorised administrator activates your account.";
+  const requiresFamilyRelink = suspended && user?.role === "parent" && user?.unlinkedRegistration === true;
+  const statusHeading = requiresFamilyRelink
+    ? "Complete or correct family registration"
+    : suspended
+      ? "Institution access suspended"
+      : studentOrGuardian
+        ? user?.unlinkedRegistration
+          ? "Complete or correct your registration"
+          : invited ? "Portal access awaiting approval" : "Portal access status"
+        : "Institution account awaiting activation";
+  const statusDescription = requiresFamilyRelink
+    ? "Your previous child link was removed and your portal membership is safely suspended. Use a fresh college-issued invitation to request access to the correct child. Access returns only after college approval."
+    : suspended
+      ? "Your institution access is currently suspended. Contact the college office for an authorised review."
+      : studentOrGuardian
+        ? user?.unlinkedRegistration
+          ? "Your email is verified, but the invitation or submitted details need correction. This account has no access to student or family records. Use the college-issued code and recheck the details, or contact the college office for a fresh invitation."
+          : "Your email identity has been recognised. The college must approve the link to the existing student or family record before portal records become available."
+        : "Your staff or management membership has not been activated by college management. Workspace and student records remain unavailable until an authorised administrator activates your account.";
   return (
     <main className="es-auth-page gidc-login-page es-portal-status-page">
       <section className="es-auth-main">
@@ -477,6 +482,9 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
                   )}
                 </article>
               ))}
+            {requiresFamilyRelink && <button type="button" className="es-auth-submit" disabled={busy} onClick={() => navigate("portal-register")}>
+              Request access to the correct child <ArrowRight size={17} />
+            </button>}
             {!suspended && <button type="button" className="es-auth-submit" disabled={busy} onClick={() => void refresh()}>
               {busy ? "Checking…" : "Check approval status"} <ArrowRight size={17} />
             </button>}
