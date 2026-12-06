@@ -1106,7 +1106,9 @@ check('Module definitions and generic CRUD table allowlist remain valid', () => 
   for (const table of ['fee_payments','fee_payment_allocations','fee_audit_logs','employee_salary_profiles','payroll_runs','payroll_items']) {
     assert.ok(readOnlyTables.includes(table), table + ' must be read-only to generic CRUD')
   }
-  assert.ok(dataSource.includes("rpc('record_fee_payment'"), 'Payment creation must remain on its atomic RPC')
+  assert.ok(dataSource.includes("rpc('record_fee_payment_idempotent'"), 'Payment creation must use the idempotent atomic RPC')
+  assert.ok(dataSource.includes('p_idempotency_key: input.idempotencyKey'), 'Payment creation must pass a stable request key')
+  assert.ok(!dataSource.includes("rpc('record_fee_payment'"), 'Unkeyed legacy payment RPC calls must not remain in the data layer')
   for (const operation of ['createRecord', 'updateRecord', 'deleteRecord', 'recordFeePayment']) assert.ok(dataSource.includes(`export async function ${operation}`), `${operation} is missing`)
 })
 
@@ -1192,7 +1194,9 @@ check('Finance menu destinations open the dedicated fee and ledger workspace', (
     assert.ok(finance.includes(value), 'Finance workflow is missing ' + value)
   }
   assert.ok(finance.includes('Refund request recorded for manual processing'), 'Refund workflow must not claim an external payment-provider transfer')
-  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment'"), 'Fee payments must use the atomic record_fee_payment database operation')
+  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment_idempotent'"), 'Fee payments must use the idempotent atomic record_fee_payment database operation')
+  assert.ok(read('src/components/FinanceWorkspace.tsx').includes('savePendingFeePaymentAttempt'), 'Payment form must persist its stable retry key and immutable payload')
+  assert.ok(read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('fee_payments_institution_idempotency_key_uq'), 'Payment retries must have a database-enforced unique request key')
 })
 
 check('Payroll routes use database salary, approval and payment workflows', () => {
