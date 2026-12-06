@@ -402,6 +402,8 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
   const invited = user?.membershipStatus === "invited";
   const studentOrGuardian = user?.role === "student" || user?.role === "parent";
   const requiresFamilyRelink = suspended && user?.role === "parent" && user?.unlinkedRegistration === true;
+  const canCorrectRequest = !suspended && studentOrGuardian && requests.some(request => request.request_status === "correction_requested");
+  const showCorrectionAction = requiresFamilyRelink || canCorrectRequest;
   const statusHeading = requiresFamilyRelink
     ? "Complete or correct family registration"
     : suspended
@@ -482,8 +484,8 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
                   )}
                 </article>
               ))}
-            {requiresFamilyRelink && <button type="button" className="es-auth-submit" disabled={busy} onClick={() => navigate("portal-register")}>
-              Request access to the correct child <ArrowRight size={17} />
+            {showCorrectionAction && <button type="button" className="es-auth-submit" disabled={busy} onClick={() => navigate("portal-register")}>
+              {requiresFamilyRelink ? "Request access to the correct child" : "Correct registration details"} <ArrowRight size={17} />
             </button>}
             {!suspended && <button type="button" className="es-auth-submit" disabled={busy} onClick={() => void refresh()}>
               {busy ? "Checking…" : "Check approval status"} <ArrowRight size={17} />
