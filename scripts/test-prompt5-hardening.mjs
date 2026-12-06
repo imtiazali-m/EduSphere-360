@@ -166,6 +166,8 @@ requireText(onlineAssessmentMigration,/revoke all on function public\.create_onl
 
 requireText(assessments,/from\('student_placements'\)\.select\('id,student_id,class_id,effective_from,effective_to,status'\)/,'Examination rosters must load dated student placements with their typed row identity.')
 requireText(assessments,/placementsAvailable/,'Examination marks entry must remain unavailable when placement history cannot be verified.')
+requireText(assessments,/batchSize=1000[\\s\\S]*maximumRows=100000[\\s\\S]*\.range\(offset,offset\+batchSize-1\)/,'Historical placement reads must paginate the complete record set instead of silently stopping at a small fixed limit.')
+requireText(assessments,/order\('effective_from',\{ascending:false\}\)\.order\('id',\{ascending:true\}\)/,'Placement pagination must use a stable deterministic order.')
 requireText(assessments,/effective_from/,'Examination rosters must use the class placement effective on the paper date.')
 requireText(assessments,/overlapping placements on this exam date/,'Overlapping student placements must be surfaced rather than silently guessed.')
 const atomicMarksMigration=read('supabase/migrations/20261206162000_atomic_exam_marks_batch.sql')
