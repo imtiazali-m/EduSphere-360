@@ -1,0 +1,189 @@
+import { createClient } from '@supabase/supabase-js'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import path from 'node:path'
+
+const backupRoot = path.resolve(process.env.RUNNER_TEMP || '/tmp', 'gidc-full-backup')
+const storageRoot = path.join(backupRoot, 'storage')
+const manifestPath = path.join(backupRoot, 'backup-manifest.json')
+
+function requireEnv(name) {
+  const value = process.env[name]
+  if (!value || !value.trim()) throw new Error('Required backup environment variable is missing: ' + name)
+  return value.trim()
+}
+
+function run(command, args, label) {
+  const result = spawnSync(command, args, {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    env: { ...process.env, PGCONNECT_TIMEOUT: '20' },
+    maxBuffer: 20 * 1024 * 1024,
+  })
+  if (result.error) throw new Error(label + ' could not start: ' + result.error.message)
+  if (result.status !== 0) {
+    const diagnostic = (result.stderr || result.stdout || '').slice(-6000)
+    throw new Error(label + ' failed (exit ' + result.status + '):\n' + diagnostic)
+  }
+  if (result.stdout?.trim()) process.stdout.write(result.stdout)
+  if (result.stderr?.trim()) {
+    // CLI notices are useful, but never print the database URL or access keys.
+    process.stderr.write(result.stderr.replaceAll(process.env.SUPABASE_DB_URL || '\u0000', '[REDACTED_DATABASE_URL]'))
+  }
+}
+
+function safeObjectPath(bucketId, objectName) {
+  const segments = objectName.split('/')
+  if (!bucketId || !segments.length || segments.some(s => !s || s === '.' || s === '..' || s.includes('\0'))) {
+    throw new Error('Storage returned an unsafe object path; backup stopped.')
+  }
+  const destination = path.resolve(storageRoot, bucketId, ...segments)
+  const allowedRoot = path.resolve(storageRoot) + path.sep
+  if (!destination.startsWith(allowedRoot)) throw new Error('Storage object path escapes the backup directory.')
+  return destination
+}
+
+async function sha256File(filePath) {
+  const bytes = await readFile(filePath)
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+const projectUrl = requireEnv('SUPABASE_URL').replace(/\/+$/, '')
+const serviceRoleKey = requireEnv('SUPABASE_SERVICE_ROLE_KEY')
+const databaseUrl = requireEnv('SUPABASE_DB_URL')
+const client = createClient(projectUrl, serviceRoleKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+})
+
+await mkdir(storageRoot, { recursive: true })
+
+// Export application roles, schema and data through Supabase's supported dump.
+// Supabase CLI deliberately omits managed auth/storage/extension schemas.
+run('npx', ['--yes', 'supabase@latest', 'db', 'dump', '--remote=' + databaseUrl, '-f', path.join(backupRoot, 'roles.sql'), '--role-only'], 'Supabase roles export')
+run('npx', ['--yes', 'supabase@latest', 'db', 'dump', '--remote=' + databaseUrl, '-f', path.join(backupRoot, 'schema.sql')], 'Supabase application schema export')
+run('npx', ['--yes', 'supabase@latest', 'db', 'dump', '--remote=' + databaseUrl, '-f', path.join(backupRoot, 'data.sql'), '--use-copy', '--data-only', '-x', 'storage.buckets_vectors', '-x', 'storage.vector_indexes'], 'Supabase application data export')
+
+// Auth user, identity and provider data is highly sensitive. It is kept
+// separate inside the encrypted bundle and never uploaded unencrypted.
+run('pg_dump', [
+  '--schema=auth',
+  '--data-only',
+  '--no-owner',
+  '--no-acl',
+  '--file', path.join(backupRoot, 'auth-data.sql'),
+  databaseUrl,
+], 'Supabase Auth data export')
+
+const { data: buckets, error: bucketsError } = await client.storage.listBuckets()
+if (bucketsError) throw new Error('Could not enumerate Storage buckets: ' + bucketsError.message)
+if (!Array.isArray(buckets)) throw new Error('Storage bucket enumeration returned an invalid response.')
+
+const bucketManifest = []
+const objectManifest = []
+let totalObjects = 0
+let totalBytes = 0
+
+async function exportFolder(bucketId, prefix, seenPrefixes) {
+  if (seenPrefixes.has(prefix)) return
+  seenPrefixes.add(prefix)
+  let offset = 0
+  const limit = 100
+
+  for (;;) {
+    const { data: entries, error } = await client.storage.from(bucketId).list(prefix, {
+      limit,
+      offset,
+      sortBy: { column: 'name', order: 'asc' },
+    })
+    if (error) throw new Error('Could not list Storage objects in ' + bucketId + '/' + prefix + ': ' + error.message)
+    if (!Array.isArray(entries)) throw new Error('Invalid Storage listing for ' + bucketId + '/' + prefix)
+
+    for (const entry of entries) {
+      if (!entry || typeof entry.name !== 'string' || !entry.name || entry.name === '.' || entry.name === '..' || entry.name.includes('\0')) {
+        throw new Error('Storage returned an invalid object name in bucket ' + bucketId)
+      }
+      const objectName = prefix ? prefix + '/' + entry.name : entry.name
+      const isFolder = entry.id === null && !entry.metadata
+      if (isFolder) {
+        await exportFolder(bucketId, objectName, seenPrefixes)
+        continue
+      }
+
+      const destination = safeObjectPath(bucketId, objectName)
+      await mkdir(path.dirname(destination), { recursive: true })
+      const { data: blob, error: downloadError } = await client.storage.from(bucketId).download(objectName)
+      if (downloadError || !blob) {
+        throw new Error('Could not download Storage object ' + bucketId + '/' + objectName + ': ' + (downloadError?.message || 'empty response'))
+      }
+      const bytes = Buffer.from(await blob.arrayBuffer())
+      await writeFile(destination, bytes, { flag: 'wx' })
+      const digest = createHash('sha256').update(bytes).digest('hex')
+      const metadataSize = Number(entry.metadata?.size)
+      if (Number.isFinite(metadataSize) && metadataSize >= 0 && metadataSize !== bytes.byteLength) {
+        throw new Error('Storage object size changed while backing up ' + bucketId + '/' + objectName)
+      }
+
+      objectManifest.push({
+        bucket_id: bucketId,
+        object_path: objectName,
+        size_bytes: bytes.byteLength,
+        sha256: digest,
+        content_type: entry.metadata?.mimetype || entry.metadata?.contentType || null,
+        cache_control: entry.metadata?.cacheControl || null,
+        created_at: entry.created_at || null,
+        updated_at: entry.updated_at || null,
+      })
+      totalObjects += 1
+      totalBytes += bytes.byteLength
+    }
+
+    if (entries.length < limit) break
+    offset += entries.length
+  }
+}
+
+for (const bucket of buckets) {
+  const bucketId = bucket.id || bucket.name
+  const { data: config, error: configError } = await client.storage.getBucket(bucketId)
+  if (configError || !config) throw new Error('Could not read configuration for Storage bucket ' + bucketId + ': ' + (configError?.message || 'empty response'))
+  bucketManifest.push({
+    id: config.id || bucketId,
+    name: config.name || bucket.name || bucketId,
+    public: Boolean(config.public),
+    file_size_limit: config.file_size_limit ?? null,
+    allowed_mime_types: config.allowed_mime_types ?? null,
+  })
+  await exportFolder(bucketId, '', new Set())
+}
+
+const fileList = []
+for (const name of ['roles.sql', 'schema.sql', 'data.sql', 'auth-data.sql']) {
+  const filePath = path.join(backupRoot, name)
+  const info = await stat(filePath)
+  if (!info.isFile() || info.size === 0) throw new Error('Database export file is missing or empty: ' + name)
+  fileList.push({ name, size_bytes: info.size, sha256: await sha256File(filePath) })
+}
+
+const manifest = {
+  format_version: 1,
+  created_at: new Date().toISOString(),
+  supabase_project_ref: projectUrl.match(/^https:\/\/([^.]+)\.supabase\.co/i)?.[1] || null,
+  postgres_database_export: 'Supabase CLI roles/schema/data dumps; managed schemas omitted by CLI',
+  auth_export: 'Separate pg_dump --schema=auth --data-only; contains highly sensitive identity/password hash data',
+  storage_export: 'Supabase Storage API downloads; binaries + per-object SHA-256 manifest',
+  database_files: fileList,
+  storage_buckets: bucketManifest,
+  storage_object_count: totalObjects,
+  storage_total_bytes: totalBytes,
+  storage_objects: objectManifest,
+  restore_note: 'Restore is not verified by creation of this bundle alone. Use the documented isolated restore procedure and reconcile auth/storage identities and object paths.',
+}
+await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
+console.log(JSON.stringify({
+  database_export_files: fileList.length,
+  storage_buckets: bucketManifest.length,
+  storage_object_count: totalObjects,
+  storage_total_bytes: totalBytes,
+  manifest_sha256: await sha256File(manifestPath),
+}, null, 2))
