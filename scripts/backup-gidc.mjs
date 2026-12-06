@@ -113,7 +113,26 @@ const runtimeInventory = run('psql', [
   '-X', '-v', 'ON_ERROR_STOP=1', '-A', '-t', '-c', runtimeQuery, databaseUrl,
 ], 'PostgreSQL extension inventory export', { silent: true })
 if (!runtimeInventory.trim()) throw new Error('PostgreSQL runtime inventory export is empty.')
-await writeFile(path.join(backupRoot, 'runtime-inventory.json'), runtimeInventory.trim() + '\\n', { flag: 'wx' })
+await writeFile(path.join(backupRoot, 'runtime-inventory.json'), runtimeInventory.trim() + String.fromCharCode(10), { flag: 'wx' })
+
+// Supabase CLI excludes the managed auth/storage schemas. Preserve the
+// institution-added access policies and custom triggers that live inside
+// those schemas as a reviewed inventory for a compatible platform restore.
+const managedCustomizationsQuery = [
+  "select json_build_object(",
+  "  'managed_schema_policies', coalesce((select json_agg(json_build_object('schema',schemaname,'table',tablename,'policy_name',policyname,'roles',roles,'command',cmd,'using_expression',qual,'check_expression',with_check) order by schemaname,tablename,policyname) from pg_policies where schemaname in ('auth','storage')), '[]'::json),",
+  "  'managed_schema_triggers', coalesce((select json_agg(json_build_object('schema',ns.nspname,'table',cls.relname,'trigger_name',tr.tgname,'definition',pg_get_triggerdef(tr.oid,true)) order by ns.nspname,cls.relname,tr.tgname) from pg_trigger tr join pg_class cls on cls.oid=tr.tgrelid join pg_namespace ns on ns.oid=cls.relnamespace where ns.nspname in ('auth','storage') and not tr.tgisinternal), '[]'::json)",
+  ")::text;"
+].join(String.fromCharCode(10))
+const managedCustomizations = run('psql', [
+  '-X', '-v', 'ON_ERROR_STOP=1', '-A', '-t', '-c', managedCustomizationsQuery, databaseUrl,
+], 'Managed schema policy and trigger inventory export', { silent: true })
+if (!managedCustomizations.trim()) throw new Error('Managed schema customization inventory export is empty.')
+await writeFile(
+  path.join(backupRoot, 'managed-schema-customizations.json'),
+  managedCustomizations.trim() + String.fromCharCode(10),
+  { flag: 'wx' },
+)
 
 const { data: buckets, error: bucketsError } = await client.storage.listBuckets()
 if (bucketsError) throw new Error('Could not enumerate Storage buckets: ' + bucketsError.message)
@@ -202,7 +221,7 @@ for (const bucket of buckets) {
 }
 
 const fileList = []
-for (const name of ['roles.sql', 'schema.sql', 'data.sql', 'auth-data.sql', 'runtime-inventory.json']) {
+for (const name of ['roles.sql', 'schema.sql', 'data.sql', 'auth-data.sql', 'runtime-inventory.json', 'managed-schema-customizations.json']) {
   const filePath = path.join(backupRoot, name)
   const info = await stat(filePath)
   if (!info.isFile() || info.size === 0) throw new Error('Database export file is missing or empty: ' + name)
@@ -216,6 +235,7 @@ const manifest = {
   postgres_database_export: 'Supabase CLI roles/schema/data dumps; managed schemas omitted by CLI',
   auth_export: 'Separate pg_dump --schema=auth --data-only; contains highly sensitive identity/password hash data',
   runtime_inventory: 'PostgreSQL server version and installed extension names/versions/schemas',
+  managed_schema_customizations: 'Institution-added policies and non-internal triggers on managed auth/storage schemas, for review before restore',
   storage_export: 'Supabase Storage API downloads; binaries + per-object SHA-256, owner and metadata manifest',
   database_files: fileList,
   storage_buckets: bucketManifest,
