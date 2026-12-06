@@ -16,6 +16,7 @@ const css = read('src/styles/auth-experience.css')
 const sql = read('supabase/migrations/20261203190743_student_guardian_portal_access.sql')
 const guardianRecovery = read('supabase/migrations/20261206115351_20261206114500_allow_guardian_relink_after_unlink.sql')
 const studentRecovery = read('supabase/migrations/20261206121146_20261206123500_allow_rejected_unlinked_student_portal_reinvitation.sql')
+const studentIdentity = read('supabase/migrations/20261206121739_20261206124000_one_student_record_per_auth_identity.sql')
 
 assert.match(app, /routePath\.startsWith\('#\/portal-register'\)/, 'The direct portal-registration route must be recognised')
 assert.match(app, /route\.screen==='portal-register'\?<PortalRegistrationScreen/, 'The registration route must render the registration screen')
@@ -100,5 +101,7 @@ assert.match(guardianRecovery, /reopened_unlinked_parent/, 'Parent recovery must
 assert.match(studentRecovery, /v_student\.user_id is not null/, 'A previously linked student account cannot be reopened by the invitation recovery path')
 assert.match(studentRecovery, /v_reopened_unlinked_student/, 'A rejected but unlinked student recovery must be recorded in the audit event')
 assert.match(studentRecovery, /grant execute on function public\.portal_claim_access_request\(uuid,uuid,text\) to service_role/i, 'Student recovery must keep the claim RPC restricted to service role')
+assert.match(studentIdentity, /create unique index if not exists students_unique_linked_user_per_institution/i, 'A student Auth identity must not be linked to multiple admission rows in one institution')
+assert.match(studentIdentity, /where user_id is not null/i, 'The unique student identity index must apply only to linked admissions')
 
 console.log('PASS: GIDC student/guardian portal routes, verified signup, invitation-gated request flow, admin-only management, private documents and restricted approval RPCs')
