@@ -168,7 +168,63 @@ export function AssessmentWorkspace({workspaceKey,onToast}:Props){
  function qtiExport(){const selected=questions.filter(q=>pickedQuestions.includes(q.id));if(!selected.length){onToast('Select one or more questions first.',true);return}selected.forEach((q,i)=>{const opts=Array.isArray(q.options)?q.options:[];const choices=opts.map((v:any,j:number)=>'<qti-simple-choice identifier="CHOICE_'+(j+1)+'">'+safeXml(typeof v==='string'?v:v.label??v.text??'')+'</qti-simple-choice>').join('');const answer=String(q.answer_key??''),index=opts.findIndex((v:any)=>String(typeof v==='string'?v:v.label??v.text??'')===answer),key=index>=0?'CHOICE_'+(index+1):answer;const item='<qti-assessment-item xmlns="http://www.imsglobal.org/xsd/imsqtiasi_v3p0" identifier="'+safeXml(q.question_code??('ITEM_'+i))+'" title="EduSphere question" adaptive="false" time-dependent="false"><qti-response-declaration identifier="RESPONSE" cardinality="single" base-type="identifier"><qti-correct-response><qti-value>'+safeXml(key)+'</qti-value></qti-correct-response></qti-response-declaration><qti-outcome-declaration identifier="SCORE" cardinality="single" base-type="float" normal-maximum="'+safeXml(q.marks)+'"><qti-default-value><qti-value>0</qti-value></qti-default-value></qti-outcome-declaration><qti-item-body><p>'+safeXml(q.prompt)+'</p>'+(opts.length?'<qti-choice-interaction response-identifier="RESPONSE" max-choices="1">'+choices+'</qti-choice-interaction>':'<qti-text-entry-interaction response-identifier="RESPONSE" expected-length="80"/>')+'</qti-item-body>'+(opts.length?'<qti-response-processing template="http://www.imsglobal.org/question/qti_v3p0/rptemplates/match_correct"/>':'')+'</qti-assessment-item>';download('edusphere-qti-'+String(q.question_code??i)+'.xml','<?xml version="1.0" encoding="UTF-8"?>\n'+item,'application/xml')});onToast(selected.length+' standalone QTI assessment item(s) exported.')}
  async function questionStatus(row:Row,status:string){if(!supabase||!user||!canApprove)return;const {error}=await supabase.from('question_bank_items').update({status,reviewed_by:user.id,reviewed_at:new Date().toISOString()}).eq('id',row.id);if(error){onToast(error.message,true);return}await load()}
  async function deleteQuestion(row:Row){if(!supabase||!user)return;if(!(canApprove||(row.created_by===user.id&&['draft','review'].includes(String(row.status)))))return;if(!window.confirm('Delete this question? Questions already used in an assessment or paper are protected.'))return;const {error}=await supabase.from('question_bank_items').delete().eq('id',row.id).eq('institution_id',user.institutionId);if(error){onToast(error.message,true);return}setPickedQuestions(old=>old.filter(id=>id!==row.id));onToast('Question deleted.');await load()}
- async function createAssessment(event:FormEvent){event.preventDefault();if(!supabase||!user)return;const c=classes.find(x=>x.id===assessment.class_id),s=subjects.find(x=>x.id===assessment.subject_id),selected=questions.filter(q=>pickedQuestions.includes(q.id)&&q.status==='published');const max=selected.reduce((n,q)=>n+Number(q.marks||0),0),duration=Number(assessment.duration_minutes),pass=Number(assessment.pass_marks),configuredMax=Number(assessment.maximum_marks),startsAt=new Date(assessment.starts_at).getTime(),endsAt=new Date(assessment.ends_at).getTime();if(!assessment.title.trim()||!c||!s||!selected.length||!assessment.duration_minutes.trim()||!Number.isFinite(duration)||duration<=0||!assessment.maximum_marks.trim()||!Number.isFinite(configuredMax)||configuredMax<=0||!assessment.pass_marks.trim()||!Number.isFinite(pass)||pass<0||pass>max||!assessment.starts_at||!assessment.ends_at||!Number.isFinite(startsAt)||!Number.isFinite(endsAt)||endsAt<=startsAt){onToast('Enter the test title, class, subject, valid start/end times, positive duration, actual maximum/pass marks and select published questions.',true);return}if(Math.abs(configuredMax-max)>0.01){onToast('Set maximum marks to the total selected question marks ('+max+').',true);return}setBusy(true);const created=await supabase.from('online_assessments').insert({institution_id:user.institutionId,title:assessment.title.trim(),instructions:assessment.instructions,class_id:c.id,class_name:classLabel(c),subject_id:s.id,subject_name:subjectLabel(s),academic_session_id:assessment.academic_session_id||null,rubric_id:assessment.rubric_id||null,starts_at:localDateTimeToIso(assessment.starts_at),ends_at:localDateTimeToIso(assessment.ends_at),duration_minutes:duration,maximum_marks:max,pass_marks:pass,randomize_questions:assessment.randomize_questions,allow_review:assessment.allow_review,attempts_allowed:Number(assessment.attempts_allowed),status:'scheduled',created_by:user.id}).select().single();if(created.error){setBusy(false);onToast(created.error.message,true);return}const linked=await supabase.from('online_assessment_questions').insert(selected.map((q,i)=>({institution_id:user.institutionId,assessment_id:created.data.id,question_id:q.id,sequence_no:i+1})));if(linked.error){const cleanup=await supabase.from('online_assessments').delete().eq('id',created.data.id).eq('institution_id',user.institutionId);setBusy(false);onToast(cleanup.error?'The question links could not be saved and the draft assessment also needs administrator review: '+cleanup.error.message+' (link error: '+linked.error.message+')':'Question links failed, so the empty assessment was removed. '+linked.error.message,true);return}setBusy(false);setAssessment({title:'',instructions:'',class_id:'',subject_id:'',academic_session_id:'',rubric_id:'',starts_at:'',ends_at:'',duration_minutes:'',maximum_marks:'',pass_marks:'',randomize_questions:true,allow_review:false,attempts_allowed:'1'});setAssessmentOpen(false);setPickedQuestions([]);onToast('Online test created with '+selected.length+' questions.');await load()}
+ async function createAssessment(event:FormEvent){
+  event.preventDefault()
+  if(!supabase||!user)return
+  const c=classes.find(x=>x.id===assessment.class_id)
+  const s=subjects.find(x=>x.id===assessment.subject_id)
+  const selected=questions.filter(q=>pickedQuestions.includes(q.id)&&q.status==='published')
+  const total=selected.reduce((n,q)=>n+Number(q.marks||0),0)
+  const duration=Number(assessment.duration_minutes)
+  const pass=Number(assessment.pass_marks)
+  const configuredMax=Number(assessment.maximum_marks)
+  const startsAt=new Date(assessment.starts_at).getTime()
+  const endsAt=new Date(assessment.ends_at).getTime()
+  if(!assessment.title.trim()||!c||!s||!selected.length||!assessment.duration_minutes.trim()||!Number.isFinite(duration)||duration<=0||!assessment.maximum_marks.trim()||!Number.isFinite(configuredMax)||configuredMax<=0||!assessment.pass_marks.trim()||!Number.isFinite(pass)||pass<0||pass>total||!assessment.starts_at||!assessment.ends_at||!Number.isFinite(startsAt)||!Number.isFinite(endsAt)||startsAt<Date.now()||endsAt<=startsAt){
+   onToast('Enter a title, class, subject, future start and end times, positive duration, valid pass marks and at least one published question.',true)
+   return
+  }
+  if(Math.abs(configuredMax-total)>0.01){
+   onToast('Set maximum marks to the total of the selected published questions ('+total+').',true)
+   return
+  }
+  if(pickedQuestions.length!==selected.length){
+   onToast('Remove unpublished or unavailable questions before scheduling this test.',true)
+   return
+  }
+  setBusy(true)
+  const {data,error}=await supabase.rpc('create_online_assessment_with_questions',{
+   p_institution_id:user.institutionId,
+   p_title:assessment.title.trim(),
+   p_instructions:assessment.instructions.trim()||null,
+   p_class_id:c.id,
+   p_subject_id:s.id,
+   p_academic_session_id:assessment.academic_session_id||null,
+   p_rubric_id:assessment.rubric_id||null,
+   p_starts_at:localDateTimeToIso(assessment.starts_at),
+   p_ends_at:localDateTimeToIso(assessment.ends_at),
+   p_duration_minutes:duration,
+   p_pass_marks:pass,
+   p_randomize_questions:assessment.randomize_questions,
+   p_allow_review:assessment.allow_review,
+   p_attempts_allowed:Number(assessment.attempts_allowed),
+   p_question_ids:selected.map(q=>q.id),
+  })
+  setBusy(false)
+  if(error){
+   onToast('No online assessment was saved. '+error.message,true)
+   return
+  }
+  if(!data){
+   onToast('The database did not confirm a saved assessment. Refresh and verify before retrying.',true)
+   return
+  }
+  setAssessment({title:'',instructions:'',class_id:'',subject_id:'',academic_session_id:'',rubric_id:'',starts_at:'',ends_at:'',duration_minutes:'',maximum_marks:'',pass_marks:'',randomize_questions:true,allow_review:false,attempts_allowed:'1'})
+  setAssessmentOpen(false)
+  setPickedQuestions([])
+  onToast('Online assessment and '+selected.length+' ordered question link(s) saved in one transaction.')
+  await load()
+}
  async function assessmentStatus(row:Row,status:string){if(!supabase||!user)return;const {error}=await supabase.from('online_assessments').update({status,updated_at:new Date().toISOString()}).eq('id',row.id);if(error){onToast(error.message,true);return}await load()}
  async function startAssessment(row:Row){if(!supabase||!user)return;setBusy(true);try{const start=await supabase.rpc('start_online_assessment_attempt',{p_institution_id:user.institutionId,p_assessment_id:row.id});if(start.error)throw start.error;const payload=await supabase.rpc('get_online_assessment_delivery',{p_institution_id:user.institutionId,p_attempt_id:start.data.id});if(payload.error)throw payload.error;setResponses({});setDelivery(payload.data)}catch(e){onToast(e instanceof Error?e.message:'Unable to start test.',true)}finally{setBusy(false)}}
  async function submitAssessment(){if(!supabase||!user||!delivery)return;setBusy(true);const {error}=await supabase.rpc('submit_online_assessment_attempt',{p_institution_id:user.institutionId,p_attempt_id:delivery.attempt.id,p_responses:responses});setBusy(false);if(error){onToast(error.message,true);return}setDelivery(null);onToast('Test submitted. Objective items were auto-scored; descriptive answers require review.');await load()}
