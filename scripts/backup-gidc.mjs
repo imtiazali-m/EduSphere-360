@@ -34,7 +34,7 @@ function redactSensitive(text) {
   return safe
 }
 
-function run(command, args, label) {
+function run(command, args, label, options = {}) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -46,10 +46,11 @@ function run(command, args, label) {
     const diagnostic = redactSensitive(result.stderr || result.stdout || '').slice(-6000)
     throw new Error(label + ' failed (exit ' + result.status + '):\n' + diagnostic)
   }
-  if (result.stdout?.trim()) process.stdout.write(redactSensitive(result.stdout))
+  if (!options.silent && result.stdout?.trim()) process.stdout.write(redactSensitive(result.stdout))
   if (result.stderr?.trim()) {
     process.stderr.write(redactSensitive(result.stderr))
   }
+  return result.stdout || ''
 }
 
 function safeObjectPath(bucketId, objectName) {
@@ -94,6 +95,25 @@ run('pg_dump', [
   '--file', path.join(backupRoot, 'auth-data.sql'),
   databaseUrl,
 ], 'Supabase Auth data export')
+
+const runtimeQuery = String.raw`select json_build_object(
+  'server_version', current_setting('server_version'),
+  'server_version_num', current_setting('server_version_num'),
+  'extensions', coalesce((
+    select json_agg(json_build_object(
+      'name', e.extname,
+      'version', e.extversion,
+      'schema', n.nspname
+    ) order by e.extname)
+    from pg_extension e
+    join pg_namespace n on n.oid = e.extnamespace
+  ), '[]'::json)
+)::text;`
+const runtimeInventory = run('psql', [
+  '-X', '-v', 'ON_ERROR_STOP=1', '-A', '-t', '-c', runtimeQuery, databaseUrl,
+], 'PostgreSQL extension inventory export', { silent: true })
+if (!runtimeInventory.trim()) throw new Error('PostgreSQL runtime inventory export is empty.')
+await writeFile(path.join(backupRoot, 'runtime-inventory.json'), runtimeInventory.trim() + '\\n', { flag: 'wx' })
 
 const { data: buckets, error: bucketsError } = await client.storage.listBuckets()
 if (bucketsError) throw new Error('Could not enumerate Storage buckets: ' + bucketsError.message)
@@ -149,10 +169,14 @@ async function exportFolder(bucketId, prefix, seenPrefixes) {
         object_path: objectName,
         size_bytes: bytes.byteLength,
         sha256: digest,
+        owner_id: entry.owner_id || entry.owner || null,
         content_type: entry.metadata?.mimetype || entry.metadata?.contentType || null,
         cache_control: entry.metadata?.cacheControl || null,
+        object_metadata: entry.metadata ?? null,
+        user_metadata: entry.user_metadata || entry.userMetadata || null,
         created_at: entry.created_at || null,
         updated_at: entry.updated_at || null,
+        last_accessed_at: entry.last_accessed_at || null,
       })
       totalObjects += 1
       totalBytes += bytes.byteLength
@@ -178,7 +202,7 @@ for (const bucket of buckets) {
 }
 
 const fileList = []
-for (const name of ['roles.sql', 'schema.sql', 'data.sql', 'auth-data.sql']) {
+for (const name of ['roles.sql', 'schema.sql', 'data.sql', 'auth-data.sql', 'runtime-inventory.json']) {
   const filePath = path.join(backupRoot, name)
   const info = await stat(filePath)
   if (!info.isFile() || info.size === 0) throw new Error('Database export file is missing or empty: ' + name)
@@ -191,7 +215,8 @@ const manifest = {
   supabase_project_ref: projectUrl.match(/^https:\/\/([^.]+)\.supabase\.co/i)?.[1] || null,
   postgres_database_export: 'Supabase CLI roles/schema/data dumps; managed schemas omitted by CLI',
   auth_export: 'Separate pg_dump --schema=auth --data-only; contains highly sensitive identity/password hash data',
-  storage_export: 'Supabase Storage API downloads; binaries + per-object SHA-256 manifest',
+  runtime_inventory: 'PostgreSQL server version and installed extension names/versions/schemas',
+  storage_export: 'Supabase Storage API downloads; binaries + per-object SHA-256, owner and metadata manifest',
   database_files: fileList,
   storage_buckets: bucketManifest,
   storage_object_count: totalObjects,
