@@ -53,7 +53,28 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
       }
     }
   }
-  if (!membership) throw new Error('This login has no active college portal access. Complete the verified registration process or contact your institution administrator.')
+  if (!membership) {
+    // An authenticated identity without a college membership may enter only the
+    // registration-only state. It receives no institution role access; the server
+    // still requires a verified email, a one-use college invitation and an exact
+    // match to the existing approved admission before creating an invited member.
+    return {
+      id: userId,
+      email: authData.user?.email ?? profile?.email ?? '',
+      fullName: profile?.full_name ?? String(authData.user?.user_metadata?.full_name ?? 'Portal applicant'),
+      role: 'student',
+      institutionId: '',
+      institutionName: 'Government Islamia Degree College Badin',
+      institutionType: 'college',
+      linkedStudentId: null,
+      linkedStudentIds: [],
+      membershipStatus: 'invited',
+      unlinkedRegistration: true,
+      customAccessConfigured: false,
+      customRolePermissions: {},
+      customRoleScopes: [],
+    }
+  }
   const institution = membership.institutions as unknown as { name: string; institution_type?: string } | null
   const role = membership.role as AppRole
 
