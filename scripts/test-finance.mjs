@@ -145,6 +145,8 @@ assert.match(recordModule, /clearPendingFeePaymentAttempt\(institutionId, invoic
 assert.match(recordModule, /definitiveRejection/)
 assert.match(recordModule, /conflictingKey/)
 assert.match(recordModule, /Transport and unknown outcomes preserve the same key and immutable payload/)
+assert.doesNotMatch(recordModule, /\\^PGRST/)
+assert.doesNotMatch(financeWorkspace, /\\^PGRST/)
 assert.match(recordModule, /Retry same payment/)
 assert.match(financeWorkspace, /Formal receipt/)
 assert.match(financeWorkspace, /Print receipt/)
