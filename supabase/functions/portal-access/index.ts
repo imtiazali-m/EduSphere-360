@@ -200,6 +200,18 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
   }
 
   if (requestType === "student") {
+    const { data: linkedElsewhere, error: linkedElsewhereError } = await admin.from("students")
+      .select("id")
+      .eq("institution_id", invitation.institution_id)
+      .eq("user_id", user.id)
+      .neq("id", student.id)
+      .limit(1)
+      .maybeSingle();
+    if (linkedElsewhereError) throw linkedElsewhereError;
+    if (linkedElsewhere) return { success: false, message: GENERIC };
+  }
+
+  if (requestType === "student") {
     const { data: activeSessions, error: sessionsError } = await admin.from("academic_sessions")
       .select("session_name,name,is_active,is_current,status")
       .eq("institution_id", invitation.institution_id);
