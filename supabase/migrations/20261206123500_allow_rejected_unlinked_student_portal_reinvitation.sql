@@ -106,8 +106,8 @@ begin
 
         if not found
            or v_student.user_id is not null
-           or v_student.application_status not in ('approved','enrolled')
-           or v_student.status not in ('active','graduated') then
+           or coalesce(v_student.application_status,'') not in ('approved','enrolled')
+           or coalesce(v_student.status,'') not in ('active','graduated') then
           raise exception 'This account is not eligible for student portal recovery' using errcode = '42501';
         end if;
 
