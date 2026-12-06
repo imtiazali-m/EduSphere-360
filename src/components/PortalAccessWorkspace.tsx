@@ -106,7 +106,7 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
 
   const eligibleStudents=useMemo(()=>students.filter(row=>
     ["approved","enrolled"].includes(String(row.application_status??"")) &&
-    row.status!=="inactive" &&
+    ["active","graduated"].includes(String(row.status??"")) &&
     (settings.allow_graduated_student_accounts || row.status!=="graduated") &&
     (requestType!=="student" || !row.user_id)
   ),[students,requestType,settings.allow_graduated_student_accounts]);
