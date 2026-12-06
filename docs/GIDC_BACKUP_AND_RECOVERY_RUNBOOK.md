@@ -40,6 +40,36 @@ A private R2 bucket is a potential zero-cost off-site destination while the comp
 
 For encryption, use an age public recipient in a GitHub Actions variable and keep the matching private identity offline with the institution's authorised custodian. The workflow must encrypt before upload; the R2 bucket is not the sole keeper of the decryption key. Retention must prune old generations before the free allowance is exceeded. Do not enable scheduled uploads until the complete backup/restore workflow and retention pruning have passed a non-production test.
 
+## 2B. Automated encrypted backup workflow (implemented, not configured)
+
+The repository now contains:
+
+- `.github/workflows/gidc-encrypted-offsite-backup.yml` — manual-only GitHub Actions workflow.
+- `scripts/backup-gidc.mjs` — exports application roles/schema/data, a separate Auth schema data dump, all six Storage bucket configurations, recursively enumerated Storage objects, and a SHA-256 manifest.
+- The workflow packages the exports, encrypts the entire bundle with an age public recipient before upload, uploads only ciphertext to private Cloudflare R2, checks the R2 object size and SHA-256 metadata, downloads the uploaded ciphertext again, and verifies its SHA-256.
+- It applies a configured per-backup-prefix storage budget and stops before upload if the next generation would exceed it. It does not delete old generations.
+
+The workflow is intentionally manual-only and does not run until an institution administrator configures the following under GitHub repository Settings → Secrets and variables → Actions.
+
+**GitHub Actions secrets (never paste these into chat or commit them):**
+
+- `SUPABASE_DB_URL` — the PostgreSQL direct or session-pooler connection URL, with database password
+- `SUPABASE_URL` — GIDC Supabase project URL
+- `SUPABASE_SERVICE_ROLE_KEY` — server-side key used only by the secured backup runner
+- `R2_ACCOUNT_ID`
+- `R2_ACCESS_KEY_ID`
+- `R2_SECRET_ACCESS_KEY`
+- `R2_BUCKET` — private R2 Standard bucket dedicated to encrypted GIDC backups
+
+**GitHub Actions variables:**
+
+- `AGE_RECIPIENT` — public age recipient generated for the institution; the matching private identity must remain offline with the authorised custodian
+- `R2_BACKUP_STORAGE_BUDGET_BYTES` — maximum storage budget assigned to this GIDC backup prefix, set only after checking all existing Cloudflare R2 account usage and the selected retention policy
+
+Create an R2 API token scoped to the one backup bucket with only the necessary object read/write/list permissions. Do not use an account-wide administrator token. The workflow uses an age-encrypted ciphertext object; it does not upload plaintext SQL, Auth data or student files to GitHub Artifacts. A runner failure cleans up its local plaintext/export working directory.
+
+**Current status:** workflow and exporter source are committed to the WS1 branch and are being checked by CI. No GitHub secret, R2 bucket, API token, schedule or backup object has been configured by this workstream. No real backup exists yet. The first manual run must finish successfully; then restore all components into an isolated target and test sign-in, Auth identities, RLS and private/public Storage access before declaring backup coverage.
+
 ## 3. Database export
 
 Use the current supported Supabase CLI `db dump` command from a secured administrative runner. The direct/session-pooler database connection URL, which contains the database password, must be stored as a masked GitHub Actions secret named `SUPABASE_DB_URL`; it must never be pasted into a commit, workflow input, command echo or chat. The CLI accepts the direct URL with `--remote=<url>`; a Supabase access token is not a substitute for the PostgreSQL database password.
