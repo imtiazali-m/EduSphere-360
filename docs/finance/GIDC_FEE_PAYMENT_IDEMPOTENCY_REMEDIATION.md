@@ -77,12 +77,15 @@ Because old frontends call the six-argument RPC, the new frontend and migration 
 
 ### Not yet proven
 
-- [ ] Finance regression test execution in GitHub Actions on the final implementation commit.
-- [ ] Disposable PostgreSQL 17 CI execution passes with the exact proposed migration.
-- [ ] Same-key/same-payload duplicate submission is proven to return one payment, one allocation and one audit entry.
-- [ ] Same-key/different-payload request is proven rejected.
-- [ ] Concurrent duplicate-key requests are proven to produce one canonical payment and one rejected conflicting payload.
-- [ ] Two legitimate, different-key partial payments are proven to update the invoice correctly.
+- [x] Finance source regression checks passed in GitHub Actions run #4722.
+- [x] TypeScript type-check and production asset build passed in PR checks #4724 / #1257.
+- [x] Disposable PostgreSQL 17 CI execution applied the exact proposed migration and passed (GitHub Actions run #4722 on commit `f6d1d85`).
+- [x] Same-key/same-payload sequential retry returned one payment and the same receipt, with exactly one allocation and audit entry.
+- [x] Same-key/different-payload request was rejected.
+- [x] Cross-invoice concurrent use of one institution-scoped key was guarded by the unique index; only one payment persisted and the conflicting payload was rejected.
+- [x] Two legitimate, different-key partial payments updated the invoice and created one allocation/audit event per payment.
+- [x] Historical payment row remained unchanged; owner collection allowed; student and anon denied; legacy unkeyed functions revoked in the disposable test.
+- [ ] Additional simultaneous same-invoice/same-key/same-payload test (both callers must receive the same canonical payment ID) is added on the latest commit and is awaiting CI run #4760.
 - [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
 - [ ] Backup and restore verified before a production migration.
 - [ ] Production migration and frontend release executed together.
