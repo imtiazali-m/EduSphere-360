@@ -50,13 +50,13 @@ Files:
 - On confirmed success, the client attempts to clear the retry marker. If that local cleanup fails, a repeat remains safe because the server returns the canonical payment.
 - Formal receipt issuance remains a separate, already-idempotent operation keyed by the canonical payment ID.
 
-The browser stores only the payment attempt UUID and the form fields required to replay that attempt; it does not store credentials or access tokens.
+The browser stores only the payment attempt UUID and the form fields required to replay that attempt; it does not store credentials or access tokens. The request key is browser-local: clearing site data or changing devices/browsers removes the key. In that situation, staff must inspect and reconcile the invoice payment/receipt history before creating a new collection attempt; the system cannot safely infer whether a user-entered cash or bank payment on another device is the same real-world transfer.
 
 ## Scope and limitations
 
 The request UUID guarantees idempotency for retries of the same persisted payment attempt. It does not by itself detect a second, independently-created attempt on another device for the same real-world bank transfer or cash collection. External provider reference uniqueness is intentionally not added until reference normalization and uniqueness semantics are approved for each provider; a vague free-text reference must not be turned into a dangerous global constraint.
 
-Every other payment writer must be checked before rollout. The live database inspection found no other database function calling either legacy overload. The main browser caller now targets the new RPC. Gateway review records and the hostel/transport payment ledgers are separate workflows/tables and are not being converted by this migration.
+Every other payment writer must be checked before rollout. The live database inspection found no other database function calling either legacy overload. Both active browser payment entry points (`FinanceWorkspace` and the Student Record fee window) now target the new RPC. Gateway review records and the hostel/transport payment ledgers are separate workflows/tables and are not being converted by this migration.
 
 Because old frontends call the six-argument RPC, the new frontend and migration must be released together. The migration revokes those old RPCs; a stale client will receive a permission error rather than bypass idempotency.
 
@@ -65,23 +65,24 @@ Because old frontends call the six-argument RPC, the new frontend and migration 
 ### Completed source-level work
 
 - [x] Both live legacy payment RPCs inspected.
-- [x] Existing finance UI caller traced.
+- [x] Both current browser payment entry points traced and migrated.
 - [x] Existing receipt issuance retry behavior confirmed.
 - [x] Nullable idempotency column and unique institution-scoped index implemented in the PR migration.
 - [x] New idempotent database RPC implemented with invoice lock, canonical retry lookup, immutable payload comparison and concurrent unique-key fallback.
 - [x] Unkeyed legacy RPC execution revoked in the proposed migration.
 - [x] Frontend sends a stable key and persists exact attempt details before submitting.
 - [x] Retry dialog preserves exact data and remains accessible when the invoice balance reaches zero.
-- [x] Source regression checks added to `scripts/test-finance.mjs`.
+- [x] Source regression checks added to `scripts/test-finance.mjs` for both payment screens.
+- [x] Disposable PostgreSQL 17 migration and concurrency test harness added to GitHub Actions; final CI execution result is pending.
 
 ### Not yet proven
 
 - [ ] Finance regression test execution in GitHub Actions on the final implementation commit.
-- [ ] PostgreSQL migration compiled/applied and exercised against a safe non-production database.
-- [ ] Same-key/same-payload duplicate submission returns one payment, one allocation and one audit entry.
-- [ ] Same-key/different-payload request is rejected.
-- [ ] Concurrent duplicate requests return the same canonical payment.
-- [ ] Two legitimate, different-key partial payments update the invoice correctly.
+- [ ] Disposable PostgreSQL 17 CI execution passes with the exact proposed migration.
+- [ ] Same-key/same-payload duplicate submission is proven to return one payment, one allocation and one audit entry.
+- [ ] Same-key/different-payload request is proven rejected.
+- [ ] Concurrent duplicate-key requests are proven to produce one canonical payment and one rejected conflicting payload.
+- [ ] Two legitimate, different-key partial payments are proven to update the invoice correctly.
 - [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
 - [ ] Backup and restore verified before a production migration.
 - [ ] Production migration and frontend release executed together.
