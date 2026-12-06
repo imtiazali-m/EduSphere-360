@@ -139,32 +139,39 @@ export function AssessmentWorkspace({workspaceKey,onToast}:Props){
     return
    }
    if(!prepared.length){
-    onToast(issues.slice(0,3).join(' · ')||'No valid marks were available to save.',true)
+    onToast('No valid marks were available to save.',true)
     return
    }
-   if(!window.confirm('Save '+prepared.length+' mark record(s) for '+chosenExam.title+'?'+(prepared.some(item=>item.changed&&item.old&&item.old.approval_status!=='draft')?' Corrections to submitted results will be recorded in the examination audit history.':''))){
+   if(!window.confirm('Save '+prepared.length+' mark record(s) for '+chosenExam.title+' as one transaction?'+(prepared.some(item=>item.changed&&item.old&&item.old.approval_status!=='draft')?' Submitted-result corrections will retain their reason and audit history.':''))){
     return
    }
+
+   const rows=prepared.map(({student,draft,old,mark,changed})=>({
+    student_id:student.id,
+    marks_obtained:mark,
+    is_absent:draft.absent,
+    remarks:draft.remarks.trim()||null,
+    correction_reason:old&&old.approval_status!=='draft'&&changed?draft.correctionReason.trim():null,
+    expected_updated_at:old?.updated_at??null,
+    expected_marks_obtained:old?Number(old.marks_obtained):null,
+    expected_is_absent:old?Boolean(old.is_absent):null,
+    expected_remarks:old?.remarks??null,
+    expected_approval_status:old?.approval_status??null,
+   }))
+
    setBusy(true)
-   let saved=0
-   for(const item of prepared){
-    const {student,draft,old,mark,changed}=item
-    const payload={
-      marks_obtained:mark,
-      total_marks:Number(chosenExam.total_marks),
-      is_absent:draft.absent,
-      remarks:draft.remarks.trim()||null,
-      ...(old&&old.approval_status!=='draft'&&changed?{correction_reason:draft.correctionReason.trim()}:{}),
-    }
-    const result=old
-      ?await supabase.from('exam_results').update(payload).eq('id',old.id).eq('institution_id',user.institutionId)
-      :await supabase.from('exam_results').insert({institution_id:user.institutionId,exam_id:chosenExam.id,student_id:student.id,...payload,created_by:user.id})
-    if(result.error)issues.push(student.full_name+': '+result.error.message)
-    else saved++
-   }
+   const {data,error}=await supabase.rpc('save_exam_marks_batch',{
+    p_institution_id:user.institutionId,
+    p_exam_id:chosenExam.id,
+    p_rows:rows,
+   })
    setBusy(false)
-   if(saved)onToast(saved+' mark record(s) saved. Existing submitted-result changes retain their correction reason and audit history.')
-   if(issues.length)onToast(issues.slice(0,3).join(' · '),true)
+   if(error){
+    onToast('No marks were saved. '+error.message,true)
+    return
+   }
+   const saved=Number(data??0)
+   onToast(saved+' mark record(s) saved in one database transaction.')
    await load()
  }
  async function transition(next:'submitted'|'checked'|'approved'|'published'){if(!supabase||!user||!chosenExam)return;setBusy(true);const {error}=await supabase.rpc('transition_exam_results',{p_institution_id:user.institutionId,p_exam_id:chosenExam.id,p_next_status:next});setBusy(false);if(error){onToast(error.message,true);return}onToast('Result workflow moved to '+next+'.');await load()}
