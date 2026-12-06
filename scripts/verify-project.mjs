@@ -769,6 +769,11 @@ check('Non-active staff memberships cannot enter student or family portal pages'
   assert.ok(app.includes("user&&user.membershipStatus!=='active'?<PortalAccessStatusScreen"), 'Non-active memberships must not render the dashboard')
   assert.ok(statusScreen.includes('studentOrGuardian'), 'The access status screen must distinguish student/guardian requests from staff memberships')
   assert.ok(statusScreen.includes('staff or management membership has not been activated'), 'Non-active staff accounts must receive an access-denied status, not a student portal status')
+  const authSource = read('src/lib/auth.ts')
+  const registration = read('src/components/PortalRegistrationScreen.tsx')
+  assert.ok(authSource.includes('unlinkedRegistration: true') && authSource.includes("membershipStatus: 'invited'"), 'A verified applicant with a failed invitation must remain in a restricted recovery state')
+  assert.ok(registration.includes('user.unlinkedRegistration === true') && registration.includes('Correct registration details'), 'An unlinked applicant must be able to correct and resubmit details without another Auth account')
+  assert.ok(registration.includes('this account has no access to student or family records'), 'Registration recovery must clearly remain outside the student/family data boundary')
 })
 
 check('Self-service password recovery sends email and completes the authenticated reset flow', () => {
