@@ -234,43 +234,87 @@ async function submitRequest(admin: ReturnType<typeof createClient>, user: User,
     .select("role,status").eq("institution_id", invitation.institution_id).eq("user_id", user.id).maybeSingle();
   if (membershipError) throw membershipError;
   const expectedRole = requestType === "student" ? "student" : "parent";
-  if (membership && (membership.role !== expectedRole || membership.status === "suspended")) {
+  let canReopenParentMembership = false;
+  if (membership && membership.role === "parent" && requestType === "parent" && membership.status === "suspended") {
+    const { count, error: linksError } = await admin.from("student_guardians")
+      .select("student_id", { count: "exact", head: true })
+      .eq("institution_id", invitation.institution_id)
+      .eq("parent_user_id", user.id);
+    if (linksError) throw linksError;
+    canReopenParentMembership = (count ?? 0) === 0;
+  }
+  if (membership && (membership.role !== expectedRole ||
+      (membership.status === "suspended" && !canReopenParentMembership))) {
     return { success: false, message: GENERIC };
   }
 
   const activeStatuses = ["contact_verification_pending","pending_management_review","correction_requested","documents_required","approved"];
   const { data: duplicate, error: duplicateError } = await admin.from("portal_access_requests")
-    .select("id").eq("institution_id", invitation.institution_id).eq("student_id", invitation.student_id)
+    .select("id,auth_user_id,request_status,request_details")
+    .eq("institution_id", invitation.institution_id).eq("student_id", invitation.student_id)
     .eq("request_type", requestType).eq("applicant_email", email).in("request_status", activeStatuses).limit(1).maybeSingle();
   if (duplicateError) throw duplicateError;
-  if (duplicate) return { success: false, message: "A request for this account is already on file. Use the same email to sign in and check its status." };
 
   const claimToken = randomToken();
-  const { data: requestRow, error: insertError } = await admin.from("portal_access_requests").insert({
-    institution_id: invitation.institution_id,
-    student_id: invitation.student_id,
-    invitation_id: invitation.id,
-    request_type: requestType,
-    applicant_full_name: applicantName,
-    applicant_email: email,
-    applicant_phone: phone || null,
-    relationship: requestType === "parent" ? relationship : null,
-    claim_token_hash: await hash(claimToken),
-    request_status: "contact_verification_pending",
-    request_details: {
-      student_name_entered: studentName,
-      academic_session: academicSession,
-      class_name_entered: className,
-      required_documents: Array.isArray(settings.required_document_types) ? settings.required_document_types : [],
-      documents: [],
-    },
-  }).select("id").single();
-  if (insertError) {
-    if (insertError.code === "23505") return { success: false, message: GENERIC };
-    throw insertError;
+  const requestDetails = {
+    ...(duplicate?.request_details && typeof duplicate.request_details === "object" ? duplicate.request_details : {}),
+    student_name_entered: studentName,
+    academic_session: academicSession,
+    class_name_entered: className,
+    required_documents: Array.isArray(settings.required_document_types) ? settings.required_document_types : [],
+  };
+  let requestId: string;
+  if (duplicate) {
+    // A corrected request can be resubmitted by the same verified identity using a
+    // fresh college invitation. Reuse the existing row so the unique open-request
+    // constraint remains effective and preserve previously uploaded private docs.
+    if (duplicate.request_status !== "correction_requested" || duplicate.auth_user_id !== user.id) {
+      return { success: false, message: "A request for this account is already on file. Use the same email to sign in and check its status." };
+    }
+    const { data: updated, error: updateError } = await admin.from("portal_access_requests")
+      .update({
+        invitation_id: invitation.id,
+        auth_user_id: null,
+        claim_token_hash: await hash(claimToken),
+        applicant_full_name: applicantName,
+        applicant_email: email,
+        applicant_phone: phone || null,
+        relationship: requestType === "parent" ? relationship : null,
+        guardian_id: null,
+        request_status: "contact_verification_pending",
+        contact_verified_at: null,
+        reviewed_by: null,
+        reviewed_at: null,
+        review_notes: null,
+        request_details: requestDetails,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", duplicate.id).eq("auth_user_id", user.id).eq("request_status", "correction_requested")
+      .select("id").single();
+    if (updateError) throw updateError;
+    requestId = updated.id;
+  } else {
+    const { data: requestRow, error: insertError } = await admin.from("portal_access_requests").insert({
+      institution_id: invitation.institution_id,
+      student_id: invitation.student_id,
+      invitation_id: invitation.id,
+      request_type: requestType,
+      applicant_full_name: applicantName,
+      applicant_email: email,
+      applicant_phone: phone || null,
+      relationship: requestType === "parent" ? relationship : null,
+      claim_token_hash: await hash(claimToken),
+      request_status: "contact_verification_pending",
+      request_details: { ...requestDetails, documents: [] },
+    }).select("id").single();
+    if (insertError) {
+      if (insertError.code === "23505") return { success: false, message: GENERIC };
+      throw insertError;
+    }
+    requestId = requestRow.id;
   }
-  const result = await claim(admin, user, requestRow.id, claimToken);
-  return { success: true, requestId: requestRow.id, requestStatus: "pending_management_review", claim: result };
+  const result = await claim(admin, user, requestId, claimToken);
+  return { success: true, requestId, requestStatus: "pending_management_review", claim: result };
 }
 function requestIp(request: Request) {
   const direct = request.headers.get("cf-connecting-ip");
