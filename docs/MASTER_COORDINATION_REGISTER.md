@@ -480,3 +480,11 @@ This section records the coordinator's latest implementation and CI inspection. 
 - PR #103 exact head `f6d1d8511ec06f0396b7884959fa67276bfa537d`: all three PR checks and push build are now green. The PR build job completed successfully and its Cloudflare deployment job was **skipped**; no live deployment occurred.
 - PR #113 exact head `9879d9d94303dd2fa082f0ee6e3ae7dd9f885287`: supporting family privacy and dashboard display checks are green on both push and PR events; push build is green. Its PR build remains in progress, and no deployment has been authorized.
 - Current base relationship is unchanged: #113 is 7 commits ahead / 0 behind current main; #103 remains diverged from current main because it is still based on the earlier `e10b908...` snapshot. Both remain draft.
+
+
+### 14.5 Superseding exact-head refresh — 6 Dec 2026
+
+- PR #113 remains at `9879d9d94303dd2fa082f0ee6e3ae7dd9f885287`; all three PR checks and all three push checks completed successfully. PR main source/build [47645672748](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645672748) passed and its Cloudflare deploy job was skipped. Branch compare remains 7 ahead / 0 behind current main. This is source/build/browser verification, not authenticated role-lifecycle or production-domain acceptance.
+- PR #103 advanced again after its green `f6d1d85...` checkpoint. Current inspected head is now `d019c76dafc1af4aa8607a6d6233681adf98e8b2`; it is 69 ahead / 3 behind current main (diverged). New exact-head workflows are queued: push [47645867071](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645867071), PR [47645868731](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645868731), [47645868736](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645868736), [47645868742](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47645868742). The green `f6d1d85...` checks are not evidence for the new head.
+- A coordinator comment asks the backend branch owner to freeze the head until exact-head checks complete. PR remains draft.
+- No merge/deploy/migration action was performed. Fee payment idempotency remains un-applied; portal-access v10 remains unchanged.
