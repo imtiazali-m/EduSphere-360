@@ -69,6 +69,8 @@ assert.ok(!edge.slice(edge.indexOf('if (action === "list_invitations")'),edge.in
 assert.match(edge, /portal_approve_access_request/, 'Management approval must use the restricted database RPC')
 assert.match(edge, /portal_unlink_guardian_relationship/, 'Guardian relationship correction must use the atomic database RPC')
 assert.match(edge, /canReopenParentMembership = \(count \?\? 0\) === 0/, 'A suspended parent with no remaining child links must be allowed to request a new invitation')
+assert.match(edge, /canReopenStudentMembership = student\.user_id === null/, 'A rejected student identity may only reapply while the official admission remains unlinked')
+assert.match(edge, /!canReopenParentMembership && !canReopenStudentMembership/, 'Suspended parent and student recovery must remain separately guarded')
 assert.match(edge, /duplicate\.request_status !== "correction_requested" \|\| duplicate\.auth_user_id !== user\.id/, 'Only the same verified applicant may resubmit a correction-required request')
 assert.match(edge, /request_status: "contact_verification_pending"/, 'Corrected requests must re-enter the verified claim flow')
 assert.match(auth, /unlinkedParentRegistration = role === 'parent' && membership\.status === 'suspended' && linkedStudentIds\.length === 0/, 'A parent suspended after their last link is removed must get the recovery path')
