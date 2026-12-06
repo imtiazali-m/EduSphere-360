@@ -125,7 +125,7 @@ const managedCustomizationsQuery = [
   "  'managed_schema_triggers', coalesce((select json_agg(json_build_object('schema',ns.nspname,'table',cls.relname,'trigger_name',tr.tgname,'definition',pg_get_triggerdef(tr.oid,true)) order by ns.nspname,cls.relname,tr.tgname) from pg_trigger tr join pg_class cls on cls.oid=tr.tgrelid join pg_namespace ns on ns.oid=cls.relnamespace where ns.nspname in ('auth','storage') and not tr.tgisinternal), '[]'::json)",
   ")::text;"
 ].join(String.fromCharCode(10))
-const managedCustomizations = run('psql', [
+const managedCustomizations = run(path.join(pg17BinDir, 'psql'), [
   '-X', '-v', 'ON_ERROR_STOP=1', '-A', '-t', '-c', managedCustomizationsQuery, databaseUrl,
 ], 'Managed schema policy and trigger inventory export', { silent: true })
 if (!managedCustomizations.trim()) throw new Error('Managed schema customization inventory export is empty.')
