@@ -6,10 +6,10 @@ INSTITUTION_ID='10000000-0000-4000-8000-000000000001'
 INVOICE_A='20000000-0000-4000-8000-000000000002'
 INVOICE_B='20000000-0000-4000-8000-000000000003'
 REQUEST_KEY='40000000-0000-4000-8000-000000000003'
-OUT_A="\${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.out"
-OUT_B="\${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.out"
-ERR_A="\${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.err"
-ERR_B="\${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.err"
+OUT_A="${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.out"
+OUT_B="${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.out"
+ERR_A="${RUNNER_TEMP:-/tmp}/gidc-payment-race-a.err"
+ERR_B="${RUNNER_TEMP:-/tmp}/gidc-payment-race-b.err"
 
 psql -X -v ON_ERROR_STOP=1 -f scripts/test-fee-payment-idempotency.sql
 
@@ -18,12 +18,12 @@ run_race_request() {
   local output="$2"
   local error="$3"
   psql -X -v ON_ERROR_STOP=1 -qAt \
-    -c "SET \"request.jwt.claim.sub\" = '\${OWNER_ID}';
+    -c "SET \"request.jwt.claim.sub\" = '${OWNER_ID}';
         SET ROLE authenticated;
         SELECT payment_id
         FROM public.record_fee_payment_idempotent(
-          '\${REQUEST_KEY}'::uuid,
-          '\${invoice_id}'::uuid,
+          '${REQUEST_KEY}'::uuid,
+          '${invoice_id}'::uuid,
           400,
           'bank_transfer',
           'CONCURRENT-REF',
@@ -70,10 +70,10 @@ if [[ ! "$PAYMENT_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
   exit 1
 fi
 
-PAYMENT_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_payments WHERE institution_id='\${INSTITUTION_ID}' AND idempotency_key='\${REQUEST_KEY}';")"
-ALLOCATION_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_payment_allocations WHERE payment_id='\${PAYMENT_ID}';")"
-AUDIT_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_audit_logs WHERE record_type='payment' AND record_id='\${PAYMENT_ID}';")"
-PAID_TOTAL="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT sum(paid_amount) FROM public.fee_invoices WHERE id IN ('\${INVOICE_A}','\${INVOICE_B}');")"
+PAYMENT_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_payments WHERE institution_id='${INSTITUTION_ID}' AND idempotency_key='${REQUEST_KEY}';")"
+ALLOCATION_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_payment_allocations WHERE payment_id='${PAYMENT_ID}';")"
+AUDIT_COUNT="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.fee_audit_logs WHERE record_type='payment' AND record_id='${PAYMENT_ID}';")"
+PAID_TOTAL="$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT sum(paid_amount) FROM public.fee_invoices WHERE id IN ('${INVOICE_A}','${INVOICE_B}');")"
 
 [[ "$PAYMENT_COUNT" == "1" ]] || { echo "Concurrent request created $PAYMENT_COUNT payment rows (expected 1)."; exit 1; }
 [[ "$ALLOCATION_COUNT" == "1" ]] || { echo "Concurrent request created $ALLOCATION_COUNT allocations (expected 1)."; exit 1; }
