@@ -90,6 +90,12 @@ requireText(attendanceCss,/attendance-correction-reason/,'Correction reason must
 
 
 const atomicExamMigration=read('supabase/migrations/20261206162000_atomic_exam_marks_batch.sql')
+requireText(assessments,/configuredGradeBands/,'Examination pass reporting must use the institution grade bands.')
+requireText(assessments,/gradeBandForResult/,'Examination reports must classify marks through the institution grade bands.')
+requireText(assessments,/Pass counts are unavailable until the institution configures official grade bands/,'Examination pass metrics must disclose when official grade bands are missing.')
+requireText(assessments,/Not configured/,'Exam subject reports must not invent a pass threshold for unclassified results.')
+if(/marks_obtained\)\)>=Number\(r\.total_marks\)\*0\.4|pct>=40/.test(assessments))throw new Error('Examination reporting must not apply an assumed 40% pass threshold.')
+
 requireText(atomicExamMigration,/security invoker/i,'Atomic marks RPC must preserve caller RLS through SECURITY INVOKER.')
 requireText(atomicExamMigration,/for share/i,'Atomic marks RPC must serialize against examination workflow transitions.')
 requireText(atomicExamMigration,/jsonb_array_elements/,'Atomic marks RPC must validate the complete submitted batch.')
