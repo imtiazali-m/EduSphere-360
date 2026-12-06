@@ -403,3 +403,34 @@ Ahead/behind numbers come from GitHub compare against current main at this refre
 7. Perform a browser smoke test against the exact deployed production URL after an approved release. CI build success alone does not close production acceptance.
 
 **Release status remains NOT ACCEPTED.** No merge or deployment is authorized by this refresh. The production release gate remains closed until all mandatory evidence is present.
+
+
+## 13. Family portal reconciliation checkpoint — 2026-12-06 (latest exact-head refresh)
+
+**Current main remains** `6f5169ab57d1f27105a693cb6110c69274cd6dee`. This section supersedes earlier portal branch/head and CI notes in Sections 12.1–12.2 where they refer to PR #109's older `auth-family-portal` branch.
+
+### 13.1 Current reconciled candidate — PR #113
+
+- [PR #113](https://github.com/imtiazali-m/EduSphere-360/pull/113) uses branch `feat/gidc-family-portal-ui-mainline-20261206`.
+- Latest inspected head: `916833165c25498437bc86670e64cadd03e0276b`; base SHA is current main `6f5169ab57d1f27105a693cb6110c69274cd6dee`.
+- GitHub compare: **8 commits ahead, 0 behind**; GitHub reports mergeable. The PR changes 26 files (1,488 additions / 23 deletions).
+- Exact-head CI is **not yet green**: PR run 47644495150 queued; family privacy run 47644495193 in progress; dashboard preference run 47644495195 queued; push run 47644490756 queued. Earlier successful runs on head `6bc9ce...` are stale evidence and cannot be substituted for these runs.
+- No submitted review or inline review threads were present at the latest inspection. The PR remains draft.
+
+### 13.2 Fresh linked Supabase snapshot and source drift
+
+- Connected project `osqhgsqrqhollxxtwrgy` is named `edusphere360-dev`, state `ACTIVE_HEALTHY`, Postgres 17.11. The Cloudflare production environment's exact Supabase project binding has not been independently re-confirmed in this checkpoint.
+- Live Edge Function `portal-access` is **ACTIVE version 10**, with JWT verification enabled. PR #113's description still says deployed version 9; update the description and source provenance before review.
+- The Edge Function source committed on PR #113 is not byte-identical to the currently deployed v10 source (deployed source: 32,490 characters; PR source: 33,583 characters in the inspected snapshots). The difference is in the `unlink_relationship` handler. Decide and document whether the branch is a future replacement or an exact mirror; run the handler's API and authorization tests before any replacement deployment.
+- Live RPC `public.portal_unlink_guardian_relationship(uuid,uuid,text)` was observed as SECURITY DEFINER with pinned `search_path=pg_catalog, public`; EXECUTE is false for `anon` and `authenticated`, true for `service_role`. This is a catalog/grant snapshot, not a runtime authorization proof.
+- The live migration ledger already records `20261206113057` (`atomic_guardian_relationship_correction`) and `20261206113336` (`revalidate_admission_before_portal_approval`). The first migration source is included in PR #113. Reconcile the exact source/provenance for the second against the repository and live DDL. **Do not replay either already-applied migration.**
+
+### 13.3 Public acceptance and release gate
+
+- Public fetch attempts for `https://gidcbadin.pages.dev/` and its `#/login` route returned empty content in the available inspection tools; this is **not** sufficient evidence to call the site down or to mark the site tested. An authenticated/live browser smoke remains unverified.
+- The family portal still needs controlled, genuine Owner/Admin/Student/Parent lifecycle and tenant-isolation tests, including invitation expiry/reuse, email verification, student/admission matching, guardian relationship linking/unlinking, membership changes, private document upload/download and denial cases.
+- Accessibility, performance/Core Web Vitals, backup plus restore, fee reconciliation, attendance/exam end-to-end acceptance and all 187 linked workspace operations remain open release gates.
+- PRs #109, #112 and #113 are concurrent family-portal candidates. Select one reviewed source of truth; do not merge multiple overlapping portal branches.
+- No merge, Cloudflare deployment, Supabase migration replay or Edge Function replacement was performed during this checkpoint.
+
+**Release status remains NOT ACCEPTED.** PR #113 is the best current main-aligned family-portal candidate, but exact-head CI is still running and the live/source version mismatch plus real authenticated acceptance gates remain unresolved.
