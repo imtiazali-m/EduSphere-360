@@ -537,3 +537,10 @@ This section records the coordinator's latest implementation and CI inspection. 
 - No Edge Function deployment was performed. Fresh exact-head CI is queued for PR #113 head `aed3295...`: push [47646838219](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646838219); PR [47646842742](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842742), [47646842515](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842515), [47646842577](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842577).
 
 **Release decision:** keep PR #113 draft until exact-head CI, migration reconciliation, seven-role authenticated API isolation, registration/guardian lifecycle tests, private-document access tests, production browser smoke, accessibility, performance and verified restore are complete. Live function v11 remains unchanged.
+
+
+### 17.1 Exact-head public website CI result — 6 Dec 2026
+
+- PR #108 head `13b7301ba00c3cb45ccc503b1884f2cd1e86acfa`: full source/build/website test job [47646581069](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581069) completed successfully. This included the public website route/content/CMS test, build, Cloudflare output verification, welcome/login/owner-setup responsive Playwright tests, and screenshot/audit artifacts.
+- The PR workflow's Cloudflare deployment job was **skipped** because the change remains in a draft PR. This proves the candidate build and responsive checks, not production deployment or a live authenticated CMS release.
+- Supporting privacy/display PR checks and push build were still queued/in progress at the latest refresh. The PR branch remains based on the older `e10b908...` main snapshot and must be synchronized/reviewed before merge.
