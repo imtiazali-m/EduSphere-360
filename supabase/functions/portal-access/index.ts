@@ -577,25 +577,70 @@ Deno.serve(async (request: Request) => {
         .eq("id", requestId).eq("institution_id", institutionId).maybeSingle();
       if (targetError) throw targetError;
       if (!target) return reply(request, { error: "Registration request not found." }, 404);
-      if (decision === "restore") {
+
+      const reviewableStatuses = ["pending_management_review","correction_requested","documents_required"];
+      if (["reject","mark_duplicate","request_correction","documents_required"].includes(decision) &&
+          !reviewableStatuses.includes(target.request_status)) {
+        return reply(request, { error: "This request is no longer in a reviewable state." }, 409);
+      }
+
+      if (decision === "suspend" || decision === "restore") {
+        const expectedStatus = decision === "suspend" ? "approved" : "suspended";
+        const expectedMembershipStatus = decision === "suspend" ? "active" : "suspended";
         const { data: member, error } = await admin.from("memberships").select("id,role,status")
           .eq("institution_id", institutionId).eq("user_id", target.auth_user_id).maybeSingle();
         if (error) throw error;
         const expectedRole = target.request_type === "student" ? "student" : "parent";
-        if (!member || member.status !== "suspended" || member.role !== expectedRole) {
-          return reply(request, { error: "No matching suspended portal account was found." }, 409);
+        if (target.request_status !== expectedStatus || !member ||
+            member.status !== expectedMembershipStatus || member.role !== expectedRole) {
+          return reply(request, { error: "This portal membership is not in a valid state for this action." }, 409);
         }
-        const { error: restoreError } = await admin.from("memberships").update({ status: "active" }).eq("id", member.id);
-        if (restoreError) throw restoreError;
-      } else if (["reject","mark_duplicate","suspend"].includes(decision) && target.auth_user_id) {
-        const { data: member, error } = await admin.from("memberships").select("id,status")
+
+        if (decision === "restore" && target.request_type === "student") {
+          const { data: student, error: studentError } = await admin.from("students")
+            .select("id,user_id,status,application_status")
+            .eq("id", target.student_id).eq("institution_id", institutionId).maybeSingle();
+          if (studentError) throw studentError;
+          const { data: settings, error: settingsError } = await admin.from("portal_registration_settings")
+            .select("allow_graduated_student_accounts")
+            .eq("institution_id", institutionId).maybeSingle();
+          if (settingsError) throw settingsError;
+          if (!student || student.user_id !== target.auth_user_id ||
+              !["approved","enrolled"].includes(student.application_status) ||
+              !["active","graduated"].includes(student.status) ||
+              (student.status === "graduated" && !settings?.allow_graduated_student_accounts)) {
+            return reply(request, { error: "The student record is no longer eligible for portal restoration." }, 409);
+          }
+        }
+
+        if (decision === "restore" && target.request_type === "parent") {
+          const { count, error: linkError } = await admin.from("student_guardians")
+            .select("student_id", { count: "exact", head: true })
+            .eq("institution_id", institutionId).eq("parent_user_id", target.auth_user_id);
+          if (linkError) throw linkError;
+          if ((count ?? 0) < 1) {
+            return reply(request, { error: "No approved child link remains. The guardian must submit a new invitation-backed request." }, 409);
+          }
+        }
+
+        const { data: changed, error: membershipUpdateError } = await admin.from("memberships")
+          .update({ status: decision === "suspend" ? "suspended" : "active" })
+          .eq("id", member.id).eq("status", expectedMembershipStatus)
+          .select("id").maybeSingle();
+        if (membershipUpdateError) throw membershipUpdateError;
+        if (!changed) return reply(request, { error: "The portal membership changed during review. Refresh and try again." }, 409);
+      } else if (["reject","mark_duplicate"].includes(decision) && target.auth_user_id) {
+        const { data: member, error } = await admin.from("memberships").select("id,role,status")
           .eq("institution_id", institutionId).eq("user_id", target.auth_user_id).maybeSingle();
         if (error) throw error;
-        if (member && (member.status === "invited" || decision === "suspend")) {
-          const { error: suspendError } = await admin.from("memberships").update({ status: "suspended" }).eq("id", member.id);
+        const expectedRole = target.request_type === "student" ? "student" : "parent";
+        if (member && member.role === expectedRole && member.status === "invited") {
+          const { error: suspendError } = await admin.from("memberships").update({ status: "suspended" })
+            .eq("id", member.id).eq("status", "invited");
           if (suspendError) throw suspendError;
         }
       }
+
       const { data: updated, error: updateError } = await admin.from("portal_access_requests").update({
         request_status: decisionMap[decision], review_notes: notes || null,
         reviewed_by: user.id, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString(),
