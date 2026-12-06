@@ -130,6 +130,12 @@ requireText(atomicExamMigration,/expected_updated_at/,'Atomic marks RPC must pre
 requireText(atomicExamMigration,/New marks cannot be added after the examination approval workflow has started/,'Atomic marks RPC must protect submitted exam workflows from late draft inserts.')
 requireText(atomicExamMigration,/revoke all on function public\.save_exam_marks_batch\(uuid,uuid,jsonb\) from public, anon/i,'Atomic marks RPC must not be executable by anonymous/public callers.')
 
+const onlineAssessmentPolicyMigration=read('supabase/migrations/20261206181000_scope_online_assessment_header_policies.sql')
+requireText(onlineAssessmentPolicyMigration,/public\.can_teach_class\(institution_id,class_id\)/,'Direct online assessment writes must be restricted to classes assigned to the teacher.')
+requireText(onlineAssessmentPolicyMigration,/drop policy if exists online_assessments_staff_insert/i,'Existing online assessment insert policy must be replaced with the scoped policy.')
+requireText(onlineAssessmentPolicyMigration,/drop policy if exists online_assessments_staff_update/i,'Existing online assessment update policy must be replaced with the scoped policy.')
+requireText(onlineAssessmentPolicyMigration,/created_by = \(select auth\.uid\(\)\)/,'Teacher direct writes must remain limited to their own assessments.')
+
 const onlineAssessmentMigration=read('supabase/migrations/20261206174500_atomic_online_assessment_creation.sql')
 const createAssessmentStart=assessments.indexOf('async function createAssessment(event:FormEvent)')
 const createAssessmentEnd=assessments.indexOf(' async function assessmentStatus',createAssessmentStart)
