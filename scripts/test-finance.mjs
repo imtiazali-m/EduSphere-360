@@ -104,6 +104,7 @@ assert.match(paymentMigration, /has_institution_role\([\s\S]+?owner','admin','ac
 assert.match(paymentMigration, /fee_invoices_paid_amount_adjusted_total_check/i)
 assert.match(paymentMigration, /v_existing_constraint is distinct from 'CHECK \(\(paid_amount <= amount\)\)'/i)
 assert.match(paymentMigration, /v_invalid_rows > 0[\s\S]+?Reconcile finance records first/i)
+assert.match(fs.readFileSync(path.join(root, 'scripts/test-fee-payment-idempotency.sh'), 'utf8'), /PREFLIGHT_DB[\s\S]+?existing invoice rows exceed their adjusted total[\s\S]+?Original invoice constraint changed/i)
 assert.doesNotMatch(paymentMigration, /revoke all on function public\.record_fee_payment\(/i)
 const retirementMigrationPath = path.join(root, 'supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql')
 const automaticRetirementMigrationPath = path.join(root, 'supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql')
