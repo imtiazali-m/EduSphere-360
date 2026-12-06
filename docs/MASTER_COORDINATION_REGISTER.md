@@ -682,3 +682,14 @@ All four PRs remain drafts. Branch synchronization was performed with explicit t
 - Provider connections must not show Connected until real credentials and end-to-end provider delivery tests pass. No zero-cost external provider setup is invented.
 
 **Release status remains NOT ACCEPTED.** All PRs stay draft pending their latest exact-head checks and the listed production acceptance evidence.
+
+
+### 22.5 Backend/payment exact-head supersession — 6 Dec 2026
+
+- PR #103 current head is now `d13fe74463449e8f83bec4bb20992013c8352e9d`, 153 commits ahead / 0 behind current main `b58e64140691df7faa1cff6bbbeee59483af3d04`, GitHub reports mergeable. This supersedes prior PR #103 heads `91db414...` / `d0cb9ca...` and their CI references.
+- New exact-head push build [47649284183](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649284183), PR build [47649290043](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649290043), family privacy [47649290049](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649290049), and display preferences [47649290073](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649290073) are in progress.
+- The backend workflow's isolated PostgreSQL 17 phase is currently exercising the proposed fee-payment migration and retry/concurrency cases; build, role privacy and display jobs are still in progress with no failure reported at the latest step inspection.
+- Read-only live Supabase query confirms the production `fee_payments.idempotency_key` column is **absent**, both legacy `record_fee_payment` overloads still permit EXECUTE for `authenticated`, and the live migration ledger currently has 118 entries. This is the intended protected pre-release state: Phase 1 and Phase 2 have not been applied.
+- Phase 2 is still present only under `supabase/proposed/`; absent under `supabase/migrations/`. The source guard and disposable test reference the proposed path. No production finance schema, grant, payment or receipt has changed.
+
+**PR #103 remains draft despite passing its mergeability/base comparison; exact-head CI and the outstanding backup/restore and live payment acceptance gates remain required.**
