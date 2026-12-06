@@ -14,6 +14,7 @@ GRANT EXECUTE ON FUNCTION auth.uid() TO PUBLIC;
 
 CREATE TABLE public.test_memberships (
   institution_id uuid NOT NULL, user_id uuid NOT NULL, role text NOT NULL,
+  status text NOT NULL DEFAULT 'active',
   PRIMARY KEY (institution_id, user_id, role)
 );
 CREATE OR REPLACE FUNCTION public.has_institution_role(p_institution_id uuid, p_roles text[])
@@ -24,6 +25,7 @@ AS $$
     SELECT 1 FROM public.test_memberships AS m
     WHERE m.institution_id = p_institution_id
       AND m.user_id = auth.uid()
+      AND m.status = 'active'
       AND m.role = ANY (p_roles)
   );
 $$;
@@ -66,9 +68,38 @@ CREATE TABLE public.fee_audit_logs (
 
 -- Stand-ins for currently deployed unkeyed legacy overloads.
 CREATE OR REPLACE FUNCTION public.record_fee_payment(uuid, numeric, text, text, date, text)
-RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END; $$;
+RETURNS void LANGUAGE plpgsql AS $ BEGIN RETURN; END; $;
 CREATE OR REPLACE FUNCTION public.record_fee_payment(uuid, numeric, text, text, text, text, text)
-RETURNS void LANGUAGE plpgsql AS $$ BEGIN RETURN; END; $$;
+RETURNS void LANGUAGE plpgsql AS $ BEGIN RETURN; END; $;
+REVOKE ALL ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, date, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, date, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.record_fee_payment(uuid, numeric, text, text, text, text, text) TO authenticated;
+
+-- Mirror the live fee_payments compatibility trigger so receipt/reference/notes
+-- columns are synchronized exactly as they are in the connected project.
+CREATE OR REPLACE FUNCTION public.sync_fee_payment_compat_columns()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF NEW.receipt_no IS NULL OR btrim(NEW.receipt_no) = '' THEN
+    NEW.receipt_no := NULLIF(btrim(NEW.receipt_number), '');
+  END IF;
+  IF NEW.receipt_no IS NULL OR btrim(NEW.receipt_no) = '' THEN
+    NEW.receipt_no := 'RCP-' || to_char(coalesce(NEW.payment_date, now()) at time zone 'Asia/Karachi', 'YYYYMMDD')
+      || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 8));
+  END IF;
+  NEW.receipt_number := NEW.receipt_no;
+  NEW.payment_reference := coalesce(nullif(btrim(NEW.payment_reference), ''), nullif(btrim(NEW.transaction_reference), ''));
+  NEW.transaction_reference := NEW.payment_reference;
+  NEW.notes := coalesce(nullif(btrim(NEW.notes), ''), nullif(btrim(NEW.remarks), ''));
+  NEW.remarks := NEW.notes;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER sync_fee_payment_compat_columns
+BEFORE INSERT OR UPDATE ON public.fee_payments
+FOR EACH ROW EXECUTE FUNCTION public.sync_fee_payment_compat_columns();
 
 -- Verify existing rows are left intact when the nullable request-key column is added.
 INSERT INTO public.fee_invoices (id, institution_id, amount, paid_amount, due_date, status)
