@@ -635,3 +635,12 @@ Current main is now `b58e64140691df7faa1cff6bbbeee59483af3d04`. Latest main comm
 - No merge, production Cloudflare deployment, Supabase SQL change, bucket change, Edge Function redeployment or financial/student record mutation occurred.
 
 **Release status remains NOT ACCEPTED.** Synchronize the two newer mainline commits after reviewing changed files and complete role/data/backup/restore production acceptance before any deployment.
+
+
+### 21.1 Backend head supersession — 6 Dec 2026
+
+- PR #103 advanced after the previous Section 21 snapshot. Latest inspected head is now `a5d653cda5d1cda3e0735d9ee56d16ea432e7a63` (commit: mirror generated invoice balance column in the disposable PostgreSQL payment fixture); its parent is `b69851d...`.
+- Current comparison against main `b58e64140691df7faa1cff6bbbeee59483af3d04`: 130 commits ahead / 6 behind, diverged. GitHub reports mergeable=false.
+- Exact-head Actions runs were not yet returned at this inspection; prior queued runs on `b69851d...` are stale and do not validate this new head.
+- Read-back confirms Phase 2 remains at `supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql`; the same filename remains absent from `supabase/migrations/`; `scripts/test-finance.mjs` still asserts this boundary.
+- No PR merge or production changes were performed. Continue to withhold automatic mainline sync because the backend branch owns the legacy-payment rollback path and workflow/backup changes that require a controlled conflict review.
