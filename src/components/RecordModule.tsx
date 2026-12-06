@@ -8,7 +8,13 @@ import {
   UserRound, Users, Wallet, X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { createRecord, deleteRecord, listAccounts, listFeePayments, listRecords, recordFeePayment, updateRecord } from '../lib/data'
+import { createRecord, deleteRecord, issueFeeReceipt, listAccounts, listFeePayments, listRecords, recordFeePayment, updateRecord } from '../lib/data'
+import {
+  clearPendingFeePaymentAttempt,
+  readPendingFeePaymentAttempt,
+  sameFeePaymentAttemptPayload,
+  savePendingFeePaymentAttempt,
+} from '../lib/feePaymentAttempts'
 import { supabase } from '../lib/supabase'
 import { userFacingError } from '../lib/userErrors'
 import { downloadCsv } from '../lib/csv'
@@ -426,65 +432,180 @@ function statusLabel(value: unknown) {
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
+function hasPendingFeePaymentAttempt(institutionId: string | undefined, invoiceId: string) {
+  if (!institutionId) return false
+  try {
+    return Boolean(readPendingFeePaymentAttempt(institutionId, invoiceId))
+  } catch {
+    // A damaged retry marker must be visible and must block a fresh collection.
+    return true
+  }
+}
+
 function FeePaymentDialog({ invoice, onClose, onSaved }: {
   invoice: RecordRow
   onClose: () => void
-  onSaved: (receiptNo: string) => void
+  onSaved: (receiptNo: string, warning?: string) => void
 }) {
   const { mode, user } = useAuth()
   useModalControls(onClose)
   const balance = outstandingInvoiceBalance(invoice)
+  const institutionId = user?.institutionId ?? ''
   const [amount, setAmount] = useState(balance.toFixed(2))
   const [method, setMethod] = useState('cash')
   const [paymentDate, setPaymentDate] = useState(localDateValue())
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
+  const [idempotencyKey, setIdempotencyKey] = useState('')
+  const [attemptLocked, setAttemptLocked] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const entered = Number(amount)
-    if (!Number.isFinite(entered) || entered <= 0 || entered > balance) {
-      setError(`Enter an amount greater than zero and no more than ${balance.toFixed(2)}.`)
+  useEffect(() => {
+    if (!institutionId) {
+      setError('Your institution session is incomplete. Sign in again before recording a payment.')
       return
     }
+    try {
+      const existing = readPendingFeePaymentAttempt(institutionId, invoice.id)
+      if (existing) {
+        setIdempotencyKey(existing.idempotencyKey)
+        if (existing.payload) {
+          setAmount(String(existing.payload.amount))
+          setMethod(existing.payload.paymentMethod)
+          setPaymentDate(existing.payload.paymentDate)
+          setReference(existing.payload.paymentReference ?? '')
+          setNotes(existing.payload.notes ?? '')
+          setAttemptLocked(true)
+          setError('A previous payment attempt has not been confirmed. Retry these exact details; do not create a second payment.')
+        }
+        return
+      }
+      const key = crypto.randomUUID()
+      savePendingFeePaymentAttempt(institutionId, invoice.id, { idempotencyKey: key, payload: null })
+      setIdempotencyKey(key)
+    } catch (loadError) {
+      setError(userFacingError(loadError, 'A safe payment retry token could not be saved. No payment was submitted.'))
+    }
+  }, [institutionId, invoice.id])
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!user || !institutionId || !idempotencyKey) {
+      setError('A saved payment request identifier is required. Close and reopen the payment form after checking your institution session.')
+      return
+    }
+    const entered = Number(amount)
+    if (!Number.isFinite(entered) || entered <= 0 || Math.round(entered * 100) !== entered * 100) {
+      setError('Enter a positive payment amount with no more than two decimal places.')
+      return
+    }
+
+    const payload = {
+      invoiceId: invoice.id,
+      amount: entered,
+      paymentMethod: method,
+      paymentReference: reference.trim() || null,
+      paymentDate,
+      notes: notes.trim() || null,
+    }
+    let attempt
+    try {
+      attempt = readPendingFeePaymentAttempt(institutionId, invoice.id)
+      if (!attempt || attempt.idempotencyKey !== idempotencyKey) {
+        throw new Error('The saved payment request key is missing or changed. No payment was submitted.')
+      }
+      if (attempt.payload) {
+        if (!sameFeePaymentAttemptPayload(attempt.payload, payload)) {
+          setAttemptLocked(true)
+          setAmount(String(attempt.payload.amount))
+          setMethod(attempt.payload.paymentMethod)
+          setPaymentDate(attempt.payload.paymentDate)
+          setReference(attempt.payload.paymentReference ?? '')
+          setNotes(attempt.payload.notes ?? '')
+          throw new Error('A previous request is still pending. The original details have been restored; retry those exact details to avoid a duplicate.')
+        }
+      } else {
+        if (entered > balance) {
+          throw new Error('The payment cannot exceed the current outstanding invoice balance.')
+        }
+        savePendingFeePaymentAttempt(institutionId, invoice.id, { idempotencyKey, payload })
+        setAttemptLocked(true)
+      }
+    } catch (storageError) {
+      setError(userFacingError(storageError, 'The original payment attempt could not be verified. No payment was submitted.'))
+      return
+    }
+
     setBusy(true)
     setError('')
     try {
-      const result = await recordFeePayment(mode, user!, {
-        invoiceId: invoice.id,
-        amount: entered,
-        paymentMethod: method,
-        paymentReference: reference,
-        paymentDate,
-        notes,
+      const result = await recordFeePayment(mode, user, {
+        ...payload,
+        idempotencyKey,
       })
-      onSaved(String(result.receipt_no ?? ''))
+      clearPendingFeePaymentAttempt(institutionId, invoice.id)
+      const receiptFallback = String(result.receipt_no ?? '')
+      try {
+        const receipt = await issueFeeReceipt(mode, user, {
+          paymentId: result.payment_id,
+          templateKey: 'default',
+        })
+        onSaved(receipt.receipt_number)
+      } catch {
+        onSaved(receiptFallback, 'Payment was recorded, but the formal receipt could not be issued. Open the Receipt Register to retry; do not record the payment again.')
+      }
     } catch (saveError) {
-      setError(userFacingError(saveError, 'Unable to record this payment.'))
+      const code = saveError && typeof saveError === 'object' && 'code' in saveError
+        ? String((saveError as { code?: unknown }).code ?? '')
+        : ''
+      const message = saveError && typeof saveError === 'object' && 'message' in saveError
+        ? String((saveError as { message?: unknown }).message ?? '')
+        : ''
+      const conflictingKey = message.toLowerCase().includes('already linked to different payment details')
+      const definitiveRejection = (/^[0-9A-Z]{5}$/.test(code))
+        && !code.startsWith('08') && code !== '40003' && !code.startsWith('57') && !conflictingKey
+      if (definitiveRejection) {
+        try {
+          const cleared = clearPendingFeePaymentAttempt(institutionId, invoice.id)
+          if (cleared) {
+            const nextKey = crypto.randomUUID()
+            savePendingFeePaymentAttempt(institutionId, invoice.id, { idempotencyKey: nextKey, payload: null })
+            setIdempotencyKey(nextKey)
+            setAttemptLocked(false)
+          } else {
+            setAttemptLocked(true)
+          }
+        } catch {
+          setAttemptLocked(true)
+        }
+      } else {
+        // Transport and unknown outcomes preserve the same key and immutable payload.
+        setAttemptLocked(true)
+      }
+      setError(userFacingError(saveError, 'The payment result is not confirmed. Retry the same saved payment details; do not create a new payment until the ledger has been checked.'))
     } finally {
       setBusy(false)
     }
   }
 
-  return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}>
+  return <div className="modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
     <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="fee-payment-title">
-      <div className="modal-heading"><div><div className="eyebrow">FEE COLLECTION</div><h2 id="fee-payment-title">Record a payment</h2><p>{String(invoice.invoice_no ?? 'Invoice')} · {String(invoice.student_name ?? 'Student')}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Close"><X size={19}/></button></div>
+      <div className="modal-heading"><div><div className="eyebrow">FEE COLLECTION</div><h2 id="fee-payment-title">Record a payment</h2><p>{String(invoice.invoice_no ?? 'Invoice')} · {String(invoice.student_name ?? 'Student')}</p></div><button type="button" className="icon-button" onClick={onClose} aria-label="Close" disabled={busy}> <X size={19}/></button></div>
       <div className="student-stat-card" style={{ marginBottom: 16 }}><span className="student-stat-label">Outstanding balance</span><strong>PKR {balance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div>
+      {attemptLocked && <p role="status" style={{ color: 'var(--warning, #8a5a00)', fontSize: 13 }}>This is a saved retry. Payment details are locked so the original request is not changed.</p>}
       <form className="modal-form" onSubmit={event => void submit(event)}>
-        <label className="field-label">Payment amount (PKR)<input className="input-control" type="number" min="0.01" max={balance} step="0.01" required value={amount} onChange={event => setAmount(event.target.value)}/></label>
-        <label className="field-label">Payment method<select className="input-control" value={method} onChange={event => setMethod(event.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="online">Online</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
-        <label className="field-label">Payment date<input className="input-control" type="date" required max={localDateValue()} value={paymentDate} onChange={event => setPaymentDate(event.target.value)}/></label>
-        <label className="field-label">Reference / transaction ID<input className="input-control" value={reference} onChange={event => setReference(event.target.value)} maxLength={120}/></label>
-        <label className="field-label">Notes<textarea className="input-control textarea-control" value={notes} onChange={event => setNotes(event.target.value)} maxLength={1000}/></label>
+        <label className="field-label">Payment amount (PKR)<input className="input-control" type="number" min="0.01" max={balance} step="0.01" required value={amount} onChange={event => setAmount(event.target.value)} disabled={attemptLocked || busy}/></label>
+        <label className="field-label">Payment method<select className="input-control" value={method} onChange={event => setMethod(event.target.value)} disabled={attemptLocked || busy}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="online">Online</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label>
+        <label className="field-label">Payment date<input className="input-control" type="date" required max={localDateValue()} value={paymentDate} onChange={event => setPaymentDate(event.target.value)} disabled={attemptLocked || busy}/></label>
+        <label className="field-label">Reference / transaction ID<input className="input-control" value={reference} onChange={event => setReference(event.target.value)} maxLength={120} disabled={attemptLocked || busy}/></label>
+        <label className="field-label">Notes<textarea className="input-control textarea-control" value={notes} onChange={event => setNotes(event.target.value)} maxLength={1000} disabled={attemptLocked || busy}/></label>
         {error && <p role="alert" style={{ color: 'var(--danger, #b42318)', fontSize: 13 }}>{error}</p>}
-        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-primary" disabled={busy}>{busy ? 'Recording…' : 'Record payment'}</button></div>
+        <div className="modal-actions"><button type="button" className="button button-outline" onClick={onClose} disabled={busy}>Cancel</button><button className="button button-primary" disabled={busy || !idempotencyKey}>{busy ? 'Recording…' : attemptLocked ? 'Retry same payment' : 'Record payment'}</button></div>
       </form>
     </section>
   </div>
 }
-
 function FeePaymentHistoryDialog({ invoice, onClose }: { invoice: RecordRow; onClose: () => void }) {
   const { mode, user } = useAuth()
   useModalControls(onClose)
@@ -1763,11 +1884,11 @@ export function RecordModule({ module, onToast, initialWindow, showWindowNavigat
     </> : <div className="page-title-row"><div><div className="eyebrow">INSTITUTION WORKSPACE</div><h1>{module.title}</h1><p>{module.description}</p></div>{canCreate && <button className="button button-primary" onClick={() => { setEditing(null); setShowForm(true) }}><Plus size={17}/> Add {module.title.replace(/s$/, '').toLowerCase()}</button>}</div>}
     {(!operationalWorkspace || activeOperationalView?.key === operationalWorkspace.views[0]?.key) && <ModuleInsights module={module} rows={rows} loading={loading}/>}
     <div className="table-card"><div className="table-toolbar"><div className="table-count"><strong>{filtered.length}</strong> records <span>·</span> Live institutional database</div><div className="toolbar-actions"><div className="search-box"><Search size={16}/><input placeholder="Search records…" value={search} onChange={event => { setSearch(event.target.value); setCurrentPage(1) }}/></div><button className="icon-button" onClick={() => void load()} aria-label="Refresh records"><RefreshCw size={16}/></button></div></div>
-      {loading ? <div className="table-empty"><RefreshCw className="spin" size={21}/> Loading records…</div> : filtered.length === 0 ? <div className="table-empty"><div className="empty-icon"><AlertCircle size={22}/></div><strong>{search ? 'No matching records' : 'No records yet'}</strong><span>{search ? 'Try another search term.' : canEdit ? 'Add the first record to start using this module.' : 'Records will appear here when your institution adds them.'}</span></div> : <div className="table-scroll"><table><thead><tr>{module.columns.map(column => <th key={column.key} aria-sort={sortKey===column.key?(sortDirection==='asc'?'ascending':'descending'):'none'}><button type="button" className="ed360-sort-header" onClick={()=>toggleSort(column.key)}>{column.label}<span aria-hidden="true">{sortMark(column.key)}</span></button></th>)}<th className="action-column">Actions</th></tr></thead><tbody>{filteredPageRows.map(row => <tr key={row.id}>{module.columns.map(column => <td key={column.key}>{column.key === 'created_at' || column.key === 'due_date' || column.key === 'exam_date' ? niceDate(row[column.key]) : column.key === 'balance' && module.key === 'fees' ? outstandingInvoiceBalance(row).toLocaleString(undefined, { maximumFractionDigits: 2 }) : column.key === 'status' || column.key === 'result_status' ? <span className={`status-pill status-${String(row[column.key] ?? '').toLowerCase()}`}>{String(row[column.key] ?? '—').replace('_', ' ')}</span> : ['amount', 'paid_amount', 'balance', 'marks_obtained', 'total_marks'].includes(column.key) ? Number(row[column.key] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(row[column.key] ?? '—')}</td>)}<td className="row-actions ed360-student-actions"><RowActionMenu label={module.title+' actions'}><button type="button" onClick={() => setViewing(row)}><Eye size={15}/> View record</button>{module.key === 'fees' && <button type="button" onClick={() => setHistoryTarget(row)}>History</button>}{module.key === 'fees' && canCollectFeePayment && outstandingInvoiceBalance(row) > 0 && <button type="button" onClick={() => setPaymentTarget(row)}>Collect payment</button>}{canEdit && !(module.key === 'assignment_submissions' && user!.role === 'student' && ['graded', 'returned'].includes(String(row.status))) && <button type="button" onClick={() => { setEditing(row); setShowForm(true) }}><Edit3 size={15}/> Edit record</button>}{canDeleteRecord(row) && !(module.key === 'fees' && Number(row.paid_amount ?? 0) > 0) && <button type="button" className="danger-icon" onClick={() => void remove(row)}><Trash2 size={15}/> Delete record</button>}</RowActionMenu></td></tr>)}</tbody></table></div>}
+      {loading ? <div className="table-empty"><RefreshCw className="spin" size={21}/> Loading records…</div> : filtered.length === 0 ? <div className="table-empty"><div className="empty-icon"><AlertCircle size={22}/></div><strong>{search ? 'No matching records' : 'No records yet'}</strong><span>{search ? 'Try another search term.' : canEdit ? 'Add the first record to start using this module.' : 'Records will appear here when your institution adds them.'}</span></div> : <div className="table-scroll"><table><thead><tr>{module.columns.map(column => <th key={column.key} aria-sort={sortKey===column.key?(sortDirection==='asc'?'ascending':'descending'):'none'}><button type="button" className="ed360-sort-header" onClick={()=>toggleSort(column.key)}>{column.label}<span aria-hidden="true">{sortMark(column.key)}</span></button></th>)}<th className="action-column">Actions</th></tr></thead><tbody>{filteredPageRows.map(row => <tr key={row.id}>{module.columns.map(column => <td key={column.key}>{column.key === 'created_at' || column.key === 'due_date' || column.key === 'exam_date' ? niceDate(row[column.key]) : column.key === 'balance' && module.key === 'fees' ? outstandingInvoiceBalance(row).toLocaleString(undefined, { maximumFractionDigits: 2 }) : column.key === 'status' || column.key === 'result_status' ? <span className={`status-pill status-${String(row[column.key] ?? '').toLowerCase()}`}>{String(row[column.key] ?? '—').replace('_', ' ')}</span> : ['amount', 'paid_amount', 'balance', 'marks_obtained', 'total_marks'].includes(column.key) ? Number(row[column.key] ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 }) : String(row[column.key] ?? '—')}</td>)}<td className="row-actions ed360-student-actions"><RowActionMenu label={module.title+' actions'}><button type="button" onClick={() => setViewing(row)}><Eye size={15}/> View record</button>{module.key === 'fees' && <button type="button" onClick={() => setHistoryTarget(row)}>History</button>}{module.key === 'fees' && canCollectFeePayment && (outstandingInvoiceBalance(row) > 0 || hasPendingFeePaymentAttempt(user?.institutionId, row.id)) && <button type="button" onClick={() => setPaymentTarget(row)}>{hasPendingFeePaymentAttempt(user?.institutionId, row.id) ? 'Retry / continue' : 'Collect payment'}</button>}{canEdit && !(module.key === 'assignment_submissions' && user!.role === 'student' && ['graded', 'returned'].includes(String(row.status))) && <button type="button" onClick={() => { setEditing(row); setShowForm(true) }}><Edit3 size={15}/> Edit record</button>}{canDeleteRecord(row) && !(module.key === 'fees' && Number(row.paid_amount ?? 0) > 0) && <button type="button" className="danger-icon" onClick={() => void remove(row)}><Trash2 size={15}/> Delete record</button>}</RowActionMenu></td></tr>)}</tbody></table></div>}
     </div>
     <WorkspacePagination page={currentPage} pageCount={filteredPageCount} pageSize={pageSize} total={filtered.length} onChange={setCurrentPage}/>
     {formDialog}{detailDialog}
-    {paymentTarget && <FeePaymentDialog invoice={paymentTarget} onClose={() => setPaymentTarget(null)} onSaved={(receiptNo) => { setPaymentTarget(null); onToast(`Payment recorded successfully. Receipt ${receiptNo}.`); void load() }}/>}
+    {paymentTarget && <FeePaymentDialog invoice={paymentTarget} onClose={() => setPaymentTarget(null)} onSaved={(receiptNo, warning) => { setPaymentTarget(null); if (warning) onToast(warning, true); else onToast(`Payment recorded successfully. Receipt ${receiptNo}.`); void load() }}/>}
     {historyTarget && <FeePaymentHistoryDialog invoice={historyTarget} onClose={() => setHistoryTarget(null)}/>}
   </div>
 }

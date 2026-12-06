@@ -18,9 +18,28 @@ jobs:
   verify-and-build:
     name: Verify source and build production assets
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: gidc-payment-test
+          POSTGRES_DB: gidc_payment_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gidc_payment_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     env:
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: gidc-payment-test
+      PGDATABASE: gidc_payment_test
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -65,6 +84,9 @@ jobs:
       - name: Audit modal keyboard behavior and specialist workspace visual coverage
         run: npm run audit:modal-windows
 
+      - name: Check encrypted backup exporter syntax
+        run: node --check scripts/backup-gidc.mjs
+
       - name: Verify project structure, navigation and security guards
         run: npm run verify:project
 
@@ -88,6 +110,17 @@ jobs:
 
       - name: Test finance calculations
         run: npm run test:finance
+
+      - name: Install PostgreSQL client for isolated finance tests
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql --version
+
+      - name: Apply fee payment migration and test same-key retries, authorization and concurrency
+        run: bash scripts/test-fee-payment-idempotency.sh
 
       - name: Test private file permissions
         run: npm run test:file-access

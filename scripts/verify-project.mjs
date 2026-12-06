@@ -1106,7 +1106,9 @@ check('Module definitions and generic CRUD table allowlist remain valid', () => 
   for (const table of ['fee_payments','fee_payment_allocations','fee_audit_logs','employee_salary_profiles','payroll_runs','payroll_items']) {
     assert.ok(readOnlyTables.includes(table), table + ' must be read-only to generic CRUD')
   }
-  assert.ok(dataSource.includes("rpc('record_fee_payment'"), 'Payment creation must remain on its atomic RPC')
+  assert.ok(dataSource.includes("rpc('record_fee_payment_idempotent'"), 'Payment creation must use the idempotent atomic RPC')
+  assert.ok(dataSource.includes('p_idempotency_key: input.idempotencyKey'), 'Payment creation must pass a stable request key')
+  assert.ok(!dataSource.includes("rpc('record_fee_payment'"), 'Unkeyed legacy payment RPC calls must not remain in the data layer')
   for (const operation of ['createRecord', 'updateRecord', 'deleteRecord', 'recordFeePayment']) assert.ok(dataSource.includes(`export async function ${operation}`), `${operation} is missing`)
 })
 
@@ -1192,7 +1194,17 @@ check('Finance menu destinations open the dedicated fee and ledger workspace', (
     assert.ok(finance.includes(value), 'Finance workflow is missing ' + value)
   }
   assert.ok(finance.includes('Refund request recorded for manual processing'), 'Refund workflow must not claim an external payment-provider transfer')
-  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment'"), 'Fee payments must use the atomic record_fee_payment database operation')
+  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment_idempotent'"), 'Fee payments must use the idempotent atomic record_fee_payment database operation')
+  assert.ok(read('src/components/FinanceWorkspace.tsx').includes('savePendingFeePaymentAttempt'), 'Payment form must persist its stable retry key and immutable payload')
+  assert.ok(read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('fee_payments_institution_idempotency_key_uq'), 'Payment retries must have a database-enforced unique request key')
+  assert.ok(read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('fee_invoices_paid_amount_adjusted_total_check'), 'Payment totals must respect fines and discounts as well as base invoice amounts')
+  assert.ok(read('scripts/test-fee-payment-idempotency.sql').includes('adjusted_total_test'), 'Database regression suite must settle a fine/discount-adjusted invoice')
+  assert.ok(!read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('revoke all on function public.record_fee_payment('), 'Phase-one migration must preserve old-client compatibility')
+  assert.equal(fs.existsSync(path.join(root, 'supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql')), false, 'Phase-two legacy RPC retirement must not run in automatic supabase db push')
+  assert.ok(read('supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql').includes('revoke all on function public.record_fee_payment('), 'Manual Phase-two proposal must retire the old unkeyed fee RPCs after frontend rollout')
+  assert.ok(read('supabase/rollback/rollback_20261206123000_restore_legacy_payment_rpc_grants.sql').includes('grant execute on function public.record_fee_payment('), 'Phase-two legacy RPC retirement must have a tested grant rollback')
+assert.ok(read('src/components/RecordModule.tsx').includes('savePendingFeePaymentAttempt'), 'Student record fee payments must persist their retry attempt')
+  assert.ok(read('src/components/RecordModule.tsx').includes('issueFeeReceipt'), 'Student record payment flow must issue the same canonical formal receipt')
 })
 
 check('Payroll routes use database salary, approval and payment workflows', () => {
@@ -1722,6 +1734,56 @@ check('Admission transitions are enforced by the database and reviewed with trus
   assert.ok(!updateHandler.includes('application_reviewed_by:'), 'The browser must not choose the reviewer identity')
   assert.ok(!updateHandler.includes('application_reviewed_at:'), 'The browser must not choose the review timestamp')
   assert.ok(!updateHandler.includes('application_submitted_at:'), 'The browser must not choose submission timestamps')
+})
+
+check('GIDC encrypted off-site backup exports app DB, Auth and every Storage object before private upload', () => {
+  const backup = read('scripts/backup-gidc.mjs')
+  const backupWorkflow = read('.github/workflows/gidc-encrypted-offsite-backup.yml')
+  for (const value of [
+    'supabase@latest',
+    'pg_dump',
+    "--schema=auth",
+    'storage.listBuckets',
+    '.storage.from(bucketId).list',
+    '.storage.from(bucketId).download',
+    'sha256',
+    'backup-manifest.json',
+    'runtime-inventory.json',
+    'managed-schema-customizations.json',
+    'managed_schema_policies',
+    'managed_schema_triggers',
+    "path.join(pg17BinDir, 'pg_dump')",
+    "path.join(pg17BinDir, 'psql')",
+    'owner_id',
+    'user_metadata',
+  ]) {
+    assert.ok(backup.includes(value), 'Backup exporter is missing required safeguard/export: ' + value)
+  }
+  for (const value of [
+    'workflow_dispatch:',
+    'AGE_RECIPIENT',
+    'R2_BACKUP_STORAGE_BUDGET_BYTES',
+    'SUPABASE_DB_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'R2_ACCESS_KEY_ID',
+    'R2_SECRET_ACCESS_KEY',
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'AGE_RECIPIENT',
+    'age -r',
+    'head-object',
+    'sha256sum',
+    'postgresql-client-17',
+    'apt.postgresql.org',
+    'PG17_BIN_DIR',
+    'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8',
+  ]) {
+    assert.ok(backupWorkflow.includes(value), 'Encrypted backup workflow is missing: ' + value)
+  }
+  assert.doesNotMatch(backupWorkflow, /actions\/upload-artifact/, 'Sensitive backup material must not be uploaded as public workflow artifacts')
+  assert.match(backupWorkflow, /AWS_ACCESS_KEY_ID:.*R2_ACCESS_KEY_ID/, 'R2 credentials must be mapped into AWS CLI environment names')
+  assert.match(backupWorkflow, /AWS_SECRET_ACCESS_KEY:.*R2_SECRET_ACCESS_KEY/, 'R2 secret must be mapped into AWS CLI environment name')
+  assert.doesNotMatch(backupWorkflow, /^\s*schedule:/m, 'Backup remains manual until secrets, destination and restore path have been configured')
 })
 
 console.log('\nRole workspace counts:')

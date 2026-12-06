@@ -1,0 +1,178 @@
+name: GIDC encrypted off-site backup (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gidc-offsite-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export, encrypt, upload and verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_BUCKET: ${{ secrets.R2_BUCKET }}
+      AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+      R2_BACKUP_STORAGE_BUDGET_BYTES: ${{ vars.R2_BACKUP_STORAGE_BUDGET_BYTES }}
+      PG17_BIN_DIR: /usr/lib/postgresql/17/bin
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+      AWS_EC2_METADATA_DISABLED: "true"
+    steps:
+      - name: Check out backup scripts
+        uses: actions/checkout@v6
+
+      - name: Validate protected backup configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in SUPABASE_DB_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY \
+            R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET \
+            AGE_RECIPIENT R2_BACKUP_STORAGE_BUDGET_BYTES; do
+            if [[ -z "${!name:-}" ]]; then missing+=("$name"); fi
+          done
+          if (( ${#missing[@]} )); then
+            printf 'Backup is not configured. Missing protected settings: %s\n' "${missing[*]}"
+            echo "No database connection, Storage export or upload was attempted."
+            exit 1
+          fi
+          if [[ ! "$AGE_RECIPIENT" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "AGE_RECIPIENT must be an age public recipient; private decryption identities must stay offline."
+            exit 1
+          fi
+          if [[ ! "$R2_BACKUP_STORAGE_BUDGET_BYTES" =~ ^[0-9]+$ ]] || (( R2_BACKUP_STORAGE_BUDGET_BYTES == 0 )); then
+            echo "R2_BACKUP_STORAGE_BUDGET_BYTES must be a positive account-approved byte budget."
+            exit 1
+          fi
+          if [[ ! "$R2_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]]; then
+            echo "R2_ACCOUNT_ID format is invalid."
+            exit 1
+          fi
+          echo "Protected backup configuration is present. Values are not printed."
+
+      - name: Install PostgreSQL 17 client, age and backup utilities
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y curl ca-certificates gnupg age jq awscli
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          KEY_FINGERPRINT="$(gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc | awk -F: '/^fpr:/ {print $10; exit}')"
+          [[ "$KEY_FINGERPRINT" == "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8" ]] || { echo "PostgreSQL APT signing key fingerprint mismatch."; exit 1; }
+          . /etc/os-release
+          printf 'Types: deb\nURIs: https://apt.postgresql.org/pub/repos/apt\nSuites: %s-pgdg\nArchitectures: %s\nComponents: main\nSigned-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc\n' "$VERSION_CODENAME" "$(dpkg --print-architecture)" | sudo tee /etc/apt/sources.list.d/pgdg.sources >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+          /usr/lib/postgresql/17/bin/psql --version
+          age --version
+          jq --version
+          aws --version
+
+      - name: Export application database, Auth and every Storage object
+        shell: bash
+        env:
+          RUNNER_TEMP: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          set +x
+          node scripts/backup-gidc.mjs
+
+      - name: Encrypt complete backup, upload to private R2 and verify remote checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+
+          BACKUP_ROOT="$RUNNER_TEMP/gidc-full-backup"
+          STAMP="$(date -u +'%Y%m%dT%H%M%SZ')"
+          ARCHIVE="$RUNNER_TEMP/gidc-full-$STAMP.tar.gz"
+          ENCRYPTED="$ARCHIVE.age"
+          REMOTE_COPY="$RUNNER_TEMP/gidc-r2-verify.age"
+          R2_ENDPOINT="https://$R2_ACCOUNT_ID.r2.cloudflarestorage.com"
+          REMOTE_KEY="gidc-backups/gidc-full-$STAMP.tar.gz.age"
+          R2_LIST="$RUNNER_TEMP/r2-backups.json"
+          R2_HEAD="$RUNNER_TEMP/r2-backup-head.json"
+
+          cleanup() {
+            rm -rf "$BACKUP_ROOT" "$ARCHIVE" "$ENCRYPTED" "$REMOTE_COPY" "$R2_LIST" "$R2_HEAD"
+          }
+          trap cleanup EXIT
+
+          test -s "$BACKUP_ROOT/backup-manifest.json"
+          tar -C "$RUNNER_TEMP" -czf "$ARCHIVE" gidc-full-backup
+          test -s "$ARCHIVE"
+
+          age -r "$AGE_RECIPIENT" -o "$ENCRYPTED" "$ARCHIVE"
+          test -s "$ENCRYPTED"
+          LOCAL_SHA="$(sha256sum "$ENCRYPTED" | awk '{print $1}')"
+          LOCAL_SIZE="$(stat -c '%s' "$ENCRYPTED")"
+
+          aws s3api head-bucket --bucket "$R2_BUCKET" --endpoint-url "$R2_ENDPOINT" --region auto
+          aws s3api list-objects-v2 \
+            --bucket "$R2_BUCKET" \
+            --prefix "gidc-backups/" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --output json > "$R2_LIST"
+
+          EXISTING_BYTES="$(jq '[.Contents[]?.Size] | add // 0' "$R2_LIST")"
+          if (( EXISTING_BYTES + LOCAL_SIZE > R2_BACKUP_STORAGE_BUDGET_BYTES )); then
+            echo "Backup refused: current GIDC backup prefix plus this encrypted generation would exceed the configured R2 storage budget."
+            echo "No objects were uploaded or pruned. Review account-wide R2 Standard usage and adjust the approved budget."
+            exit 1
+          fi
+
+          aws s3 cp "$ENCRYPTED" "s3://$R2_BUCKET/$REMOTE_KEY" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --content-type application/octet-stream \
+            --metadata "sha256=$LOCAL_SHA" \
+            --only-show-errors
+
+          aws s3api head-object \
+            --bucket "$R2_BUCKET" \
+            --key "$REMOTE_KEY" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --output json > "$R2_HEAD"
+
+          REMOTE_SIZE="$(jq -r '.ContentLength' "$R2_HEAD")"
+          REMOTE_METADATA_SHA="$(jq -r '.Metadata.sha256 // empty' "$R2_HEAD")"
+          if [[ "$REMOTE_SIZE" != "$LOCAL_SIZE" || "$REMOTE_METADATA_SHA" != "$LOCAL_SHA" ]]; then
+            echo "Remote R2 object metadata does not match the encrypted local generation."
+            exit 1
+          fi
+
+          aws s3 cp "s3://$R2_BUCKET/$REMOTE_KEY" "$REMOTE_COPY" \
+            --endpoint-url "$R2_ENDPOINT" \
+            --region auto \
+            --only-show-errors
+          REMOTE_SHA="$(sha256sum "$REMOTE_COPY" | awk '{print $1}')"
+          if [[ "$REMOTE_SHA" != "$LOCAL_SHA" ]]; then
+            echo "Downloaded R2 object checksum does not match the local encrypted generation."
+            exit 1
+          fi
+
+          echo "Encrypted GIDC recovery bundle uploaded and verified."
+          echo "Generation: $STAMP"
+          echo "Encrypted bytes: $LOCAL_SIZE"
+          echo "SHA-256: $LOCAL_SHA"
+          echo "Storage object count: $(jq -r '.storage_object_count' "$BACKUP_ROOT/backup-manifest.json")"
+          echo "Storage buckets: $(jq -r '.storage_buckets | length' "$BACKUP_ROOT/backup-manifest.json")"
+          echo "The backup is not a proven restore until the separate restore drill passes."
