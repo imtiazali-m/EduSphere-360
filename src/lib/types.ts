@@ -12,6 +12,7 @@ export interface AppUser {
   linkedStudentId?: string | null
   linkedStudentIds?: string[]
   membershipStatus?: 'active' | 'invited' | 'suspended'
+  unlinkedRegistration?: boolean
   customAccessConfigured?: boolean
   customRolePermissions?: Record<string, string[]>
   customRoleScopes?: { campusId: string | null; departmentId: string | null }[]
