@@ -93,7 +93,7 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] Frontend sends a stable key and persists exact attempt details before submitting.
 - [x] Retry dialog preserves exact data and remains accessible when the invoice balance reaches zero.
 - [x] Source regression checks added to `scripts/test-finance.mjs` for both payment screens.
-- [x] Disposable PostgreSQL 17 migration and concurrency test harness added to GitHub Actions; final CI execution result is pending.
+- [x] Disposable PostgreSQL 17 migration and concurrency test harness added to GitHub Actions, including separate preflight-failure and adjusted-total settlement cases; latest execution is pending.
 
 ### Not yet proven
 
@@ -106,9 +106,9 @@ Release is staged to avoid downtime: apply the additive Phase 1 migration first 
 - [x] Two legitimate, different-key partial payments updated the invoice and created one allocation/audit event per payment.
 - [x] Historical payment row remained unchanged; owner collection allowed; student and anon denied; legacy unkeyed functions revoked in the disposable test.
 - [x] Simultaneous same-invoice/same-key/same-payload test has passed on the earlier staged migration revision (run #4811); the same scenario is retained in the current fixture.
-- [ ] Fine/discount adjusted invoice settlement and full-balance retry test on the current migration revision is awaiting CI run #5033.
+- [ ] Fine/discount adjusted invoice settlement, full-balance retry, invalid-existing-row preflight failure, and Phase 2 rollback tests are awaiting CI on the current branch head.
 - [ ] Owner/admin/accountant positive and student/parent/teacher/exam-officer negative API tests.
-- [ ] Backup and restore verified before a production migration.
+- [ ] Backup and restore verified before a production migration. The encrypted manual-only workflow is prepared, but no GitHub credentials, R2 bucket, private age identity or real backup object has been configured.
 - [ ] Production migration and frontend release executed together.
 - [ ] Post-release HTTP/PostgREST retry test with a controlled test invoice and full ledger reconciliation.
 
