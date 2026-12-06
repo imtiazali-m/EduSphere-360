@@ -88,7 +88,6 @@ requireText(navCss,/pro-search-results/,'Global search result list must have res
 requireText(attendanceCss,/mark-late/,'Late status must have visible styling.')
 requireText(attendanceCss,/attendance-correction-reason/,'Correction reason must have visible styling.')
 
-console.log('PASS Prompt 5 hardening source regression checks.')
 
 const atomicExamMigration=read('supabase/migrations/20261206162000_atomic_exam_marks_batch.sql')
 requireText(atomicExamMigration,/security invoker/i,'Atomic marks RPC must preserve caller RLS through SECURITY INVOKER.')
@@ -97,4 +96,6 @@ requireText(atomicExamMigration,/jsonb_array_elements/,'Atomic marks RPC must va
 requireText(atomicExamMigration,/A student appears more than once/,'Atomic marks RPC must reject duplicate students in one register.')
 requireText(atomicExamMigration,/expected_updated_at/,'Atomic marks RPC must prevent stale concurrent overwrites.')
 requireText(atomicExamMigration,/New marks cannot be added after the examination approval workflow has started/,'Atomic marks RPC must protect submitted exam workflows from late draft inserts.')
-requireText(atomicExamMigration,/revoke all on function public\\.save_exam_marks_batch\\(uuid,uuid,jsonb\\) from public, anon/i,'Atomic marks RPC must not be executable by anonymous/public callers.')
+requireText(atomicExamMigration,/revoke all on function public\.save_exam_marks_batch\(uuid,uuid,jsonb\) from public, anon/i,'Atomic marks RPC must not be executable by anonymous/public callers.')
+
+console.log('PASS Prompt 5 hardening source regression checks, including atomic examination mark persistence.')
