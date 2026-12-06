@@ -773,7 +773,7 @@ check('Non-active staff memberships cannot enter student or family portal pages'
   const registration = read('src/components/PortalRegistrationScreen.tsx')
   assert.ok(authSource.includes('unlinkedRegistration: true') && authSource.includes("membershipStatus: 'invited'"), 'A verified applicant with a failed invitation must remain in a restricted recovery state')
   assert.ok(registration.includes('user.unlinkedRegistration === true') && registration.includes('Correct registration details'), 'An unlinked applicant must be able to correct and resubmit details without another Auth account')
-  assert.ok(registration.includes('this account has no access to student or family records'), 'Registration recovery must clearly remain outside the student/family data boundary')
+  assert.ok(registration.includes('This account has no access to student or family records'), 'Registration recovery must clearly remain outside the student/family data boundary')
 })
 
 check('Self-service password recovery sends email and completes the authenticated reset flow', () => {
