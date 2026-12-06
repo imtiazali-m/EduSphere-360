@@ -15,7 +15,7 @@ const edge = read('supabase/functions/portal-access/index.ts')
 const css = read('src/styles/auth-experience.css')
 const sql = read('supabase/migrations/20261203190743_student_guardian_portal_access.sql')
 const guardianRecovery = read('supabase/migrations/20261206115351_20261206114500_allow_guardian_relink_after_unlink.sql')
-const studentRecovery = read('supabase/migrations/20261206123500_allow_rejected_unlinked_student_portal_reinvitation.sql')
+const studentRecovery = read('supabase/migrations/20261206121146_20261206123500_allow_rejected_unlinked_student_portal_reinvitation.sql')
 
 assert.match(app, /routePath\.startsWith\('#\/portal-register'\)/, 'The direct portal-registration route must be recognised')
 assert.match(app, /route\.screen==='portal-register'\?<PortalRegistrationScreen/, 'The registration route must render the registration screen')
