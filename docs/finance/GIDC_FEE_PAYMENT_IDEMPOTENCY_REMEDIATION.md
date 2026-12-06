@@ -50,6 +50,7 @@ Files:
 - A new payment dialog reserves a UUID and persists it before any payment request.
 - Before the first RPC call, the exact immutable request payload is saved in browser local storage, scoped by institution and invoice.
 - On a network timeout or unknown outcome, the key and exact payload remain saved; the form locks those fields and offers a retry of the same request.
+- Only definite SQLSTATE rejections that prove the transaction failed release the attempt so staff can correct input. PostgREST error codes, connection errors, serialization/commit-unknown outcomes and idempotency-key conflicts do not clear the marker; the original exact payload stays locked for reconciliation/retry.
 - If a prior request is restored after refresh or from another tab, the UI restores the exact saved amount, method, date, reference and notes.
 - A pending request remains available from the invoice register even if the invoice now shows a zero balance; this supports recovery after a server commit whose response was lost.
 - Malformed saved retry state fails closed instead of being silently discarded.
