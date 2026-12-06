@@ -88,7 +88,7 @@ export function AssessmentWorkspace({workspaceKey,onToast}:Props){
 
  const load=useCallback(async()=>{
   if(!supabase||!user){setLoading(false);return}
-  setLoading(true);setError('')
+  setLoading(true);setError('');setPlacementsAvailable(false)
   const read=async(q:any)=>{try{const {data,error}=await q;if(error)throw error;return data??[]}catch(e){if(!learner)setError(old=>old||(e instanceof Error?e.message:'Some examination records could not be loaded'));return []}}
   const staff=learner?Promise.resolve([]):null
   const placementRead=learner?Promise.resolve({rows:[] as Row[],verified:false}):(async()=>{try{const {data,error}=await supabase.from('student_placements').select('student_id,class_id,effective_from,effective_to,status').eq('institution_id',user.institutionId).order('effective_from',{ascending:false}).limit(5000);if(error)throw error;return {rows:data??[],verified:true}}catch(e){setError(old=>old||(e instanceof Error?e.message:'Class placement history could not be loaded'));return {rows:[] as Row[],verified:false}}})()
