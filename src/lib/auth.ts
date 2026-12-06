@@ -1,5 +1,5 @@
 import type { AppRole, AppUser } from './types'
-import { supabase } from './supabase'
+import { setAuthRememberPreference, supabase } from './supabase'
 
 export async function getCloudUserContext(userId: string): Promise<AppUser> {
   if (!supabase) throw new Error('Cloud mode is not configured. Add the Supabase URL and publishable key to .env.local.')
@@ -8,11 +8,73 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     supabase.auth.getUser(),
   ])
   if (profileError) throw profileError
-  const { data: membership, error: membershipError } = await supabase
-    .from('memberships').select('institution_id,role,institutions(name,institution_type)')
-    .eq('user_id', userId).eq('status', 'active').limit(1).maybeSingle()
+  let { data: membership, error: membershipError } = await supabase
+    .from('memberships').select('institution_id,role,status,institutions(name,institution_type)')
+    .eq('user_id', userId).in('status', ['active','invited','suspended']).limit(1).maybeSingle()
   if (membershipError) throw membershipError
-  if (!membership) throw new Error('This login has no active institution account. Ask your administrator to create or activate your account.')
+
+  // Public role access is granted only after email verification and server-side invitation checks.
+  const pendingRegistration = authData.user?.user_metadata?.portal_registration
+  if (!membership && pendingRegistration && typeof pendingRegistration === 'object') {
+    const { data: submitted, error: submitError } = await supabase.functions.invoke('portal-access', {
+      body: { action: 'submit_request', registration: pendingRegistration },
+    })
+    if (!submitError && submitted?.success === true) {
+      const result = await supabase.from('memberships')
+        .select('institution_id,role,status,institutions(name,institution_type)')
+        .eq('user_id', userId).in('status', ['active','invited','suspended']).limit(1).maybeSingle()
+      membership = result.data
+      membershipError = result.error
+      if (membershipError) throw membershipError
+    }
+
+    // Keep a verified but not-yet-linked identity in a restricted registration-only
+    // state. It receives no institution membership and cannot open the dashboard.
+    // This allows the applicant to correct an expired invitation or mistyped detail
+    // without creating a second Auth identity or revealing whether a student exists.
+    if (!membership) {
+      const registration = pendingRegistration as Record<string, unknown>
+      const role: AppRole = registration.requestType === 'parent' ? 'parent' : 'student'
+      return {
+        id: userId,
+        email: authData.user?.email ?? profile?.email ?? '',
+        fullName: String(registration.applicantFullName ?? profile?.full_name ?? 'Portal applicant'),
+        role,
+        institutionId: '',
+        institutionName: 'Government Islamia Degree College Badin',
+        institutionType: 'college',
+        linkedStudentId: null,
+        linkedStudentIds: [],
+        membershipStatus: 'invited',
+        unlinkedRegistration: true,
+        customAccessConfigured: false,
+        customRolePermissions: {},
+        customRoleScopes: [],
+      }
+    }
+  }
+  if (!membership) {
+    // An authenticated identity without a college membership may enter only the
+    // registration-only state. It receives no institution role access; the server
+    // still requires a verified email, a one-use college invitation and an exact
+    // match to the existing approved admission before creating an invited member.
+    return {
+      id: userId,
+      email: authData.user?.email ?? profile?.email ?? '',
+      fullName: profile?.full_name ?? String(authData.user?.user_metadata?.full_name ?? 'Portal applicant'),
+      role: 'student',
+      institutionId: '',
+      institutionName: 'Government Islamia Degree College Badin',
+      institutionType: 'college',
+      linkedStudentId: null,
+      linkedStudentIds: [],
+      membershipStatus: 'invited',
+      unlinkedRegistration: true,
+      customAccessConfigured: false,
+      customRolePermissions: {},
+      customRoleScopes: [],
+    }
+  }
   const institution = membership.institutions as unknown as { name: string; institution_type?: string } | null
   const role = membership.role as AppRole
 
@@ -52,14 +114,17 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     }
   }
 
-  let linkedStudentId: string | null = null
+  let linkedStudentIds: string[] = []
   if (role === 'student') {
     const { data: student } = await supabase.from('students').select('id').eq('user_id', userId).eq('institution_id', membership.institution_id).maybeSingle()
-    linkedStudentId = student?.id ?? null
+    linkedStudentIds = student?.id ? [student.id] : []
   } else if (role === 'parent') {
-    const { data: guardianLink } = await supabase.from('student_guardians').select('student_id').eq('parent_user_id', userId).eq('institution_id', membership.institution_id).limit(1).maybeSingle()
-    linkedStudentId = guardianLink?.student_id ?? null
+    const { data: guardianLinks } = await supabase.from('student_guardians').select('student_id')
+      .eq('parent_user_id', userId).eq('institution_id', membership.institution_id)
+    linkedStudentIds = Array.from(new Set((guardianLinks ?? []).map(row => String(row.student_id))))
   }
+  const linkedStudentId = linkedStudentIds[0] ?? null
+  const unlinkedPortalRegistration = ['parent','student'].includes(role) && membership.status === 'suspended' && linkedStudentIds.length === 0
   return {
     id: userId,
     email: authData.user?.email ?? profile?.email ?? '',
@@ -69,14 +134,18 @@ export async function getCloudUserContext(userId: string): Promise<AppUser> {
     institutionName: institution?.name ?? 'Institution',
     institutionType: institution?.institution_type ?? undefined,
     linkedStudentId,
+    linkedStudentIds,
+    membershipStatus: membership.status as 'active' | 'invited' | 'suspended',
+    unlinkedRegistration: unlinkedPortalRegistration,
     customAccessConfigured,
     customRolePermissions,
     customRoleScopes: activeAssignments.map(row => ({ campusId: row.campus_id, departmentId: row.department_id })),
   }
 }
 
-export async function cloudSignIn(email: string, password: string) {
+export async function cloudSignIn(email: string, password: string, rememberMe = true) {
   if (!supabase) throw new Error('Cloud mode is not configured. Add your Supabase settings first.')
+  setAuthRememberPreference(rememberMe)
   const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })
   if (error) {
     const message = `${error.message} ${'code' in error ? String(error.code ?? '') : ''}`.toLowerCase()

@@ -133,41 +133,35 @@ async function inspectViewport({name,width,height}) {
     await page.locator('.gidc-public-login').click()
     await page.locator('.gidc-login-page').waitFor({state:'visible'})
     await page.locator('.es-auth-form').first().waitFor({state:'visible'})
-    assert.equal(await page.locator('.gidc-login-page .es-auth-brand-crest img').getAttribute('src'),'/gidc-badin-official-logo.svg',
-      `${name} login page does not use the official GIDC crest in its brand`)
+    assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').getAttribute('src'),'/gidc-badin-official-logo.svg',
+      `${name} centred login form does not use the official GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').count(),1,
-      `${name} login form does not display the GIDC crest`)
-    assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),4,
-      `${name} login account-type choices are missing`)
-    await assertNoHorizontalOverflow(page,`${name} owner login`)
+      `${name} login form does not display one official GIDC crest`)
+    assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),0,
+      `${name} login still exposes a role selector`)
+    assert.equal(await page.locator('.gidc-login-page .es-auth-visual').count(),0,
+      `${name} login still renders the right-side image panel`)
+    assert.equal(await page.locator('.gidc-login-page .es-auth-form-wrap').count(),1,
+      `${name} login does not use one centred form composition`)
+    await page.getByRole('button',{name:'Student / Parent registration'}).waitFor({state:'visible'})
+    await assertNoHorizontalOverflow(page,`${name} centred login`)
 
-    const roleCases=[
-      ['owner','Management'],
-      ['admin','Management'],
-      ['teacher','Faculty / Staff'],
-      ['accountant','Faculty / Staff'],
-      ['exam_officer','Faculty / Staff'],
-      ['student','Student'],
-      ['parent','Parent'],
-    ]
-    for(const [role,category] of roleCases) {
+    const rolePaths=['owner','admin','teacher','accountant','exam_officer','student','parent']
+    for(const role of rolePaths) {
       await page.goto(`${baseUrl}/#/login/${role}`,{waitUntil:'domcontentloaded'})
       await page.locator('.es-auth-page').waitFor({state:'visible'})
       await page.locator('.es-auth-form').first().waitFor({state:'visible'})
-      const selected=page.locator('.es-account-type button[aria-pressed="true"] b')
-      await page.waitForFunction(expected =>
-        document.querySelector('.es-account-type button[aria-pressed="true"] b')?.textContent?.trim()===expected,
-        category,
-      )
-      assert.equal((await selected.innerText()).trim(),category,
-        `${name}: ${role} login selected the wrong account category`)
-      await assertNoHorizontalOverflow(page,`${name} ${role} login`)
+      assert.equal(await page.locator('.es-account-type button').count(),0,
+        `${name}: ${role} route exposed a selectable account category`)
+      assert.equal(await page.locator('.es-auth-visual').count(),0,
+        `${name}: ${role} route rendered an image panel`)
+      await assertNoHorizontalOverflow(page,`${name} ${role} route`)
       if(width<=430 && role==='student') {
         await page.screenshot({path:`${artifactDir}/${name}-student-login.png`,fullPage:true,animations:'disabled'})
       }
     }
 
-    await page.goto(`${baseUrl}/#/login/owner`,{waitUntil:'domcontentloaded'})
+    await page.goto(`${baseUrl}/#/login`,{waitUntil:'domcontentloaded'})
     await page.locator('.es-auth-page').waitFor({state:'visible'})
     await page.getByRole('heading', { name: 'Welcome back', exact: true }).waitFor({state:'visible'})
     await page.getByRole('button',{name:'Forgot your password?'}).click()
@@ -176,7 +170,7 @@ async function inspectViewport({name,width,height}) {
     await assertNoHorizontalOverflow(page,`${name} password-reset screen`)
 
     assert.deepEqual(pageErrors,[],`${name}: uncaught browser errors: ${pageErrors.join('; ')}`)
-    console.log(`PASS ${name} (${width}x${height}): 13 public pages, Events image, mobile navigation, role-based login and responsive overflow`)
+    console.log(`PASS ${name} (${width}x${height}): 13 public pages, Events image, mobile navigation, membership-based login and responsive overflow`)
   } finally {
     await context.close()
   }

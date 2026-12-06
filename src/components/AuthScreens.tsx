@@ -16,7 +16,7 @@ import '../styles/welcome-marketing.css'
 import '../styles/welcome-completion.css'
 import '../styles/auth-experience.css'
 
-interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void }
+interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup' | 'portal-register', role?: AppRole) => void }
 
 const portals: { role: AppRole; title: string; description: string; icon: typeof GraduationCap }[] = [
   { role: 'owner', title: 'Institution owner', description: 'Create and manage your institution workspace', icon: Building2 },
@@ -542,18 +542,14 @@ function AuthTopline({ navigate, mode }: { navigate: ScreenProps['navigate']; mo
     <div className="es-auth-topline">
       <button type="button" className="es-auth-back" onClick={() => navigate('welcome')}><ArrowLeft size={15}/> <span>Back to website</span></button>
       {mode === 'login'
-        ? <p>Need an account? Contact the College Administration.</p>
+        ? <p>Need portal access? <button type="button" onClick={() => navigate('portal-register')}>Student / Parent registration</button></p>
         : <p>Already have an account? <button type="button" onClick={() => navigate('login')}>Login</button></p>}
     </div>
   )
 }
 
-export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRole?: AppRole }) {
+export function LoginScreen({ navigate }: ScreenProps) {
   const { mode, signIn, requestPasswordReset } = useAuth()
-  type LoginAccountType = 'owner_admin' | 'employee' | 'student' | 'parent'
-  const initialAccountType: LoginAccountType = initialRole === 'student' ? 'student' : initialRole === 'parent' ? 'parent' : initialRole === 'owner' || initialRole === 'admin' || !initialRole ? 'owner_admin' : 'employee'
-  const [accountType, setAccountType] = useState<LoginAccountType>(initialAccountType)
-  useEffect(() => { setAccountType(initialAccountType) }, [initialAccountType])
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -570,7 +566,7 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
     event.preventDefault()
     setBusy(true); setError(''); setNotice('')
     try {
-      await signIn(email.trim(), password, accountType, rememberMe)
+      await signIn(email.trim(), password, undefined, rememberMe)
     } catch (err) {
       setError(userFacingError(err, 'Unable to sign in. Check your details and try again.'))
     } finally { setBusy(false) }
@@ -614,7 +610,6 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
 
   return (
     <div className="es-auth-page gidc-login-page">
-      <AuthVisualPanel variant="login" />
       <main className="es-auth-main">
         <AuthTopline navigate={navigate} mode="login" />
         <div className="es-auth-form-wrap">
@@ -625,20 +620,6 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
               <h2>{resetMode ? 'Reset your password' : 'Welcome back'}</h2>
               <p>{resetMode ? 'Enter the email address associated with your institution account. We will send a secure reset link when an account matches.' : 'Enter the college account details issued or approved by the administration.'}</p>
             </div>
-            {!resetMode && <div className="es-account-type" role="group" aria-label="Choose account type">
-              <button type="button" className={accountType === 'owner_admin' ? 'is-active' : ''} onClick={() => { setAccountType('owner_admin'); setError('') }} aria-label="Owner / Admin — College Management" aria-pressed={accountType === 'owner_admin'}>
-                <span><Building2 size={17}/></span><b>Management</b>
-              </button>
-              <button type="button" className={accountType === 'employee' ? 'is-active' : ''} onClick={() => { setAccountType('employee'); setError('') }} aria-pressed={accountType === 'employee'}>
-                <span><Users size={17}/></span><b>Faculty / Staff</b>
-              </button>
-              <button type="button" className={accountType === 'student' ? 'is-active' : ''} onClick={() => { setAccountType('student'); setError('') }} aria-pressed={accountType === 'student'}>
-                <span><GraduationCap size={18}/></span><b>Student</b>
-              </button>
-              <button type="button" className={accountType === 'parent' ? 'is-active' : ''} onClick={() => { setAccountType('parent'); setError('') }} aria-pressed={accountType === 'parent'}>
-                <span><Users size={17}/></span><b>Parent</b>
-              </button>
-            </div>}
             {resetMode ? <form className="es-auth-form" onSubmit={sendPasswordReset}>
               <label className="es-auth-field"><span>Email address</span><div className="es-auth-input"><Mail size={17}/><input type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="you@institution.edu" /></div></label>
               {notice && <div className="es-auth-notice" role="status">{notice}</div>}
@@ -660,7 +641,7 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
               {resendNotice && <div className="es-auth-notice" role="status">{resendNotice}</div>}
               <button className="es-auth-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Login'} <ArrowRight size={17}/></button>
             </form>}
-            {!resetMode && <div className="es-auth-mobile-signup">College accounts are issued by authorised administration. Contact the college office for access.</div>}
+            {!resetMode && <div className="es-auth-mobile-signup">Use the email account linked to your official college record. New access requests are subject to verification and college approval.</div>}
             <div className="es-auth-secure-note"><ShieldCheck size={15}/> Your account is protected with role-based access.</div>
           </section>
         </div>
