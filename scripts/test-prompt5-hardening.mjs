@@ -102,6 +102,7 @@ requireText(assessments,/valid start\/end times/,'Online tests must have an expl
 if(/grade_label:'A'|weight_percent:'60'|options:'Option A|pass_marks:'40'|maximum_marks:'10',pass_marks:'4'/.test(assessments))throw new Error('Examination forms must not seed example grade, weighting, answer or pass-mark values.')
 
 const qtiImport=assessments.slice(assessments.indexOf('async function qtiImport('),assessments.indexOf(' function qtiExport()'))
+requireText(qtiImport,/qti-prompt/,'QTI import must preserve prompts nested inside QTI interaction structures.')
 requireText(qtiImport,/qti-item-body/,'QTI import must require actual item body content.')
 requireText(qtiImport,/normal-maximum/,'QTI import must preserve source item maximum marks.')
 requireText(qtiImport,/difficulty[\s\S]*'unrated'/,'QTI import must not invent a difficulty rating when source metadata is absent.')
