@@ -763,6 +763,14 @@ check('Login route variants cannot choose roles and the centred authentication l
   assert.ok(browserTest.includes("name: 'Welcome back', exact: true"), 'Browser heading selection must uniquely target the login heading')
 })
 
+check('Non-active staff memberships cannot enter student or family portal pages', () => {
+  const app = read('src/App.tsx')
+  const statusScreen = read('src/components/PortalRegistrationScreen.tsx')
+  assert.ok(app.includes("user&&user.membershipStatus!=='active'?<PortalAccessStatusScreen"), 'Non-active memberships must not render the dashboard')
+  assert.ok(statusScreen.includes('studentOrGuardian'), 'The access status screen must distinguish student/guardian requests from staff memberships')
+  assert.ok(statusScreen.includes('staff or management membership has not been activated'), 'Non-active staff accounts must receive an access-denied status, not a student portal status')
+})
+
 check('Self-service password recovery sends email and completes the authenticated reset flow', () => {
   assert.ok(authScreens.includes('Send password-reset link') && authScreens.includes('ResetPasswordScreen') && authScreens.includes('Update password'))
   assert.ok(authContext.includes('recoveryMode') && authContext.includes('completePasswordReset'))
