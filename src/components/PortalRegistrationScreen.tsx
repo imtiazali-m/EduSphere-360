@@ -63,36 +63,34 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [sentTo, setSentTo] = useState("");
+  const [myRequests, setMyRequests] = useState<PortalRequest[]>([]);
   const [correctionRequested, setCorrectionRequested] = useState(false);
   const [checkingCorrectionRequest, setCheckingCorrectionRequest] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    async function checkCorrectionRequest() {
-      if (!user || user.role !== "student" || !supabase) {
-        setCorrectionRequested(false);
-        setCheckingCorrectionRequest(false);
-        return;
-      }
-      setCheckingCorrectionRequest(true);
-      try {
-        const { data, error } = await supabase.functions.invoke("portal-access", {
-          body: { action: "my_requests" },
-        });
-        if (error) throw error;
-        const found = Array.isArray(data?.requests) &&
-          data.requests.some((item: { request_type?: string; request_status?: string }) =>
-            item.request_type === "student" && item.request_status === "correction_requested");
-        if (active) setCorrectionRequested(found);
-      } catch {
-        if (active) setCorrectionRequested(false);
-      } finally {
-        if (active) setCheckingCorrectionRequest(false);
-      }
+  const loadMyRequests = useCallback(async () => {
+    if (!user || !supabase) {
+      setMyRequests([]);
+      setCorrectionRequested(false);
+      return;
     }
-    void checkCorrectionRequest();
-    return () => { active = false; };
+    try {
+      const { data, error } = await supabase.functions.invoke("portal-access", {
+        body: { action: "my_requests" },
+      });
+      if (error) throw error;
+      const requests = Array.isArray(data?.requests) ? data.requests as PortalRequest[] : [];
+      setMyRequests(requests);
+      setCorrectionRequested(user.role === "student" &&
+        requests.some(request => request.request_type === "student" && request.request_status === "correction_requested"));
+    } catch {
+      setMyRequests([]);
+      setCorrectionRequested(false);
+    }
   }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    void loadMyRequests();
+  }, [loadMyRequests, message]);
 
   useEffect(() => {
     if (user) {
@@ -353,6 +351,19 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
                 <button type="button" className="es-auth-submit" onClick={() => navigate("login")}>Continue to login <ArrowRight size={17} /></button>
                 {isFamilyAccount && <button type="button" className="es-auth-text-button" onClick={() => { setMessage(""); setSentTo(""); setError(""); }}>Request access for another child</button>}
               </div>
+            )}
+            {user && myRequests.length > 0 && (
+              <section className="es-portal-request-history" aria-label="Your portal access requests">
+                <h3>Your portal requests</h3>
+                {myRequests.map(request => (
+                  <article className="es-portal-request-card" key={request.id}>
+                    <small>{request.request_type === "student" ? "Student portal request" : "Family portal request"}</small>
+                    <b>{request.request_status.replaceAll("_", " ")}</b>
+                    <span>Updated {new Date(request.updated_at ?? request.created_at).toLocaleString()}</span>
+                    {request.review_notes && <p>{request.review_notes}</p>}
+                  </article>
+                ))}
+              </section>
             )}
             <div className="es-auth-secure-note"><ShieldCheck size={15} /> Official admissions remain under college management control.</div>
           </section>
