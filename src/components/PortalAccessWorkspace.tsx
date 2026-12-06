@@ -29,6 +29,7 @@ type Settings = {
   verification_method: "email"; notification_rules?: Record<string,unknown>;
 };
 type Invitation = { id: string; code: string; requestType: string; email: string | null; expiresAt: string };
+type InvitationRecord = { id: string; student_id: string; request_type: "student"|"parent"; invited_email: string; expires_at: string; consumed_at: string|null; revoked_at: string|null; created_at: string };
 type GuardianContact = { id: string; full_name: string; email?: string | null; phone?: string | null; relationship?: string | null };
 
 const settingDefaults = (institutionId: string): Settings => ({
@@ -59,6 +60,7 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
   const [settings,setSettings]=useState<Settings>(()=>settingDefaults(user!.institutionId));
   const [students,setStudents]=useState<RecordRow[]>([]);
   const [requests,setRequests]=useState<PortalRequest[]>([]);
+  const [invitations,setInvitations]=useState<InvitationRecord[]>([]);
   const [events,setEvents]=useState<Record<string,unknown>[]>([]);
   const [guardians,setGuardians]=useState<GuardianContact[]>([]);
   const [guardianSelections,setGuardianSelections]=useState<Record<string,string>>({});
@@ -87,15 +89,16 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
     if(!user || !["owner","admin"].includes(user.role)) return;
     setLoading(true);setError("");
     try{
-      const [settingsResult,requestResult,studentRows,eventResult,guardianResult]=await Promise.all([
+      const [settingsResult,requestResult,studentRows,eventResult,guardianResult,invitationResult]=await Promise.all([
         invoke("get_settings"),invoke("list_requests",{status:"all"}),
-        listRecords(mode,user,"students"),invoke("audit_history"),invoke("list_guardians"),
+        listRecords(mode,user,"students"),invoke("audit_history"),invoke("list_guardians"),invoke("list_invitations"),
       ]);
       setSettings({...settingDefaults(user.institutionId),...(settingsResult.settings??{})});
       setRequests(Array.isArray(requestResult.requests)?requestResult.requests:[]);
       setStudents(studentRows);
       setEvents(Array.isArray(eventResult.events)?eventResult.events:[]);
       setGuardians(Array.isArray(guardianResult.guardians)?guardianResult.guardians:[]);
+      setInvitations(Array.isArray(invitationResult.invitations)?invitationResult.invitations:[]);
     }catch(problem){
       const message=userFacingError(problem,"Portal access records could not be loaded.");
       setError(message);
@@ -146,6 +149,17 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
       if(!result.invitation) throw new Error("The invitation code was not returned.");
       onToast("Single-use invitation created. Share it privately with the verified student or guardian.");
     }catch(problem){onToast(userFacingError(problem,"The invitation could not be issued."),true)}
+    finally{setBusy(false)}
+  }
+
+  async function revokeInvitation(row:InvitationRecord){
+    if(window.confirm("Revoke this unused invitation? Anyone holding its code will no longer be able to use it." )!==true)return;
+    setBusy(true);
+    try{
+      await invoke("revoke_invitation",{invitationId:row.id});
+      onToast("The unused invitation has been revoked.");
+      await loadAll();
+    }catch(problem){onToast(userFacingError(problem,"The invitation could not be revoked."),true)}
     finally{setBusy(false)}
   }
 
@@ -296,6 +310,29 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
             <p>The full code is shown once and is stored only as a hash. It becomes invalid after use or expiry.</p>
           </div>}
         </div>
+      </section>
+
+      <section className="es-portal-invitation-history table-card" hidden={tab!=="invitations"}>
+        <header><div><h2>Invitation history</h2><p>Unused codes can be revoked. Used and expired invitations are retained for audit history; the original code is never displayed again.</p></div></header>
+        {!invitations.length?<div className="table-empty">No invitations have been issued yet.</div>:<div className="es-portal-invitation-list">
+          {invitations.map(row=>{
+            const student=students.find(item=>item.id===row.student_id);
+            const expired=new Date(row.expires_at).getTime()<=Date.now();
+            const status=row.revoked_at?"Revoked":row.consumed_at?"Used":expired?"Expired":"Available";
+            const revokable=!row.revoked_at&&!row.consumed_at&&!expired;
+            return <article className="es-portal-invitation-row" key={row.id}>
+              <div className="es-portal-invitation-student">
+                <b>{String(student?.full_name??"Existing student record")}</b>
+                <small>{String(student?.admission_no??"")} · {String(student?.class_name??"")}</small>
+              </div>
+              <div><small>Portal type</small><b>{row.request_type==="student"?"Student":"Parent / guardian"}</b></div>
+              <div><small>Recipient email</small><b>{row.invited_email}</b></div>
+              <div><small>Expires</small><b>{new Date(row.expires_at).toLocaleString()}</b></div>
+              <div><small>Status</small><b className={"es-portal-invitation-state es-portal-invitation-"+status.toLowerCase()}>{status}</b></div>
+              {revokable&&<button type="button" className="button button-danger" disabled={busy} onClick={()=>void revokeInvitation(row)}>Revoke</button>}
+            </article>;
+          })}
+        </div>}
       </section>
 
       <section className="es-portal-admin-requests table-card" hidden={tab!=="requests"}>
