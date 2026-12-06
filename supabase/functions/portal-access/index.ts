@@ -503,6 +503,41 @@ Deno.serve(async (request: Request) => {
       return reply(request, { invitation: { id: invitation.id, code: token, requestType, email, expiresAt: invitation.expires_at } });
     }
 
+    if (action === "list_invitations") {
+      const { data, error } = await admin.from("portal_access_invitations")
+        .select("id,student_id,request_type,invited_email,expires_at,consumed_at,revoked_at,created_at")
+        .eq("institution_id", institutionId)
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (error) throw error;
+      return reply(request, { invitations: data ?? [] });
+    }
+
+    if (action === "revoke_invitation") {
+      const invitationId = clean(body.invitationId, 64);
+      if (!/^[0-9a-f-]{36}$/i.test(invitationId)) {
+        return reply(request, { error: "Select a valid invitation." }, 400);
+      }
+      const revokedAt = new Date().toISOString();
+      const { data, error } = await admin.from("portal_access_invitations")
+        .update({ revoked_at: revokedAt })
+        .eq("id", invitationId)
+        .eq("institution_id", institutionId)
+        .is("consumed_at", null)
+        .is("revoked_at", null)
+        .select("id,student_id,request_type,invited_email,revoked_at")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return reply(request, { error: "This invitation is already used, expired, revoked or unavailable." }, 409);
+      await audit(admin, {
+        institution_id: institutionId, actor_user_id: user.id,
+        event_key: "portal_invitation.revoked",
+        entity_type: "portal_access_invitation", entity_id: data.id,
+        event_metadata: { student_id: data.student_id, request_type: data.request_type, invited_email: data.invited_email },
+      });
+      return reply(request, { success: true, invitation: data });
+    }
+
     if (action === "list_requests") {
       const status = clean(body.status, 48) || "all";
       return reply(request, { requests: await listRequests(admin, institutionId, status) });
