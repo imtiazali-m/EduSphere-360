@@ -500,3 +500,15 @@ This section records the coordinator's latest implementation and CI inspection. 
 - The college's Late attendance-marking rule remains unconfirmed. Preserve historical attendance/device evidence; do not merge a policy interpretation until the college owner confirms it.
 
 **No production migration, record mutation, merge or deployment occurred.**
+
+
+## 16. Prompt-5 stale test-contract correction — 2026-12-06
+
+- PR #110 current inspected head: `4efc073d5cb014d8294af3de7ecdfcf8243c7712` (draft).
+- The first Prompt-5 CI failure was a real TypeScript type issue: the assessment placement query did not select the `id` required by the `Row` type. Corrected in `AssessmentWorkspace.tsx` by selecting `id,student_id,class_id,effective_from,effective_to,status`.
+- The next CI attempt correctly found a stale assertion in `scripts/test-prompt5-hardening.mjs` that still required the previous column projection. Updated it to require the corrected projection with `id`.
+- New exact-head CI is queued: push [47646371946](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646371946); PR privacy [47646377469](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646377469), dashboard [47646377500](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646377500), project build [47646377533](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646377533).
+- The separate Vercel integration status on this commit is failure due to a reported build-rate-limit/upgrade page. This does not establish failure of the Cloudflare Pages workflow; Cloudflare validation must be judged from its own Actions result.
+- PR #110 remains based on older main and diverged. No production schema or data change occurred.
+
+**Open requirement:** the Late attendance-marking business rule still requires confirmation from the college; preserve audit/history and do not infer policy.
