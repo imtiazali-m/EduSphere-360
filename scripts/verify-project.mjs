@@ -1197,6 +1197,8 @@ check('Finance menu destinations open the dedicated fee and ledger workspace', (
   assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment_idempotent'"), 'Fee payments must use the idempotent atomic record_fee_payment database operation')
   assert.ok(read('src/components/FinanceWorkspace.tsx').includes('savePendingFeePaymentAttempt'), 'Payment form must persist its stable retry key and immutable payload')
   assert.ok(read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('fee_payments_institution_idempotency_key_uq'), 'Payment retries must have a database-enforced unique request key')
+  assert.ok(read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('fee_invoices_paid_amount_adjusted_total_check'), 'Payment totals must respect fines and discounts as well as base invoice amounts')
+  assert.ok(read('scripts/test-fee-payment-idempotency.sql').includes('adjusted_total_test'), 'Database regression suite must settle a fine/discount-adjusted invoice')
   assert.ok(!read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('revoke all on function public.record_fee_payment('), 'Phase-one migration must preserve old-client compatibility')
   assert.equal(fs.existsSync(path.join(root, 'supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql')), false, 'Phase-two legacy RPC retirement must not run in automatic supabase db push')
   assert.ok(read('supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql').includes('revoke all on function public.record_fee_payment('), 'Manual Phase-two proposal must retire the old unkeyed fee RPCs after frontend rollout')
