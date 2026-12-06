@@ -49,6 +49,12 @@ assert.match(edge, /application_status/, 'Portal activation must validate the ex
 assert.match(edge, /portal_claim_access_request/, 'Verified registration claims must use the restricted database RPC')
 assert.match(edge, /portal_approve_access_request/, 'Management approval must use the restricted database RPC')
 assert.match(edge, /portal_unlink_guardian_relationship/, 'Guardian relationship correction must use the atomic database RPC')
+assert.match(edge, /canReopenParentMembership = \(count \?\? 0\) === 0/, 'A suspended parent with no remaining child links must be allowed to request a new invitation')
+assert.match(edge, /duplicate\.request_status !== "correction_requested" \|\| duplicate\.auth_user_id !== user\.id/, 'Only the same verified applicant may resubmit a correction-required request')
+assert.match(edge, /request_status: "contact_verification_pending"/, 'Corrected requests must re-enter the verified claim flow')
+assert.match(auth, /unlinkedParentRegistration = role === 'parent' && membership\.status === 'suspended' && linkedStudentIds\.length === 0/, 'A parent suspended after their last link is removed must get the recovery path')
+assert.match(registration, /requiresFamilyRelink \? "Complete or correct family registration"/, 'The status screen must explain and expose the family relink recovery path')
+assert.match(registration, /Request access to the correct child/, 'A suspended unlinked parent must be able to start a corrected request')
 assert.match(sql, /ENABLE ROW LEVEL SECURITY/i, 'Portal tables must enable row-level security')
 
 console.log('PASS: GIDC student/guardian portal routes, verified signup, invitation-gated request flow, admin-only management, private documents and restricted approval RPCs')
