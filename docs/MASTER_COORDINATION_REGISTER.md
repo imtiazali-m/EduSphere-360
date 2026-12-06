@@ -644,3 +644,41 @@ Current main is now `b58e64140691df7faa1cff6bbbeee59483af3d04`. Latest main comm
 - Exact-head Actions runs were not yet returned at this inspection; prior queued runs on `b69851d...` are stale and do not validate this new head.
 - Read-back confirms Phase 2 remains at `supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql`; the same filename remains absent from `supabase/migrations/`; `scripts/test-finance.mjs` still asserts this boundary.
 - No PR merge or production changes were performed. Continue to withhold automatic mainline sync because the backend branch owns the legacy-payment rollback path and workflow/backup changes that require a controlled conflict review.
+
+
+## 22. Current synchronized workstreams and live portal v16 — 2026-12-06
+
+Current `main` remains `b58e64140691df7faa1cff6bbbeee59483af3d04`. The pending student reinvitation migration remains absent from production main pending PR acceptance.
+
+### 22.1 Synchronized application branches
+
+| Workstream | Current head | Relationship to main | Current exact-head CI |
+|---|---|---|---|
+| Public CMS/media PR #108 | `c5d994e8fa5b62ece8e720bbbc633b74e961c5ed` | 31 ahead / 0 behind; mergeable | Push [47648453993](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648453993), PR privacy [47648459613](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648459613), display [47648459653](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648459653) and build [47648459667](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648459667) all passed |
+| Prompt-5 PR #110 | `552ac3f1bd51b3a636f9f518771146ad35bdafaa` | 97 ahead / 0 behind; mergeable | Push [47648471128](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648471128), PR privacy [47648477823](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648477823), display [47648477907](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648477907) and build [47648477833](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648477833) all passed |
+| Family portal PR #113 | `37fa5c73ae2947bf508f2d000e973042d6a5106a` | 13 ahead / 0 behind; mergeable | New exact-head push [47648721136](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648721136), privacy [47648727117](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648727117), display [47648727048](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648727048), and build [47648727128](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648727128) are queued |
+| Backend/payment PR #103 | `91db414364cba636ad4e3b2c76f563fc8e4d0c05` | 138 ahead / 0 behind; mergeable | New exact-head push [47648778977](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648778977), privacy [47648784400](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648784400), display [47648784509](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648784509), build [47648784426](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648784426) are queued |
+
+All four PRs remain drafts. Branch synchronization was performed with explicit two-parent merge commits and expected-head checks; production pull requests were not merged.
+
+### 22.2 Deployed portal-access v16 exact source
+
+- The connected Supabase project now reports `portal-access` ACTIVE version **16**, `verify_jwt=true`.
+- PR #113 source at `supabase/functions/portal-access/index.ts` is byte-identical to the active deployed source at the latest read-back: **40,179 characters** in each file.
+- The v16 source includes: controlled suspended-student account restoration only when the official admission/student row remains eligible and unlinked; same-user/single-student identity binding; institution-scoped invitation listing and revocation with audit; explicit reviewable request states; and membership restoration/suspension checks for role, state, student identity and approved guardian links.
+- The PR integration test now asserts these v16 rules in addition to invitation-backed registration, guardian retry/correction resubmission and the atomic guardian-unlink RPC boundary.
+- No Edge Function redeployment was performed. The live v16 function remains unchanged.
+
+### 22.3 Payment release safety still intact
+
+- PR #103 source keeps Phase 1 compatible with existing clients and Phase 2 manual-only. Read-back on current head `91db414...` confirms the retirement SQL exists in `supabase/proposed/`, does not exist in `supabase/migrations/`, and the finance source-test plus disposable PostgreSQL test reference the proposed path.
+- The new payment RPC and frontend retry changes are still review code. No production migration, legacy grant change, financial record or receipt was made.
+
+### 22.4 Acceptance and deployment gates
+
+- Source/build and automated regression checks on #108 and #110 are green on their synchronized heads. This is not a live production signed-in test or release authorization.
+- #113 and #103 new exact-head CI runs have just been queued after their latest source changes; prior version-specific green runs cannot be substituted.
+- Seven-role live API isolation, guardian/student lifecycle tests, private file access denial cases, full CMS publish lifecycle, attendance/exam/finance operational E2E, accessibility, Core Web Vitals, and verified database plus Storage restore remain open.
+- Provider connections must not show Connected until real credentials and end-to-end provider delivery tests pass. No zero-cost external provider setup is invented.
+
+**Release status remains NOT ACCEPTED.** All PRs stay draft pending their latest exact-head checks and the listed production acceptance evidence.
