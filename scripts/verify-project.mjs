@@ -112,6 +112,7 @@ check('Examination and class-test pages dispatch to the dedicated assessment lif
     assert.ok(assessment.includes('function '+action+'('), 'AssessmentWorkspace is missing '+action+' operation')
   }
   assert.ok(assessment.includes('eq(\'institution_id\',user.institutionId)'), 'Assessment operations must scope database reads/writes to the active institution')
+  assert.ok(assessment.includes("select('id,student_id,class_id,effective_from,effective_to,status')"), 'Placement roster query must include each row id required by its typed state')
   assert.ok(audit.includes("targetWindow.startsWith('examinations:') ? 'AssessmentWorkspace'"), 'Route-view audit must match Dashboard examination dispatch')
   assert.ok(audit.includes("component: 'AssessmentWorkspace'"), 'Assessment destinations must be classified as the actual assessment workspace')
 })
