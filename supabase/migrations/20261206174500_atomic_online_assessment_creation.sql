@@ -282,6 +282,10 @@ begin
     raise exception 'The selected question is scoped to a different class or subject.';
   end if;
 
+  if new.marks_override is not null and new.marks_override > v_question.marks then
+    raise exception 'An assessment question mark override cannot exceed the question bank maximum.';
+  end if;
+
   return new;
 end;
 $function$;
