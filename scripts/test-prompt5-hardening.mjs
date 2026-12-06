@@ -146,6 +146,8 @@ if(/from\('online_assessments'\)\.insert|from\('online_assessment_questions'\)\.
 requireText(onlineAssessmentMigration,/security invoker/i,'Online assessment creation RPC must preserve caller RLS.')
 requireText(onlineAssessmentMigration,/can_teach_class\(p_institution_id,p_class_id\)/,'Teachers must be limited to classes assigned to them.')
 requireText(onlineAssessmentMigration,/q\.institution_id = p_institution_id/,'Online assessment questions must be scoped to the requesting institution.')
+requireText(onlineAssessmentMigration,/v_class_session_id is not null[\s\S]*p_academic_session_id is distinct from v_class_session_id/,'Online assessment academic session must match the selected class session when one is configured.')
+requireText(onlineAssessmentMigration,/p_ends_at < p_starts_at \+ \(p_duration_minutes \* interval '1 minute'\)/,'The scheduled window must be long enough for the assessment duration.')
 requireText(onlineAssessmentMigration,/q\.status = 'published'/,'Only published questions may be selected for an online assessment.')
 requireText(onlineAssessmentMigration,/v_question\.institution_id is distinct from new\.institution_id/,'The question-link trigger must block cross-institution questions.')
 requireText(onlineAssessmentMigration,/v_question\.class_id <> v_assessment\.class_id/,'Question links must respect optional class scope.')
