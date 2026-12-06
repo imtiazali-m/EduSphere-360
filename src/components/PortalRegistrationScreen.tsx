@@ -71,8 +71,10 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
     if (!user || !supabase) {
       setMyRequests([]);
       setCorrectionRequested(false);
+      setCheckingCorrectionRequest(false);
       return;
     }
+    setCheckingCorrectionRequest(true);
     try {
       const { data, error } = await supabase.functions.invoke("portal-access", {
         body: { action: "my_requests" },
@@ -85,6 +87,8 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
     } catch {
       setMyRequests([]);
       setCorrectionRequested(false);
+    } finally {
+      setCheckingCorrectionRequest(false);
     }
   }, [user?.id, user?.role]);
 
