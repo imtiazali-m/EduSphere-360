@@ -21,7 +21,7 @@ The current GIDC finance form uses the six-argument overload from `src/lib/data.
 ### Database migration
 
 Phase 1 — expand: `supabase/migrations/20261206120000_fee_payment_idempotency.sql`  
-Phase 2 — contract: `supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql`
+Phase 2 — manual contract proposal (kept outside the automatic migration directory): `supabase/proposed/20261206123000_retire_legacy_fee_payment_rpcs.sql`
 
 - Adds nullable `fee_payments.idempotency_key uuid`; historical payments remain null and are not rewritten.
 - Adds a unique partial index on `(institution_id,idempotency_key)` where the key is not null.
@@ -35,6 +35,10 @@ Phase 2 — contract: `supabase/migrations/20261206123000_retire_legacy_fee_paym
 - Phase 1 deliberately retains authenticated execution of both legacy overloads so the already-deployed frontend remains available during the deployment window.
 - Phase 2 revokes both unkeyed legacy overloads only after the new frontend has been deployed and verified. Emergency rollback file: `supabase/rollback/rollback_20261206123000_restore_legacy_payment_rpc_grants.sql` restores authenticated execution only (never anon/PUBLIC) while retaining the new RPC.
 - Notifies PostgREST to reload the function schema.
+
+
+
+**Important migration sequencing:** Phase 2 is deliberately stored under `supabase/proposed/`, not `supabase/migrations/`. A normal `supabase db push` must never revoke the legacy payment RPCs before the new frontend is deployed and verified. After Phase 1 is applied, deploy and verify both new frontend payment writers, reconcile a controlled payment and receipt, wait for old sessions to expire, confirm the new RPC is the only active client path, and then apply the Phase-2 SQL as a separately approved/manual change. Move it into the timestamped migration history only in that dedicated release after the gate is met.
 
 ### Frontend retry continuity
 
