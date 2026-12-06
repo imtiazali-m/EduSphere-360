@@ -84,6 +84,9 @@ jobs:
       - name: Audit modal keyboard behavior and specialist workspace visual coverage
         run: npm run audit:modal-windows
 
+      - name: Check encrypted backup exporter syntax
+        run: node --check scripts/backup-gidc.mjs
+
       - name: Verify project structure, navigation and security guards
         run: npm run verify:project
 
