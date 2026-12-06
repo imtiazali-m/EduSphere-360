@@ -155,7 +155,7 @@ requireText(onlineAssessmentMigration,/v_question\.subject_id <> v_assessment\.s
 requireText(onlineAssessmentMigration,/marks_override > v_question\.marks/,'Question mark overrides must not exceed the source question maximum.')
 requireText(onlineAssessmentMigration,/revoke all on function public\.create_online_assessment_with_questions[\s\S]*from public, anon/i,'Online assessment RPC must not be executable by anonymous/public callers.')
 
-requireText(assessments,/from\('student_placements'\)\.select\('student_id,class_id,effective_from,effective_to,status'\)/,'Examination rosters must load dated student placements.')
+requireText(assessments,/from\('student_placements'\)\.select\('id,student_id,class_id,effective_from,effective_to,status'\)/,'Examination rosters must load dated student placements with their typed row identity.')
 requireText(assessments,/placementsAvailable/,'Examination marks entry must remain unavailable when placement history cannot be verified.')
 requireText(assessments,/effective_from/,'Examination rosters must use the class placement effective on the paper date.')
 requireText(assessments,/overlapping placements on this exam date/,'Overlapping student placements must be surfaced rather than silently guessed.')
