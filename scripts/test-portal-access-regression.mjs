@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const read = file => fs.readFileSync(path.join(root, file), 'utf8')
+
+const app = read('src/App.tsx')
+const login = read('src/components/AuthScreens.tsx')
+const registration = read('src/components/PortalRegistrationScreen.tsx')
+const workspace = read('src/components/PortalAccessWorkspace.tsx')
+const auth = read('src/lib/auth.ts')
+const edge = read('supabase/functions/portal-access/index.ts')
+const css = read('src/styles/auth-experience.css')
+const sql = read('supabase/migrations/20261203190743_student_guardian_portal_access.sql')
+
+assert.match(app, /routePath\.startsWith\('#\/portal-register'\)/, 'The direct portal-registration route must be recognised')
+assert.match(app, /route\.screen==='portal-register'\?<PortalRegistrationScreen/, 'The registration route must render the registration screen')
+assert.match(app, /user&&user\.membershipStatus!=='active'\?<PortalAccessStatusScreen/, 'Non-active portal memberships must be routed to a status screen')
+
+assert.match(login, /Student \/ Parent registration/, 'Login must link to student/parent registration')
+const loginStart = login.indexOf('export function LoginScreen')
+const loginEnd = login.indexOf('function LegalNotice', loginStart)
+assert.ok(loginStart >= 0 && loginEnd > loginStart, 'Could not locate the login screen source')
+assert.ok(!login.slice(loginStart, loginEnd).includes('<AuthVisualPanel'), 'The centred login must not render the legacy right-side artwork')
+assert.match(css, /\.gidc-login-page\.es-auth-page\s*\{[\s\S]*?display:\s*flex/, 'The GIDC login must use the centred layout rules')
+
+assert.match(registration, /supabase\.auth\.signUp\(/, 'New portal users must register through Supabase Auth')
+assert.match(registration, /portal_registration:\s*registration/, 'Verified signup must preserve the submitted portal registration details')
+assert.match(registration, /emailRedirectTo:\s*window\.location\.origin\s*\+\s*"\/"/, 'Email confirmation must return to the college site')
+for (const action of ['submit_request', 'my_requests', 'register_document']) {
+  assert.ok(registration.includes(`action: "${action}"`) || registration.includes(`action: '${action}'`), `Registration UI is missing the ${action} action`)
+}
+assert.match(registration, /portal-registration-private/, 'Supporting documents must use the private portal bucket')
+
+assert.match(auth, /user_metadata\?\.portal_registration/, 'Auth recovery must preserve the pending registration payload')
+assert.match(auth, /action: 'submit_request', registration: pendingRegistration/, 'Verified Auth recovery must submit the pending registration')
+assert.match(edge, /if \(!user\.email \|\| !user\.email_confirmed_at\)/, 'The Edge Function must reject unverified email identities')
+assert.match(edge, /async function requireAdmin[\s\S]*?\["owner", "admin"\]\.includes\(data\.role\)/, 'Management actions must require an active owner/admin membership')
+assert.match(workspace, /if\(!user \|\| !\["owner","admin"\]\.includes\(user\.role\)\) return/, 'The management workspace must not load for non-admin roles')
+for (const action of ['get_settings', 'save_settings', 'issue_invitation', 'list_requests', 'review_request', 'audit_history']) {
+  assert.ok(workspace.includes(`"${action}"`), `Management workspace is missing the ${action} action`)
+}
+assert.match(workspace, /createSignedUrl\(path,300\)/, 'Private supporting documents must be opened with short-lived signed URLs')
+assert.match(edge, /settingsFor\([\s\S]*?registration_enabled !== true/, 'Public portal registration must remain closed unless management enables it')
+assert.match(edge, /portal_access_invitations/, 'Portal requests must be backed by college-issued invitations')
+assert.match(edge, /application_status/, 'Portal activation must validate the existing admission status')
+assert.match(edge, /portal_claim_access_request/, 'Verified registration claims must use the restricted database RPC')
+assert.match(edge, /portal_approve_access_request/, 'Management approval must use the restricted database RPC')
+assert.match(edge, /portal_unlink_guardian_relationship/, 'Guardian relationship correction must use the atomic database RPC')
+assert.match(sql, /ENABLE ROW LEVEL SECURITY/i, 'Portal tables must enable row-level security')
+
+console.log('PASS: GIDC student/guardian portal routes, verified signup, invitation-gated request flow, admin-only management, private documents and restricted approval RPCs')
