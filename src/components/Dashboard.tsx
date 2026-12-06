@@ -42,6 +42,7 @@ import { WorkspaceUnavailable } from './WorkspaceUnavailable'
 import { FinanceWorkspace } from './FinanceWorkspace'
 import { PayrollWorkspace } from './PayrollWorkspace'
 import { PeopleHRWorkspace } from './PeopleHRWorkspace'
+import { FamilyPortalAccessWorkspace } from './FamilyPortalAccessWorkspace'
 import { GovernanceWorkspace } from './GovernanceWorkspace'
 import { InstitutionOperationsWorkspace } from './InstitutionOperationsWorkspace'
 import { AssetLifecycleWorkspace } from './AssetLifecycleWorkspace'
@@ -1136,6 +1137,7 @@ export function Dashboard({ onToast }: Props) {
                 tab.targetKey === 'reports' ? <ReportsModule onToast={onToast} initialWindow={tab.targetWindow}/> :
                 tab.targetKey === 'finance' ? <FinanceWorkspace workspaceKey={tab.targetWindow} initialWindow={tab.targetWindow.split(':')[1]} onToast={onToast}/> :
                 tab.targetKey === 'payroll' ? <PayrollWorkspace initialWindow={tab.targetWindow} onToast={onToast}/> :
+                tab.targetKey === 'peoplehr' && tab.targetWindow === 'portal-access' ? <FamilyPortalAccessWorkspace onToast={onToast}/> :
                 tab.targetKey === 'peoplehr' ? <PeopleHRWorkspace initialWindow={tab.targetWindow} onToast={onToast} onNavigate={navigateChild}/> :
                 tab.targetKey === 'governance' && tab.targetWindow === 'website-content' ? <CollegeWebsiteManager onToast={onToast}/> :
                 tab.targetKey === 'governance' ? <GovernanceWorkspace initialWindow={tab.targetWindow} onToast={onToast} onNavigate={navigateChild}/> :
