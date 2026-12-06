@@ -607,3 +607,31 @@ Current main remains `6f5169ab57d1f27105a693cb6110c69274cd6dee`. No branch in th
 - The disposable PostgreSQL 17 shell test deliberately loads Phase 2 from `supabase/proposed/` after Phase 1 and retry/concurrency tests, then tests legacy grant rollback. This is CI-only, not the live Supabase project.
 - Read-back on the current branch confirms the auto-migration path is absent and the proposed path exists; source test and disposable test both reference the proposed path.
 - Current exact-head CI is pending on this head. PR #103 remains draft and compares 116 ahead / 3 behind current main. No production migration/RPC grant/payment/receipt mutation occurred.
+
+
+## 21. Latest mainline and exact-head CI snapshot — 2026-12-06
+
+Current main is now `b58e64140691df7faa1cff6bbbeee59483af3d04`. Latest main commit `chore(gidc): remove student recovery migration from production branch until PR acceptance` intentionally removes the student reinvitation migration from the production branch until review acceptance. Do not copy that migration back onto main or deploy it without PR review.
+
+| Workstream | Current head | Current main relationship | Latest CI evidence | Remaining gate |
+|---|---|---|---|---|
+| Public CMS / media #108 | `4defa6781e8b3446eab7b27d61ccca0fec0d6662` | 30 ahead / 2 behind (diverged), PR base is `71b535c...` | PR source/build [47648012546](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648012546) passed; push build [47648008177](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648008177), family privacy [47648012524](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648012524) and display [47648012525](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648012525) were still running | Sync two newer main commits after reviewing shared test overlap; no live deployment |
+| Prompt-5 #110 | `e9ed5ca2e73cf48b29235d2924b6246072850146` | 96 ahead / 2 behind (diverged), PR base is `71b535c...` | Push build [47647948256](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647948256), PR display [47647952772](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647952772) and PR build [47647952704](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647952704) succeeded; PR privacy [47647952697](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647952697) was still in progress | Sync newer main commits after review; late-marking policy still needs college confirmation |
+| Family portal #113 | `092e9bdc1b9704a135183ebff6485ea2ddec7bb8` | 10 ahead / 2 behind (diverged), PR base is `71b535c...` | PR privacy [47648028165](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648028165), display [47648028162](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648028162) and build [47648028197](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648028197) succeeded; push build [47648021803](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648021803) was still in progress | Sync newer main commits after review; maintain exact deployed portal-access v11 source |
+| Backend/payment #103 | `b69851d8c2b3a7846361f6524c7c7298232a9133` | 129 ahead / 6 behind (diverged), PR base is `e10b908...` | Push display [47648244369](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648244369), family privacy [47648244322](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648244322) and build [47648244384](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47648244384) queued; no PR-event runs had been registered | Requires mainline reconciliation and full exact-head CI before review |
+
+### 21.1 Branch synchronization completed / withheld
+
+- Prompt-5 branch #110 is synchronized to main `71b535c...` with a normal two-parent merge commit `e9ed5ca2e73cf48b29235d2924b6246072850146`, 0 behind that main commit. It now needs review/sync for the newer commits that advanced main to `b58e641...`.
+- CMS #108 and portal #113 were also synchronized to main `71b535c...` using merge commits `4defa6781e8b3446eab7b27d61ccca0fec0d6662` and `092e9bdc1b9704a135183ebff6485ea2ddec7bb8`. Both now sit 2 commits behind current main `b58e...`.
+- Backend #103 synchronization was withheld. The mainline payment rollback file overlaps its branch-specific rollback file; the SQL grant statements match, but the branch is still moving and main advanced again during guarded attempts. Do not force-update it; resolve the shared rollback file and migration inventory with one stable owner.
+- Mainline updates were guarded by expected-head checks. A stale branch push or main movement caused the update to abort rather than overwrite work.
+
+### 21.2 Production safety status unchanged
+
+- Portal Edge Function `portal-access` remains active v11, JWT verification on, and PR #113 source remains exact to the deployed v11 implementation at the prior byte comparison.
+- Phase 1 payment idempotency SQL and Phase 2 manual legacy-RPC retirement remain review-only. Phase 2 is outside `supabase/migrations/` and protected by source assertions.
+- Public-media P003 remains in `supabase/proposed/` and is not applied.
+- No merge, production Cloudflare deployment, Supabase SQL change, bucket change, Edge Function redeployment or financial/student record mutation occurred.
+
+**Release status remains NOT ACCEPTED.** Synchronize the two newer mainline commits after reviewing changed files and complete role/data/backup/restore production acceptance before any deployment.
