@@ -1748,6 +1748,12 @@ check('GIDC encrypted off-site backup exports app DB, Auth and every Storage obj
     '.storage.from(bucketId).download',
     'sha256',
     'backup-manifest.json',
+    'runtime-inventory.json',
+    'managed-schema-customizations.json',
+    'managed_schema_policies',
+    'managed_schema_triggers',
+    'owner_id',
+    'user_metadata',
   ]) {
     assert.ok(backup.includes(value), 'Backup exporter is missing required safeguard/export: ' + value)
   }
