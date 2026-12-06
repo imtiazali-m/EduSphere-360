@@ -575,3 +575,12 @@ Current main remains `6f5169ab57d1f27105a693cb6110c69274cd6dee`. No branch in th
 - Corrected the regex to match the actual implementation; no code or data change was made to the database.
 - Current new exact-head commit: `a1e24f653c1b0dfa9f3cdaa4c1a65d62d45f99ec`. Push [47647142525](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647142525), PR privacy [47647147687](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647147687), PR build [47647147674](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647147674), PR display [47647147718](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647147718) are queued.
 - PR #110 remains draft and diverged from main. Late-marking attendance policy remains unconfirmed and is not being changed.
+
+
+### 19.2 Latest verification refresh — 6 Dec 2026
+
+- Public website PR #108 head `13b7301ba00c3cb45ccc503b1884f2cd1e86acfa`: all three PR checks and the push build are now green, including the CMS/public-site test, Cloudflare output verification, and responsive welcome/login/owner-setup Playwright suite. PR deploy remains skipped because the PR is draft. Branch still compares 28 ahead / 3 behind current main.
+- Family portal PR #113 head `aed3295fa73407c41a4460caeadd8b94eba9fd21`: push build and all supporting PR checks (family privacy and display preferences) are green. Its full PR source/build/browser job remains in progress at this refresh. It is 9 ahead / 0 behind current main; source now matches live portal-access v11 exactly.
+- Prompt-5 PR #110 head `a1e24f653c1b0dfa9f3cdaa4c1a65d62d45f99ec`: fresh push build and display check are in progress; privacy check queued. Branch remains 94 ahead / 2 behind current main. The corrected placement pagination test is included on this head.
+- Backend PR #103 head `9da46e4d0d1e35bdc0fa5a23941554575a904b48`: exact-head push and PR checks remain queued. Fee payment idempotency and generic record-dialog retry/receipt source changes are committed but not production-applied.
+- All implementation PRs remain drafts; no release deployment, migration or production data edit occurred.
