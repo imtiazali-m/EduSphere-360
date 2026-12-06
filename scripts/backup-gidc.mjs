@@ -87,7 +87,8 @@ run('npx', ['--yes', 'supabase@latest', 'db', 'dump', '--remote=' + databaseUrl,
 
 // Auth user, identity and provider data is highly sensitive. It is kept
 // separate inside the encrypted bundle and never uploaded unencrypted.
-run('pg_dump', [
+const pg17BinDir = process.env.PG17_BIN_DIR || '/usr/lib/postgresql/17/bin'
+run(path.join(pg17BinDir, 'pg_dump'), [
   '--schema=auth',
   '--data-only',
   '--no-owner',
@@ -109,7 +110,7 @@ const runtimeQuery = String.raw`select json_build_object(
     join pg_namespace n on n.oid = e.extnamespace
   ), '[]'::json)
 )::text;`
-const runtimeInventory = run('psql', [
+const runtimeInventory = run(path.join(pg17BinDir, 'psql'), [
   '-X', '-v', 'ON_ERROR_STOP=1', '-A', '-t', '-c', runtimeQuery, databaseUrl,
 ], 'PostgreSQL extension inventory export', { silent: true })
 if (!runtimeInventory.trim()) throw new Error('PostgreSQL runtime inventory export is empty.')
