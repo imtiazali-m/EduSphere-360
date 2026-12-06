@@ -254,7 +254,7 @@ const requiredFiles = [
   'src/components/GovernanceWorkspace.tsx', 'src/components/AdministrationStage5Workspace.tsx', 'src/components/PeopleHRWorkspace.tsx', 'src/components/EmployeeQualificationsPanel.tsx', 'src/styles/people-hr-workspace.css', 'src/styles/governance-workspace.css',
   'src/components/InstitutionOperationsWorkspace.tsx', 'src/styles/institution-operations.css',
   'src/components/AcademicManagementWorkspace.tsx', 'src/styles/academic-management.css',
-  'src/components/NativeCallingWorkspace.tsx', 'src/styles/native-calling-workspace.css', 'scripts/test-ai-free-provider.mjs', 'docs/FREE_AI_SETUP.md', 'infra/livekit/README.md', 'scripts/test-online-session-security.mjs', 'supabase/functions/online-session-control/index.ts', 'supabase/migrations/20261115075239_native_online_sessions_calling.sql', 'supabase/migrations/20261115080000_native_online_sessions_realtime_and_link_guards.sql', 'supabase/migrations/20261115100000_native_online_session_public_grants_lockdown.sql', 'supabase/migrations/20261115110000_online_session_attendance_reconnect_fix.sql', 'supabase/migrations/20261115120000_guardian_online_class_observer_access.sql',
+  'src/components/NativeCallingWorkspace.tsx', 'src/styles/native-calling-workspace.css', 'scripts/test-ai-free-provider.mjs', 'docs/FREE_AI_SETUP.md', 'infra/livekit/README.md', 'scripts/test-online-session-security.mjs', 'supabase/functions/online-session-control/index.ts', 'supabase/migrations/20261115075239_native_online_sessions_calling.sql', 'supabase/migrations/20261115080217_native_online_sessions_realtime_and_link_guards.sql', 'supabase/migrations/20261115080437_native_online_session_public_grants_lockdown.sql', 'supabase/migrations/20261115080551_online_session_attendance_reconnect_fix.sql', 'supabase/migrations/20261115080731_guardian_online_class_observer_access.sql',
   'src/components/AuthScreens.tsx', 'src/components/AdministrationModule.tsx',
   'src/components/RecordModule.tsx', 'src/components/FacultyWorkspace.tsx', 'src/styles/faculty-workspace.css', 'src/components/ReportsModule.tsx', 'src/components/ProfileModule.tsx', 'src/components/PersonalWorkspace.tsx', 'src/components/AIAssistantWorkspace.tsx', 'src/components/FrontOfficeWorkspace.tsx', 'src/styles/front-office-workspace.css', 'src/context/AuthContext.tsx', 'src/lib/auth.ts',
   'src/lib/data.ts', 'src/lib/workspacePrivacy.js', 'src/lib/workspacePrivacy.d.ts', 'scripts/test-workspace-privacy.mjs', '.github/workflows/workspace-family-privacy.yml', 'docs/WORKSPACE_ROLE_PRIVACY.md', 'src/lib/displayPreferences.js', 'src/lib/displayPreferences.d.ts', 'src/styles/dashboard-display-settings.css', 'scripts/test-display-preferences.mjs', '.github/workflows/dashboard-display-preferences.yml', 'docs/STAGE_4_DASHBOARD_DISPLAY_MODES.md', 'src/lib/navigationAccess.ts', 'src/lib/userErrors.ts', 'scripts/test-user-errors.mjs',
@@ -1489,10 +1489,10 @@ check('Required database safeguards and Cloudflare redirects remain in the proje
     '20261113145609_institution_dynamic_forms_and_submissions.sql',
     '20261115060000_attendance_device_event_review_approval.sql',
     '20261115075239_native_online_sessions_calling.sql',
-    '20261115080000_native_online_sessions_realtime_and_link_guards.sql',
-    '20261115100000_native_online_session_public_grants_lockdown.sql',
-    '20261115110000_online_session_attendance_reconnect_fix.sql',
-    '20261115120000_guardian_online_class_observer_access.sql',
+    '20261115080217_native_online_sessions_realtime_and_link_guards.sql',
+    '20261115080437_native_online_session_public_grants_lockdown.sql',
+    '20261115080551_online_session_attendance_reconnect_fix.sql',
+    '20261115080731_guardian_online_class_observer_access.sql',
   ]
   for (const migration of requiredMigrationFiles) assert.ok(migrations.includes(migration), migration + ' missing')
   const migrationReadme = read('supabase/migrations/README.md')
