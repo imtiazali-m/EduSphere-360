@@ -56,6 +56,7 @@ assert.match(edge, /request_status: "contact_verification_pending"/, 'Corrected 
 assert.match(auth, /unlinkedParentRegistration = role === 'parent' && membership\.status === 'suspended' && linkedStudentIds\.length === 0/, 'A parent suspended after their last link is removed must get the recovery path')
 assert.match(registration, /requiresFamilyRelink \? "Complete or correct family registration"/, 'The status screen must explain and expose the family relink recovery path')
 assert.match(registration, /Request access to the correct child/, 'A suspended unlinked parent must be able to start a corrected request')
+assert.match(registration, /canCorrectRequest = !suspended && studentOrGuardian && requests\.some\(request => request\.request_status === "correction_requested"\)/, 'All correction-required applicants must be able to reopen their submitted details')
 assert.match(sql, /ENABLE ROW LEVEL SECURITY/i, 'Portal tables must enable row-level security')
 assert.match(guardianRecovery, /v_role <> 'parent' or exists/i, 'Suspended memberships may only be reopened for parent accounts with no remaining child links')
 assert.match(guardianRecovery, /set status = 'invited'/i, 'Recovered parent membership must remain invitation-pending until management approval')
