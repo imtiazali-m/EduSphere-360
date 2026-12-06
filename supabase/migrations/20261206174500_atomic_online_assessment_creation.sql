@@ -25,6 +25,7 @@ as $function$
 declare
   v_assessment_id uuid;
   v_class_name text;
+  v_class_session_id uuid;
   v_subject_name text;
   v_rubric_class_id uuid;
   v_rubric_subject_id uuid;
@@ -58,6 +59,7 @@ begin
   if p_ends_at <= p_starts_at
      or p_starts_at < pg_catalog.now()
      or p_duration_minutes <= 0
+     or p_ends_at < p_starts_at + (p_duration_minutes * interval '1 minute')
      or p_attempts_allowed < 1
      or p_attempts_allowed > 10 then
     raise exception 'The assessment window, duration or attempt limit is invalid.';
@@ -74,8 +76,8 @@ begin
     raise exception 'Select between 1 and 500 unique published questions.';
   end if;
 
-  select c.name
-    into v_class_name
+  select c.name, c.academic_session_id
+    into v_class_name, v_class_session_id
     from public.classes as c
    where c.id = p_class_id
      and c.institution_id = p_institution_id
@@ -84,6 +86,11 @@ begin
 
   if not found then
     raise exception 'The selected class is not active in this institution.';
+  end if;
+
+  if v_class_session_id is not null
+     and p_academic_session_id is distinct from v_class_session_id then
+    raise exception 'The selected academic session does not match the class academic session.';
   end if;
 
   if public.has_institution_role(p_institution_id, 'teacher')
