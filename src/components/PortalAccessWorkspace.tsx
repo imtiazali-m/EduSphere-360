@@ -105,6 +105,11 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
     }finally{setLoading(false)}
   },[invoke,mode,user?.id,user?.institutionId,user?.role]);
 
+  const loadInvitations=useCallback(async()=>{
+    const result=await invoke("list_invitations");
+    setInvitations(Array.isArray(result.invitations)?result.invitations:[]);
+  },[invoke]);
+
   useEffect(()=>{void loadAll()},[loadAll]);
 
   const eligibleStudents=useMemo(()=>students.filter(row=>
@@ -148,6 +153,7 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
       setInvitation(result.invitation??null);
       if(!result.invitation) throw new Error("The invitation code was not returned.");
       onToast("Single-use invitation created. Share it privately with the verified student or guardian.");
+      await loadInvitations();
     }catch(problem){onToast(userFacingError(problem,"The invitation could not be issued."),true)}
     finally{setBusy(false)}
   }
@@ -158,7 +164,7 @@ export function PortalAccessWorkspace({ onToast }: { onToast: (message:string,er
     try{
       await invoke("revoke_invitation",{invitationId:row.id});
       onToast("The unused invitation has been revoked.");
-      await loadAll();
+      await loadInvitations();
     }catch(problem){onToast(userFacingError(problem,"The invitation could not be revoked."),true)}
     finally{setBusy(false)}
   }
