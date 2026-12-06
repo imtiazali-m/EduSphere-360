@@ -471,7 +471,7 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
       ? "Your institution access is currently suspended. Contact the college office for an authorised review."
       : studentOrGuardian
         ? user?.unlinkedRegistration
-          ? "Your email is verified, but the invitation or submitted details need correction. This account has no access to student or family records. Use the college-issued code and recheck the details, or contact the college office for a fresh invitation."
+          ? "Your verified account does not yet have an active college portal membership. Student and family records remain inaccessible. Choose the correct portal type, enter a college-issued one-use code and submit the existing admission details for management approval."
           : "Your email identity has been recognised. The college must approve the link to the existing student or family record before portal records become available."
         : "Your staff or management membership has not been activated by college management. Workspace and student records remain unavailable until an authorised administrator activates your account.";
   return (
