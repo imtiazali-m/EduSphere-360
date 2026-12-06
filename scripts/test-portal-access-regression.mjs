@@ -57,7 +57,7 @@ assert.ok(workspace.includes('["active","graduated"].includes(String(row.status?
 assert.match(edge, /portal_claim_access_request/, 'Verified registration claims must use the restricted database RPC')
 assert.match(edge, /if \(action === "list_invitations"\)/, 'Administrators must be able to review invitation history')
 assert.match(edge, /if \(action === "revoke_invitation"\)/, 'Administrators must be able to revoke unused invitations')
-assert.match(edge, /\.is\("consumed_at", null\)\.is\("revoked_at", null\)/, 'Only unused, unrevoked invitation codes may be revoked')
+assert.match(edge, /\.is\("consumed_at", null\)\s*\.is\("revoked_at", null\)/, 'Only unused, unrevoked invitation codes may be revoked')
 assert.ok(!edge.slice(edge.indexOf('if (action === "list_invitations")'),edge.indexOf('if (action === "list_requests")')).includes("token_hash"), 'Invitation history must not expose stored token hashes')
 assert.match(edge, /portal_approve_access_request/, 'Management approval must use the restricted database RPC')
 assert.match(edge, /portal_unlink_guardian_relationship/, 'Guardian relationship correction must use the atomic database RPC')
