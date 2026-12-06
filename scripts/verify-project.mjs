@@ -1733,6 +1733,40 @@ check('Admission transitions are enforced by the database and reviewed with trus
   assert.ok(!updateHandler.includes('application_submitted_at:'), 'The browser must not choose submission timestamps')
 })
 
+check('GIDC encrypted off-site backup exports app DB, Auth and every Storage object before private upload', () => {
+  const backup = read('scripts/backup-gidc.mjs')
+  const backupWorkflow = read('.github/workflows/gidc-encrypted-offsite-backup.yml')
+  for (const value of [
+    'supabase@latest',
+    'pg_dump',
+    "--schema=auth",
+    'storage.listBuckets',
+    '.storage.from(bucketId).list',
+    '.storage.from(bucketId).download',
+    'sha256',
+    'backup-manifest.json',
+    'AGE_RECIPIENT',
+    'R2_BACKUP_STORAGE_BUDGET_BYTES',
+  ]) {
+    assert.ok(backup.includes(value), 'Backup exporter is missing required safeguard/export: ' + value)
+  }
+  for (const value of [
+    'workflow_dispatch:',
+    'SUPABASE_DB_URL',
+    'SUPABASE_SERVICE_ROLE_KEY',
+    'R2_ACCESS_KEY_ID',
+    'R2_SECRET_ACCESS_KEY',
+    'AGE_RECIPIENT',
+    'age -r',
+    'head-object',
+    'sha256sum',
+  ]) {
+    assert.ok(backupWorkflow.includes(value), 'Encrypted backup workflow is missing: ' + value)
+  }
+  assert.doesNotMatch(backupWorkflow, /actions\/upload-artifact/, 'Sensitive backup material must not be uploaded as public workflow artifacts')
+  assert.doesNotMatch(backupWorkflow, /^\s*schedule:/m, 'Backup remains manual until secrets, destination and restore path have been configured')
+})
+
 console.log('\nRole workspace counts:')
 for (const [role, count] of Object.entries(roleCounts)) console.log(`  ${role.padEnd(13)} ${String(count.groups).padStart(2)} menu groups / ${String(count.destinations).padStart(2)} destinations`)
 console.log(`\nConfigured data modules: ${modules.length}`)
