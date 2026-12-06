@@ -47,6 +47,8 @@ assert.match(workspace, /createSignedUrl\(path,300\)/, 'Private supporting docum
 assert.match(edge, /settingsFor\([\s\S]*?registration_enabled !== true/, 'Public portal registration must remain closed unless management enables it')
 assert.match(edge, /portal_access_invitations/, 'Portal requests must be backed by college-issued invitations')
 assert.match(edge, /application_status/, 'Portal activation must validate the existing admission status')
+assert.equal((edge.match(/!\["active", "graduated"\]\.includes\(student\.status\)/g) || []).length, 2, 'Request submission and invitation issuance must both reject non-active admission records')
+assert.match(workspace, /\["active","graduated"\]\.includes\(String\(row\.status\?\?" "\)\)/, 'Management eligibility list must match the server and approval active-status rule')
 assert.match(edge, /portal_claim_access_request/, 'Verified registration claims must use the restricted database RPC')
 assert.match(edge, /portal_approve_access_request/, 'Management approval must use the restricted database RPC')
 assert.match(edge, /portal_unlink_guardian_relationship/, 'Guardian relationship correction must use the atomic database RPC')
