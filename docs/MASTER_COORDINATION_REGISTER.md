@@ -434,3 +434,10 @@ Ahead/behind numbers come from GitHub compare against current main at this refre
 - No merge, Cloudflare deployment, Supabase migration replay or Edge Function replacement was performed during this checkpoint.
 
 **Release status remains NOT ACCEPTED.** PR #113 is the best current main-aligned family-portal candidate, but exact-head CI is still running and the live/source version mismatch plus real authenticated acceptance gates remain unresolved.
+
+
+### 13.4 Exact-head supersession — 2026-12-06 latest refresh
+
+PR #113 advanced again during review. The current inspected head is now `70529817cad9ba62070f1306ab27bda061d7bb77`, **10 commits ahead / 0 behind** current main, with 27 changed files. The prior `916833...` snapshot in §13.1 is superseded. Current exact-head Actions runs are still queued: PR runs 47644605017 (family privacy), 47644605066 (dashboard preferences), 47644605113 (project build/release), plus push run 47644601084. The PR remains draft and mergeable.
+
+The deployed `portal-access` remains v10, JWT on. The latest PR #113 branch source remains different from the deployed v10 source in the `unlink_relationship` handler (live 32,490 chars; branch 33,583 chars in the inspected snapshot). This remains an explicit source/release blocker, not an assumed successful deployment. No production actions were taken.
