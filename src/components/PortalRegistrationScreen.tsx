@@ -404,12 +404,16 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
   const statusHeading = suspended
     ? "Institution access suspended"
     : studentOrGuardian
-      ? invited ? "Portal access awaiting approval" : "Portal access status"
+      ? user?.unlinkedRegistration
+        ? "Complete or correct your registration"
+        : invited ? "Portal access awaiting approval" : "Portal access status"
       : "Institution account awaiting activation";
   const statusDescription = suspended
     ? "Your institution access is currently suspended. Contact the college office for an authorised review."
     : studentOrGuardian
-      ? "Your email identity has been recognised. The college must approve the link to the existing student or family record before portal records become available."
+      ? user?.unlinkedRegistration
+        ? "Your email is verified, but the invitation or submitted details need correction. This account has no access to student or family records. Use the college-issued code and recheck the details, or contact the college office for a fresh invitation."
+        : "Your email identity has been recognised. The college must approve the link to the existing student or family record before portal records become available."
       : "Your staff or management membership has not been activated by college management. Workspace and student records remain unavailable until an authorised administrator activates your account.";
   return (
     <main className="es-auth-page gidc-login-page es-portal-status-page">
@@ -433,7 +437,10 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
               <strong>{suspended ? "Suspended" : invited ? "Pending review" : "Active"}</strong>
             </div>
             {loading ? <div className="es-portal-loading">Loading your requests…</div> : requests.length === 0
-              ? <p className="es-portal-empty">No access request details are available. Contact the college office for help.</p>
+              ? <div className="es-portal-empty">
+                  <p>No access request details are available. Contact the college office for help.</p>
+                  {user?.unlinkedRegistration && <button type="button" className="es-auth-submit" onClick={() => navigate("portal-register")}>Correct registration details <ArrowRight size={17}/></button>}
+                </div>
               : requests.map(request => (
                 <article className="es-portal-request-card" key={request.id}>
                   <div><small>{request.request_type === "student" ? "Student portal request" : "Family portal request"}</small>
