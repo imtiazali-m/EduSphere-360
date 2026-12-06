@@ -14,6 +14,25 @@ function requireEnv(name) {
   return value.trim()
 }
 
+function redactSensitive(text) {
+  let safe = String(text || '')
+  const databaseUrl = process.env.SUPABASE_DB_URL
+  if (databaseUrl) {
+    safe = safe.replaceAll(databaseUrl, '[REDACTED_DATABASE_URL]')
+    try {
+      const parsed = new URL(databaseUrl)
+      if (parsed.password) safe = safe.replaceAll(decodeURIComponent(parsed.password), '[REDACTED_DATABASE_PASSWORD]')
+    } catch {
+      safe = safe.replaceAll(databaseUrl, '[REDACTED_DATABASE_URL]')
+    }
+  }
+  for (const name of ['SUPABASE_SERVICE_ROLE_KEY', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY']) {
+    const secret = process.env[name]
+    if (secret) safe = safe.replaceAll(secret, '[REDACTED_' + name + ']')
+  }
+  return safe
+}
+
 function run(command, args, label) {
   const result = spawnSync(command, args, {
     encoding: 'utf8',
@@ -23,13 +42,12 @@ function run(command, args, label) {
   })
   if (result.error) throw new Error(label + ' could not start: ' + result.error.message)
   if (result.status !== 0) {
-    const diagnostic = (result.stderr || result.stdout || '').slice(-6000)
+    const diagnostic = redactSensitive(result.stderr || result.stdout || '').slice(-6000)
     throw new Error(label + ' failed (exit ' + result.status + '):\n' + diagnostic)
   }
-  if (result.stdout?.trim()) process.stdout.write(result.stdout)
+  if (result.stdout?.trim()) process.stdout.write(redactSensitive(result.stdout))
   if (result.stderr?.trim()) {
-    // CLI notices are useful, but never print the database URL or access keys.
-    process.stderr.write(result.stderr.replaceAll(process.env.SUPABASE_DB_URL || '\u0000', '[REDACTED_DATABASE_URL]'))
+    process.stderr.write(redactSensitive(result.stderr))
   }
 }
 
