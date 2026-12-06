@@ -219,7 +219,7 @@ END;
 $partial_payment_test$;
 
 DO $adjusted_total_test$
-DECLARE v_result record;
+DECLARE v_result record; v_retry record;
 BEGIN
   SELECT * INTO v_result
   FROM public.record_fee_payment_idempotent(
@@ -230,6 +230,18 @@ BEGIN
   IF v_result.paid_amount <> 1100 OR v_result.balance <> 0 OR v_result.invoice_status <> 'paid' THEN
     RAISE EXCEPTION 'Fine/discount adjusted invoice did not settle at its true total: paid %, balance %, status %',
       v_result.paid_amount,v_result.balance,v_result.invoice_status;
+  END IF;
+
+  -- A retry after the balance reaches zero must return the same canonical payment.
+  SELECT * INTO v_retry
+  FROM public.record_fee_payment_idempotent(
+    '40000000-0000-4000-8000-000000000006',
+    '20000000-0000-4000-8000-000000000005',
+    1100, 'cash', 'FINE-INVOICE-TEST', current_date, 'pay adjusted invoice total'
+  );
+  IF v_result.payment_id IS DISTINCT FROM v_retry.payment_id
+    OR v_result.receipt_no IS DISTINCT FROM v_retry.receipt_no THEN
+    RAISE EXCEPTION 'Full-balance retry created or returned a different payment/receipt.';
   END IF;
 END;
 $adjusted_total_test$;
