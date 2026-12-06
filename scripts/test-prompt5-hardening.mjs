@@ -89,6 +89,18 @@ requireText(attendanceCss,/mark-late/,'Late status must have visible styling.')
 requireText(attendanceCss,/attendance-correction-reason/,'Correction reason must have visible styling.')
 
 
+requireText(assessments,/grade_label:''.*min_percentage:''.*max_percentage:''/,'New grade bands must start blank rather than using an example grade scale.')
+requireText(assessments,/component_name:''.*weight_percent:''/,'New assessment weights must start blank rather than using an example weight.')
+requireText(assessments,/rubric_name:''.*maximum_marks:''.*criteria:''/,'New rubrics must start blank rather than using example criteria.')
+requireText(assessments,/question_type:''.*difficulty:''.*marks:''.*options:''.*answer_key:''/,'New questions must not contain example options or an assumed answer key.')
+requireText(assessments,/pass_marks:''/,'New exams and online tests must require an explicit pass mark.')
+requireText(assessments,/manualScore,setManualScore\]=useState\(''\)/,'Manual answer grading must not prefill a zero score.')
+requireText(assessments,/zero must be entered explicitly when appropriate/,'A zero manual mark must be explicitly entered by the marker.')
+requireText(assessments,/overlaps an existing grade band/,'Grade bands must not overlap and create ambiguous grading.')
+requireText(assessments,/combined institution-wide assessment weights cannot exceed 100%/,'Institution-wide assessment weights must not exceed 100%.')
+requireText(assessments,/valid start\/end times/,'Online tests must have an explicit valid start and end time before scheduling.')
+if(/grade_label:'A'|weight_percent:'60'|options:'Option A|pass_marks:'40'|maximum_marks:'10',pass_marks:'4'/.test(assessments))throw new Error('Examination forms must not seed example grade, weighting, answer or pass-mark values.')
+
 const atomicExamMigration=read('supabase/migrations/20261206162000_atomic_exam_marks_batch.sql')
 requireText(assessments,/configuredGradeBands/,'Examination pass reporting must use the institution grade bands.')
 requireText(assessments,/gradeBandForResult/,'Examination reports must classify marks through the institution grade bands.')
