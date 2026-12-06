@@ -544,3 +544,26 @@ This section records the coordinator's latest implementation and CI inspection. 
 - PR #108 head `13b7301ba00c3cb45ccc503b1884f2cd1e86acfa`: full source/build/website test job [47646581069](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581069) completed successfully. This included the public website route/content/CMS test, build, Cloudflare output verification, welcome/login/owner-setup responsive Playwright tests, and screenshot/audit artifacts.
 - The PR workflow's Cloudflare deployment job was **skipped** because the change remains in a draft PR. This proves the candidate build and responsive checks, not production deployment or a live authenticated CMS release.
 - Supporting privacy/display PR checks and push build were still queued/in progress at the latest refresh. The PR branch remains based on the older `e10b908...` main snapshot and must be synchronized/reviewed before merge.
+
+
+## 19. Latest active branch and CI snapshot — 2026-12-06 (supersedes older exact-head notes)
+
+Current main remains `6f5169ab57d1f27105a693cb6110c69274cd6dee`. No branch in this snapshot has been merged or deployed.
+
+| Workstream | Current head | Base comparison | Exact-head evidence at snapshot | Status |
+|---|---|---|---|---|
+| Public CMS / media PR #108 | `13b7301ba00c3cb45ccc503b1884f2cd1e86acfa` | 28 ahead / 3 behind; diverged | Push build [47646576998](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646576998) green; PR source/build [47646581069](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581069) green; PR privacy [47646581047](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581047) green; display [47646581045](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646581045) queued | Draft; sync with main and wait for display check |
+| Prompt-5 PR #110 | `e2821fbc452a190ea87bef1de9afdbab87b1a2c1` | 94 ahead / 2 behind; diverged | PR display [47646713062](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646713062) green; PR build [47646713033](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646713033) in progress; privacy [47646713135](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646713135) queued; push build [47646707016](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646707016) queued | Draft; source/test fix retained; sync and complete exact-head CI |
+| Backend / payment retry PR #103 | `9da46e4d0d1e35bdc0fa5a23941554575a904b48` | 99 ahead / 3 behind; diverged | PR build [47646957070](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646957070), display [47646957108](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646957108), privacy [47646957092](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646957092), push build [47646955274](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646955274) queued | Draft; payment retry implementation and concurrency tests need exact-head green CI and safe integration |
+| Family portal PR #113 | `aed3295fa73407c41a4460caeadd8b94eba9fd21` | 9 ahead / 0 behind; ahead | PR privacy [47646842742](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842742) green; display [47646842577](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842577) queued; PR build [47646842515](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646842515) queued; push build [47646838219](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47646838219) in progress | Draft; Supabase portal-access v11 source is now exact-match in repo |
+
+### 19.1 Important integration and acceptance notes
+
+- #108 now includes validated public photo uploads and bounded ZIP extraction; its PR build/Cloudflare output and responsive browser test passed. No production Pages deployment occurred because the PR is draft. Its branch still needs current-main synchronization.
+- #110 includes the assessment placement identity fix and the corresponding test-contract update. The latest branch still selects the required placement row ID; the current PR display check passed.
+- #103 includes retry-safe fee payment in both finance entry points, canonical receipt issuance, and idempotency/concurrency test coverage. This feature remains in review only; no payment migration or legacy RPC revocation has been applied to production.
+- #113 now contains the exact deployed Supabase portal-access v11 source. The API source preserves v11 suspended guardian retry and correction-request reuse logic. The unlink RPC grants remain service_role-only; live role lifecycle E2E testing remains outstanding.
+- Mainline synchronization and overlapping workflow/Dashboard edits remain coordinator-controlled. The public CMS and Prompt-5 changes share `.github/workflows/cloudflare-pages-release.yml` and must not be merged independently without one consolidated release-workflow review.
+- No production merge, Cloudflare deployment, Supabase migration or live bucket setting mutation was performed in this snapshot.
+
+**Release status remains NOT ACCEPTED.** Continue only on frozen exact-head branches, with production deployment gated on all acceptance evidence.
