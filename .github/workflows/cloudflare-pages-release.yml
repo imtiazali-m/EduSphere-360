@@ -71,6 +71,9 @@ jobs:
       - name: Test user-facing error handling
         run: npm run test:user-errors
 
+      - name: Verify centered GIDC login layout
+        run: npm run test:centered-gidc-login
+
       - name: Test signed attendance device requests
         run: npm run test:device-signature
 

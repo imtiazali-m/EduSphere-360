@@ -614,7 +614,6 @@ export function LoginScreen({ navigate, initialRole }: ScreenProps & { initialRo
 
   return (
     <div className="es-auth-page gidc-login-page">
-      <AuthVisualPanel variant="login" />
       <main className="es-auth-main">
         <AuthTopline navigate={navigate} mode="login" />
         <div className="es-auth-form-wrap">
