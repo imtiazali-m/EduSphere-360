@@ -100,6 +100,10 @@ assert.doesNotMatch(paymentMigration, /revoke all on function public\.record_fee
 const retirementMigration = fs.readFileSync(path.join(root, 'supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql'), 'utf8')
 assert.match(retirementMigration, /revoke all on function public\.record_fee_payment\(uuid,numeric,text,text,date,text\)/i)
 assert.match(retirementMigration, /revoke all on function public\.record_fee_payment\(uuid,numeric,text,text,text,text,text\)/i)
+const paymentRollback = fs.readFileSync(path.join(root, 'supabase/rollback/rollback_20261206123000_restore_legacy_payment_rpc_grants.sql'), 'utf8')
+assert.match(paymentRollback, /grant execute on function public\.record_fee_payment\(uuid,numeric,text,text,date,text\) to authenticated/i)
+assert.match(paymentRollback, /grant execute on function public\.record_fee_payment\(uuid,numeric,text,text,text,text,text\) to authenticated/i)
+assert.doesNotMatch(paymentRollback, /to public|to anon/i)
 console.log('PASS  phase-one payment migration is backward-compatible; phase-two migration retires both legacy RPCs')
 
 const financeWorkspace = fs.readFileSync(path.join(root, 'src/components/FinanceWorkspace.tsx'), 'utf8')
