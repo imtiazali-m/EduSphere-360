@@ -1,120 +1,115 @@
-CREATE OR REPLACE FUNCTION public.portal_unlink_guardian_relationship(
+-- Make guardian relationship correction atomic: relationship rows, membership state,
+-- request status and audit history succeed or roll back together.
+create or replace function public.portal_unlink_guardian_relationship(
   p_request_id uuid,
   p_actor_id uuid,
   p_notes text
 )
-RETURNS jsonb
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path TO 'pg_catalog', 'public'
-AS $function$
-DECLARE
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
   v_request public.portal_access_requests%rowtype;
   v_role text;
   v_deleted integer;
   v_remaining integer;
-BEGIN
-  IF p_request_id IS NULL OR p_actor_id IS NULL OR length(btrim(coalesce(p_notes, ''))) < 3 THEN
-    RAISE EXCEPTION 'A valid request, reviewer and correction reason are required'
-      USING errcode = '22023';
-  END IF;
+begin
+  if p_request_id is null or p_actor_id is null or length(btrim(coalesce(p_notes,''))) < 3 then
+    raise exception 'A valid request, reviewer and correction reason are required' using errcode = '22023';
+  end if;
 
-  SELECT m.role INTO v_role
-  FROM public.memberships m
-  WHERE m.user_id = p_actor_id
-    AND m.status = 'active'
-    AND m.role IN ('owner', 'admin')
-    AND EXISTS (
-      SELECT 1
-      FROM public.portal_access_requests r
-      WHERE r.id = p_request_id
-        AND r.institution_id = m.institution_id
+  select m.role into v_role
+  from public.memberships m
+  where m.user_id = p_actor_id
+    and m.status = 'active'
+    and m.role in ('owner','admin')
+    and exists (
+      select 1
+      from public.portal_access_requests r
+      where r.id = p_request_id
+        and r.institution_id = m.institution_id
     )
-  ORDER BY CASE WHEN m.role = 'owner' THEN 0 ELSE 1 END
-  LIMIT 1;
+  order by case when m.role = 'owner' then 0 else 1 end
+  limit 1;
 
-  IF v_role IS NULL THEN
-    RAISE EXCEPTION 'Only an active owner or administrator for this institution can correct guardian links'
-      USING errcode = '42501';
-  END IF;
+  if v_role is null then
+    raise exception 'Only an active owner or administrator for this institution can correct guardian links' using errcode = '42501';
+  end if;
 
-  SELECT * INTO v_request
-  FROM public.portal_access_requests r
-  WHERE r.id = p_request_id
-  FOR UPDATE;
+  select * into v_request
+  from public.portal_access_requests r
+  where r.id = p_request_id
+  for update;
 
-  IF NOT FOUND
-     OR v_request.request_type <> 'parent'
-     OR v_request.request_status <> 'approved'
-     OR v_request.auth_user_id IS NULL THEN
-    RAISE EXCEPTION 'Only an approved guardian-to-student relationship can be corrected'
-      USING errcode = '55000';
-  END IF;
+  if not found
+     or v_request.request_type <> 'parent'
+     or v_request.request_status <> 'approved'
+     or v_request.auth_user_id is null then
+    raise exception 'Only an approved guardian-to-student relationship can be corrected' using errcode = '55000';
+  end if;
 
-  DELETE FROM public.student_guardians
-  WHERE institution_id = v_request.institution_id
-    AND student_id = v_request.student_id
-    AND parent_user_id = v_request.auth_user_id;
+  delete from public.student_guardians
+  where institution_id = v_request.institution_id
+    and student_id = v_request.student_id
+    and parent_user_id = v_request.auth_user_id;
 
-  GET DIAGNOSTICS v_deleted = ROW_COUNT;
-  IF v_deleted = 0 THEN
-    RAISE EXCEPTION 'The approved guardian-to-student relationship no longer exists'
-      USING errcode = 'P0002';
-  END IF;
+  get diagnostics v_deleted = row_count;
+  if v_deleted = 0 then
+    raise exception 'The approved guardian-to-student relationship no longer exists' using errcode = 'P0002';
+  end if;
 
-  IF v_request.guardian_id IS NOT NULL THEN
-    DELETE FROM public.guardian_students
-    WHERE institution_id = v_request.institution_id
-      AND student_id = v_request.student_id
-      AND guardian_id = v_request.guardian_id;
-  END IF;
+  if v_request.guardian_id is not null then
+    delete from public.guardian_students
+    where institution_id = v_request.institution_id
+      and student_id = v_request.student_id
+      and guardian_id = v_request.guardian_id;
+  end if;
 
-  SELECT count(*) INTO v_remaining
-  FROM public.student_guardians sg
-  WHERE sg.institution_id = v_request.institution_id
-    AND sg.parent_user_id = v_request.auth_user_id;
+  select count(*) into v_remaining
+  from public.student_guardians sg
+  where sg.institution_id = v_request.institution_id
+    and sg.parent_user_id = v_request.auth_user_id;
 
-  IF v_remaining = 0 THEN
-    UPDATE public.memberships
-    SET status = 'suspended'
-    WHERE institution_id = v_request.institution_id
-      AND user_id = v_request.auth_user_id
-      AND role = 'parent'
-      AND status IN ('active', 'invited');
-  END IF;
+  if v_remaining = 0 then
+    update public.memberships
+    set status = 'suspended'
+    where institution_id = v_request.institution_id
+      and user_id = v_request.auth_user_id
+      and role = 'parent'
+      and status in ('active','invited');
+  end if;
 
-  UPDATE public.portal_access_requests
-  SET request_status = 'correction_requested',
+  update public.portal_access_requests
+  set request_status = 'correction_requested',
       review_notes = btrim(p_notes),
       reviewed_by = p_actor_id,
       reviewed_at = now(),
       updated_at = now()
-  WHERE id = v_request.id;
+  where id = v_request.id;
 
-  INSERT INTO public.portal_access_audit_events
-    (institution_id, actor_user_id, target_user_id, request_id, event_key, entity_type, entity_id, event_metadata)
-  VALUES
-    (v_request.institution_id, p_actor_id, v_request.auth_user_id, v_request.id,
-     'portal_access.relationship_unlinked', 'portal_access_request', v_request.id,
+  insert into public.portal_access_audit_events
+    (institution_id,actor_user_id,target_user_id,request_id,event_key,entity_type,entity_id,event_metadata)
+  values
+    (v_request.institution_id,p_actor_id,v_request.auth_user_id,v_request.id,
+     'portal_access.relationship_unlinked','portal_access_request',v_request.id,
      jsonb_build_object(
-       'student_id', v_request.student_id,
-       'guardian_id', v_request.guardian_id,
-       'remaining_child_links', v_remaining,
-       'notes', btrim(p_notes)
+       'student_id',v_request.student_id,
+       'guardian_id',v_request.guardian_id,
+       'remaining_child_links',v_remaining,
+       'notes',btrim(p_notes)
      ));
 
-  RETURN jsonb_build_object(
-    'success', true,
-    'request_id', v_request.id,
-    'request_status', 'correction_requested',
-    'remaining_child_links', v_remaining,
-    'membership_suspended', (v_remaining = 0)
+  return jsonb_build_object(
+    'success',true,
+    'request_id',v_request.id,
+    'request_status','correction_requested',
+    'remaining_child_links',v_remaining,
+    'membership_suspended',(v_remaining = 0)
   );
-END;
-$function$;
+end;
+$$;
 
--- This elevated operation is callable only by the trusted Edge Function service role.
-REVOKE ALL ON FUNCTION public.portal_unlink_guardian_relationship(uuid, uuid, text)
-  FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.portal_unlink_guardian_relationship(uuid, uuid, text)
-  TO service_role;
+revoke all on function public.portal_unlink_guardian_relationship(uuid,uuid,text) from public, anon, authenticated;
+grant execute on function public.portal_unlink_guardian_relationship(uuid,uuid,text) to service_role;
