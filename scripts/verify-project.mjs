@@ -1752,6 +1752,8 @@ check('GIDC encrypted off-site backup exports app DB, Auth and every Storage obj
     'managed-schema-customizations.json',
     'managed_schema_policies',
     'managed_schema_triggers',
+    "path.join(pg17BinDir, 'pg_dump')",
+    "path.join(pg17BinDir, 'psql')",
     'owner_id',
     'user_metadata',
   ]) {
@@ -1771,6 +1773,10 @@ check('GIDC encrypted off-site backup exports app DB, Auth and every Storage obj
     'age -r',
     'head-object',
     'sha256sum',
+    'postgresql-client-17',
+    'apt.postgresql.org',
+    'PG17_BIN_DIR',
+    'B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8',
   ]) {
     assert.ok(backupWorkflow.includes(value), 'Encrypted backup workflow is missing: ' + value)
   }
