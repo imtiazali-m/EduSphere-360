@@ -183,7 +183,9 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
         });
         if (invokeError) throw invokeError;
         if (data?.success !== true) throw new Error(data?.message || GENERIC_FAILURE);
-        setMessage("Your request has been submitted. The college will verify it and approve the family link. No student admission record was changed.");
+        setMessage(requestType === "student"
+          ? "Your request has been submitted. The college will verify the existing admission record and approve student portal access."
+          : "Your request has been submitted. The college will verify it and approve the family link. No student admission record was changed.");
         await refreshUserContext();
       } else {
         const { data, error: signUpError } = await supabase.auth.signUp({
@@ -353,7 +355,11 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
             {message && (
               <div className="es-portal-actions">
                 <button type="button" className="es-auth-submit" onClick={() => navigate("login")}>Continue to login <ArrowRight size={17} /></button>
-                {isFamilyAccount && <button type="button" className="es-auth-text-button" onClick={() => { setMessage(""); setSentTo(""); setError(""); }}>Request access for another child</button>}
+                {isFamilyAccount && <button type="button" className="es-auth-text-button" onClick={() => {
+                  setMessage(""); setSentTo(""); setError(""); setInvitationCode(""); setStudentFullName("");
+                  setAdmissionNo(""); setDateOfBirth(""); setGuardianName(""); setPhone("");
+                  setRelationship("Parent"); setAcademicSession(""); setClassName("");
+                }}>Request access for another child</button>}
               </div>
             )}
             {user && myRequests.length > 0 && (
