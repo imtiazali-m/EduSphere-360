@@ -39,7 +39,7 @@ File: `supabase/migrations/20261206120000_fee_payment_idempotency.sql`
 Files:
 - `src/lib/feePaymentAttempts.ts`
 - `src/lib/data.ts`
-- `src/components/FinanceWorkspace.tsx`
+- `src/components/FinanceWorkspace.tsx` and `src/components/RecordModule.tsx`
 
 - A new payment dialog reserves a UUID and persists it before any payment request.
 - Before the first RPC call, the exact immutable request payload is saved in browser local storage, scoped by institution and invoice.
