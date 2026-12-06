@@ -310,7 +310,7 @@ Not independently verified through connected tools:
 | Priority | Work | Exit criteria |
 |---|---|---|
 | P0 | Reconcile migration ledger with canonical SQL source | Clean non-production rebuild matches production schema |
-| P0 | Implement fee-payment idempotency | Same request retried/concurrently submitted results in one payment, one allocation and one receipt |
+| P0 | Validate the fee-payment idempotency implementation in safe non-production and production rollout | Same request retried/concurrently submitted results in one payment, one allocation and one receipt; backup/restore and coordinated release verified |
 | P0 | Verify backup and restore | Encrypted DB + Storage backup restored successfully off production |
 | P1 | Complete HTTP/PostgREST tests and 7-role CRUD/API matrix | Public pages and all supported roles pass real API permission tests |
 | P1 | Restrict public-media upload size and MIME types | Oversized/unsupported files rejected at storage/API level |
@@ -369,11 +369,11 @@ The live database has two authenticated `SECURITY DEFINER` overloads of `public.
 
 The live sample currently contains one fee payment with no external reference and no duplicate group. This is not proof of retry safety. For a partially paid invoice, a retried request after a lost response can execute again while balance remains, creating a second payment and receipt.
 
-**Required fix:** implement a stable client-generated idempotency UUID, a unique institution/idempotency index, an RPC that returns the already-created payment for an identical retry and rejects key reuse with a changed payload, plus a partial unique guard for non-empty external transaction references after preflight review. Migrate all payment write callers, not only the main FinanceWorkspace. Keep formal receipt issuance idempotent against the canonical payment ID.
+**Implemented on the WS1 review branch (not production):** a stable client-generated UUID is persisted with the exact request payload; a nullable `fee_payments.idempotency_key` and unique `(institution_id,idempotency_key)` partial index are defined; the replacement RPC returns the canonical payment for identical retries, rejects key reuse with changed details, and handles concurrent key collisions; the main FinanceWorkspace caller now uses that RPC. Both unkeyed legacy overloads are revoked in the proposed coordinated migration. The existing formal receipt RPC remains keyed to the canonical payment ID. A separate unique external-reference index is deferred because reference normalization and uniqueness rules have not been approved.
 
 The full contract, proposed schema, front-end scope and mandatory concurrency tests are in `docs/finance/GIDC_FEE_PAYMENT_IDEMPOTENCY_REMEDIATION.md`.
 
-**Status:** source and callsite review completed; no duplicates found in current sample; implementation and tests remain incomplete. No production schema or payment function has been modified. This is a P0 acceptance gate before financial production sign-off.
+**Updated status (6 December 2026):** source implementation and source-level regression checks are committed to PR #103. GitHub Actions has been triggered on the updated branch; its result is pending at this audit revision. The migration has not been applied to production; no live payment schema, function or data was changed. Non-production database execution, true concurrent RPC tests, backup/restore verification, coordinated frontend + DB rollout and post-release HTTP tests remain P0 gates. No duplicate was observed in the original one-payment sample; that small sample does not prove production retry safety.
 
 
 ## 18. Complete catalogue inventory
