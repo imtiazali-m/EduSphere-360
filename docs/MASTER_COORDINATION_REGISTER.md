@@ -598,3 +598,12 @@ Current main remains `6f5169ab57d1f27105a693cb6110c69274cd6dee`. No branch in th
 - Exact-head CI is queued for backend head `4934b600...`: push [47647490400](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647490400); PR privacy [47647497728](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647497728), display [47647497770](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647497770), full build [47647497724](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47647497724).
 
 **No production SQL, grants, RPC definitions, payments, receipts or other financial records were modified.** Phase 1 and Phase 2 remain review-only.
+
+
+### 20.1 Phase-2 manual-only guard now enforced by project verifier — 6 Dec 2026
+
+- Backend PR #103 latest inspected head: `2bbc1602aa5b8aa8031a3064e7e8bf2d009bbad2`.
+- Beyond the earlier `test-finance.mjs` assertion, the project-wide verifier now requires: (a) no Phase-2 retirement file under `supabase/migrations/`, (b) Phase-2 SQL present under `supabase/proposed/`, and (c) the corresponding rollback-grant SQL present. This protects the automatic migration boundary even when other checks run.
+- The disposable PostgreSQL 17 shell test deliberately loads Phase 2 from `supabase/proposed/` after Phase 1 and retry/concurrency tests, then tests legacy grant rollback. This is CI-only, not the live Supabase project.
+- Read-back on the current branch confirms the auto-migration path is absent and the proposed path exists; source test and disposable test both reference the proposed path.
+- Current exact-head CI is pending on this head. PR #103 remains draft and compares 116 ahead / 3 behind current main. No production migration/RPC grant/payment/receipt mutation occurred.
