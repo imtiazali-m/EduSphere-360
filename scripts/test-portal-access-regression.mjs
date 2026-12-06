@@ -38,6 +38,8 @@ for (const action of ['submit_request', 'my_requests', 'register_document']) {
   assert.ok(registration.includes(`action: "${action}"`) || registration.includes(`action: '${action}'`), `Registration UI is missing the ${action} action`)
 }
 assert.match(registration, /portal-registration-private/, 'Supporting documents must use the private portal bucket')
+assert.match(registration, /let uploadedPath: string \| null = null/, 'The upload flow must track a temporary file until its metadata is stored')
+assert.match(registration, /remove\(\[uploadedPath\]\)/, 'A private upload must be removed if request metadata persistence fails')
 
 assert.match(auth, /user_metadata\?\.portal_registration/, 'Auth recovery must preserve the pending registration payload')
 assert.match(auth, /action: 'submit_request', registration: pendingRegistration/, 'Verified Auth recovery must submit the pending registration')
