@@ -556,6 +556,7 @@ function resolveNavigationRoute(groupKey: string, itemLabel: string, role?: stri
     const destinations: Record<string,string> = {
       'students':role==='student'||role==='parent'?'students:profile':'students:directory',
       'admissions-enrollment':'peoplehr:admissions',
+      'family-portal-access':'peoplehr:portal-access',
       'teachers':role==='teacher'?'employees:profile':'employees:directory-teaching',
       'faculty-staff':'employees:directory-staff',
       'parents-guardians':'students:guardians',

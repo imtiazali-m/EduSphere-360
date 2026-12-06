@@ -35,10 +35,13 @@ async function assertNoHorizontalOverflow(page,label) {
     document:document.documentElement.scrollWidth,
     body:document.body.scrollWidth,
   }))
-  assert.ok(
-    size.document<=size.viewport+1 && size.body<=size.viewport+1,
-    `${label}: horizontal overflow (viewport=${size.viewport}, document=${size.document}, body=${size.body})`,
-  )
+  if (size.document > size.viewport + 1 || size.body > size.viewport + 1) {
+    const offenders=await page.evaluate(()=>Array.from(document.querySelectorAll('body *'))
+      .map(element=>{const rect=element.getBoundingClientRect();return {tag:element.tagName,classes:typeof element.className==='string'?element.className:'',left:Math.round(rect.left),right:Math.round(rect.right),width:Math.round(rect.width),scrollWidth:element.scrollWidth,text:(element.textContent||'').trim().slice(0,70)}})
+      .filter(item=>item.right>document.documentElement.clientWidth+1||item.left< -1)
+      .sort((a,b)=>b.right-a.right).slice(0,15))
+    assert.fail(`${label}: horizontal overflow (viewport=${size.viewport}, document=${size.document}, body=${size.body}); offenders=${JSON.stringify(offenders)}`)
+  }
 }
 
 const publicPages = [
@@ -133,12 +136,15 @@ async function inspectViewport({name,width,height}) {
     await page.locator('.gidc-public-login').click()
     await page.locator('.gidc-login-page').waitFor({state:'visible'})
     await page.locator('.es-auth-form').first().waitFor({state:'visible'})
-    assert.equal(await page.locator('.gidc-login-page .es-auth-brand-crest img').getAttribute('src'),'/gidc-badin-official-logo.svg',
-      `${name} login page does not use the official GIDC crest in its brand`)
+    assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').getAttribute('src'),'/gidc-badin-official-logo.svg',
+      `${name} centred login card does not display the official GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').count(),1,
       `${name} login form does not display the GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),4,
       `${name} login account-type choices are missing`)
+    assert.equal(await page.locator('.gidc-login-page .es-auth-visual').count(),0,
+      `${name} login should use a centred single-column composition without the right-side visual panel`)
+    await page.locator('.gidc-login-page .es-auth-portal-link').waitFor({state:'visible'})
     await assertNoHorizontalOverflow(page,`${name} owner login`)
 
     const roleCases=[
@@ -174,6 +180,14 @@ async function inspectViewport({name,width,height}) {
     await page.getByRole('heading',{name:'Reset your password'}).waitFor({state:'visible'})
     await page.getByRole('button',{name:'Send password-reset link'}).waitFor({state:'visible'})
     await assertNoHorizontalOverflow(page,`${name} password-reset screen`)
+
+    await page.goto(`${baseUrl}/#/portal/register`,{waitUntil:'domcontentloaded'})
+    await page.locator('.portal-page').waitFor({state:'visible'})
+    await page.getByRole('heading',{name:'Connect your account to a college record.'}).waitFor({state:'visible'})
+    await page.getByRole('button',{name:'Create portal sign-in'}).waitFor({state:'visible'})
+    await mkdir(artifactDir,{recursive:true})
+    await page.screenshot({path:`${artifactDir}/${name}-family-portal-registration.png`,fullPage:true,animations:'disabled'})
+    await assertNoHorizontalOverflow(page,`${name} family portal registration`)
 
     assert.deepEqual(pageErrors,[],`${name}: uncaught browser errors: ${pageErrors.join('; ')}`)
     console.log(`PASS ${name} (${width}x${height}): 13 public pages, Events image, mobile navigation, role-based login and responsive overflow`)

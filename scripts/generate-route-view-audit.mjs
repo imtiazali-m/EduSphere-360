@@ -285,6 +285,9 @@ function checkView(role, route, dispatcher) {
     const supported = financeTabs[group]
     return { component: 'FinanceWorkspace', view: group + ':' + view, status: supported?.has(view) ? 'Supported' : 'Unsupported finance view' }
   }
+  if (targetKey === 'peoplehr' && targetWindow === 'portal-access') {
+    return { component:'FamilyPortalAccessWorkspace', view:'portal-access', status:['owner','admin'].includes(role) ? 'Supported' : 'Hidden from role workspace tabs' }
+  }
   if (targetKey === 'peoplehr') {
     const permitted = ['owner','admin'].includes(role) ? peopleHRTabs : role === 'teacher' ? new Set(['contracts','performance']) : new Set()
     return { component:'PeopleHRWorkspace', view:targetWindow, status:permitted.has(targetWindow) ? 'Supported' : 'Hidden from role workspace tabs' }
@@ -373,6 +376,7 @@ for (const [role, label] of roles) {
         : dashboard.targetKey === 'reports' ? 'ReportsModule'
         : dashboard.targetKey === 'finance' ? 'FinanceWorkspace'
         : dashboard.targetKey === 'payroll' ? 'PayrollWorkspace'
+        : dashboard.targetKey === 'peoplehr' && dashboard.targetWindow === 'portal-access' ? 'FamilyPortalAccessWorkspace'
         : dashboard.targetKey === 'peoplehr' ? 'PeopleHRWorkspace'
         : dashboard.targetKey === 'data-management' ? 'DataManagementWorkspace'
         : dashboard.targetKey === 'custom-reports' ? 'CustomReportsWorkspace'

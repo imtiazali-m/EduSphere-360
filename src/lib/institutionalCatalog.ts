@@ -99,6 +99,7 @@ export const institutionalMenu:WorkspaceMenuGroup[]=[
     'Admissions & Enrollment',
     'Students',
     'Parents & Guardians',
+    'Family Portal Access',
     'Teachers',
     'Faculty & Staff',
     'HR & Recruitment',
