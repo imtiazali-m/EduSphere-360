@@ -693,3 +693,17 @@ All four PRs remain drafts. Branch synchronization was performed with explicit t
 - Phase 2 is still present only under `supabase/proposed/`; absent under `supabase/migrations/`. The source guard and disposable test reference the proposed path. No production finance schema, grant, payment or receipt has changed.
 
 **PR #103 remains draft despite passing its mergeability/base comparison; exact-head CI and the outstanding backup/restore and live payment acceptance gates remain required.**
+
+
+### 22.6 Latest exact-head verification refresh — 6 Dec 2026
+
+This subsection supersedes the backend head/run references in Sections 22.1, 22.5 and any older PR #103 snapshots.
+
+- PR #103 current head is `abff74c4194ab7bcac894543154e748c8d507d95`, 155 commits ahead / 0 behind current main `b58e64140691df7faa1cff6bbbeee59483af3d04`; GitHub reports mergeable. New exact-head runs: push [47649386043](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649386043), PR display [47649390393](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649390393), privacy [47649390336](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649390336), build [47649390319](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649390319). All were in progress on the last exact-head inspection.
+- Backend branch read-back still confirms Phase 2 retirement SQL exists only under `supabase/proposed/`, is absent from `supabase/migrations/`, and `scripts/test-finance.mjs` retains the migration-path guard.
+- CMS #108 remains at `c5d994e...`, 31 ahead / 0 behind; all four push/PR checks are green.
+- Prompt-5 #110 remains at `552ac3f...`, 97 ahead / 0 behind; all four push/PR checks are green.
+- Portal #113 remains at `37fa5c...`, 13 ahead / 0 behind; all four push/PR checks are green. Deployed Supabase `portal-access` is v16 with JWT verification enabled; source remains byte-identical to the branch file at the latest source comparison.
+- All implementation PRs remain draft; no PR was merged or deployment/production migration performed. Live payment idempotency column remains absent and legacy payment RPC grants remain unchanged pending staged release.
+
+**Production acceptance is still open** for live seven-role tests, real portal registration/guardian lifecycle, private document permissions, fee payment HTTP retry against a controlled invoice, verified DB+Storage backup/restore, signed-in production browser smoke, accessibility and performance.
