@@ -112,3 +112,15 @@
 .es-portal-request-history .es-portal-request-card>b{display:block;margin:4px 0;color:#315d42;font-size:11px;text-transform:capitalize}
 .es-portal-request-history .es-portal-request-card>span{display:block;color:#7e8b80;font-size:9px}
 .es-portal-request-history .es-portal-request-card>p{margin:8px 0 0;color:#765b36;font-size:10px;line-height:1.55}
+
+.es-portal-invitation-history{margin-top:14px}
+.es-portal-invitation-list{display:flex;flex-direction:column;gap:9px}
+.es-portal-invitation-row{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(90px,.7fr) minmax(150px,1.2fr) minmax(150px,1fr) minmax(75px,.6fr) auto;align-items:center;gap:12px;padding:12px;border:1px solid #e7ece4;border-radius:10px;background:#fbfcfa}
+.es-portal-invitation-row>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.es-portal-invitation-row small{color:#879487;font-size:9px}
+.es-portal-invitation-row b{color:#35533d;font-size:10px;overflow-wrap:anywhere}
+.es-portal-invitation-state{display:inline-flex;width:max-content;padding:4px 7px;border-radius:20px;background:#edf3f8;color:#365b7e;font-size:9px;text-transform:capitalize}
+.es-portal-invitation-used,.es-portal-invitation-revoked{background:#fff0ed;color:#9b4c43}
+.es-portal-invitation-expired{background:#f6f0e3;color:#826b36}
+@media(max-width:900px){.es-portal-invitation-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.es-portal-invitation-row{grid-template-columns:1fr}}
