@@ -190,11 +190,13 @@ BEGIN
   IF NOT has_function_privilege('authenticated', 'public.record_fee_payment_idempotent(uuid,uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated role must execute the new payment RPC';
   END IF;
-  IF has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Authenticated role must not execute the unkeyed six-argument RPC';
+  -- Phase 1 is backward-compatible: old browser sessions keep working until
+  -- the new frontend has been deployed and verified.
+  IF NOT has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,date,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy six-argument RPC must remain executable during the expand phase';
   END IF;
-  IF has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,text,text,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Authenticated role must not execute the unkeyed seven-argument RPC';
+  IF NOT has_function_privilege('authenticated', 'public.record_fee_payment(uuid,numeric,text,text,text,text,text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Legacy seven-argument RPC must remain executable during the expand phase';
   END IF;
 END;
 $integrity_test$;
