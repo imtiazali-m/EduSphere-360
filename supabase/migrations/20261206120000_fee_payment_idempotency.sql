@@ -4,6 +4,56 @@
 
 begin;
 
+-- The application and the legacy payment RPCs calculate invoice total as
+-- amount + fine_amount - discount_amount. The old table constraint capped
+-- paid_amount at amount alone, rejecting a legitimate payment that includes
+-- a fine. Replace it only if the live constraint is exactly the known old
+-- rule, and refuse to change it if any existing invoice would be invalid.
+do $invoice_total_constraint$
+declare
+  v_existing_constraint text;
+  v_invalid_rows bigint;
+begin
+  select pg_get_constraintdef(c.oid)
+    into v_existing_constraint
+  from pg_constraint c
+  where c.conrelid = 'public.fee_invoices'::regclass
+    and c.conname = 'fee_invoices_check'
+    and c.contype = 'c';
+
+  if v_existing_constraint is distinct from 'CHECK ((paid_amount <= amount))' then
+    raise exception 'Fee invoice balance constraint differs from the audited schema. Stop and review before changing payment logic.';
+  end if;
+
+  select count(*)
+    into v_invalid_rows
+  from public.fee_invoices
+  where paid_amount > greatest(
+    coalesce(amount,0) + coalesce(fine_amount,0) - coalesce(discount_amount,0),
+    0
+  );
+
+  if v_invalid_rows > 0 then
+    raise exception 'Cannot align invoice paid-amount constraint: % existing invoice rows exceed their adjusted total. Reconcile finance records first.', v_invalid_rows;
+  end if;
+
+  alter table public.fee_invoices
+    drop constraint fee_invoices_check;
+
+  alter table public.fee_invoices
+    add constraint fee_invoices_paid_amount_adjusted_total_check
+    check (
+      paid_amount <= greatest(
+        coalesce(amount,0) + coalesce(fine_amount,0) - coalesce(discount_amount,0),
+        0
+      )
+    );
+
+  comment on constraint fee_invoices_paid_amount_adjusted_total_check on public.fee_invoices is
+    'Paid amount cannot exceed the invoice balance formula: amount + fine_amount - discount_amount.';
+end;
+$invoice_total_constraint$;
+
 alter table public.fee_payments
   add column if not exists idempotency_key uuid;
 
