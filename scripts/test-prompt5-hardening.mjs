@@ -112,6 +112,15 @@ requireText(qtiImport,/No records were imported/,'Invalid QTI data must be rejec
 if(/prompt=.*\|\|.*Imported item|marks:1|difficulty:'medium'/.test(qtiImport))throw new Error('QTI import must not invent missing prompt, marks or difficulty.')
 const qtiExport=assessments.slice(assessments.indexOf(' function qtiExport()'),assessments.indexOf(' async function questionStatus'))
 requireText(qtiExport,/normal-maximum=/,'QTI export must retain each question maximum mark.')
+const questionBankGuardMigration=read('supabase/migrations/20261206183000_guard_question_bank_content.sql')
+requireText(questionBankGuardMigration,/actual prompt text/,'The database must reject empty question prompts.')
+requireText(questionBankGuardMigration,/Answer options cannot be duplicated/,'The database must reject duplicate answer choices.')
+requireText(questionBankGuardMigration,/at least two answer options/,'Multiple-choice questions must contain at least two options.')
+requireText(questionBankGuardMigration,/answer key must match one of its answer options/,'Multiple-choice answer keys must match the source options.')
+requireText(questionBankGuardMigration,/exactly True and False options/,'True/false questions must contain exactly two valid options.')
+requireText(questionBankGuardMigration,/fill-in-the-blank question requires an explicit answer key/,'Fill-in-the-blank questions must retain an explicit answer key.')
+requireText(questionBankGuardMigration,/security invoker/i,'Question content validation must run without bypassing caller RLS.')
+
 const qtiDifficultyMigration=read('supabase/migrations/20261206172000_allow_unrated_question_imports.sql')
 requireText(qtiDifficultyMigration,/unrated/,'Question difficulty schema must preserve unknown imported difficulty explicitly.')
 
