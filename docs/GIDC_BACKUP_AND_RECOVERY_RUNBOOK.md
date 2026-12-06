@@ -6,13 +6,13 @@
 
 ## 1. Current state
 
-The Supabase organization is on the Free plan. The current project does not have verified automatic daily database backups or Point-in-Time Recovery available. The live baseline at the time of inspection was:
+The Supabase organization is on the Free plan. Supabase confirms that the Free plan has no automatic daily database backups; manual exports through the Supabase CLI are the supported no-plan-upgrade route. Point-in-Time Recovery is not included. The live baseline at the time of inspection was:
 
 - Database: 31,184,563 bytes (about 29.7 MiB).
 - Storage: 19 objects and 7,436,725 bytes (about 7.1 MiB).
 - Buckets: six, including four academic/institution private buckets, the private portal-registration bucket, and public GIDC media.
 
-Database backups do **not** include the binary object contents managed by Supabase Storage. Database metadata and Storage objects must be protected separately. See the [Supabase backup guide](https://supabase.com/docs/guides/platform/backups) and [Storage object migration guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore#storage).
+The CLI logical dump applies Supabase-specific filtering and excludes managed `auth` and `storage` schemas (as well as extension-created schemas). Database backups also do **not** include the binary object contents managed by Supabase Storage. Therefore, a valid GIDC recovery set must separately capture: (a) application schema/data/roles; (b) Auth user and identity data from the live Auth schema, with hashes treated as highly sensitive; (c) every Storage object binary and bucket manifest; and (d) extension versions and a secret reconfiguration/re-authentication plan for Vault and Edge Functions. A public-schema SQL dump alone is not a complete backup. See the [Supabase Free-plan backup FAQ](https://supabase.com/kb/faqs/platform/free-plan-backups), [database backup guide](https://supabase.com/docs/guides/platform/backups), [CLI dump reference](https://supabase.com/docs/reference/cli/supabase-db-remote) and [backup/restore CLI guide](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore).
 
 ## 2. Backup policy to approve
 
@@ -20,7 +20,8 @@ The institution should approve an accountable backup owner, a private off-site d
 
 A proposed starting policy (not yet configured) is:
 
-- Database logical export: daily.
+- Application database logical export: daily.
+- Auth schema data export: daily, separately encrypted and access restricted.
 - Storage object export: daily, with a manifest and per-object SHA-256 digest.
 - Retention: 7 daily, 4 weekly and 12 monthly encrypted generations, subject to the destination's capacity and cost.
 - Keep at least one copy outside the production Supabase project and outside the GitHub repository.
@@ -31,17 +32,36 @@ A proposed starting policy (not yet configured) is:
 
 The actual RPO/RTO must be agreed by the institution and measured in restore tests. A daily export alone can lose changes made after the last successful export; do not advertise a recovery guarantee until measured.
 
+## 2A. No-cost off-site target option (not configured)
+
+Cloudflare R2 Standard storage currently includes a monthly free allowance of 10 GB-month storage, 1 million Class A operations, 10 million Class B operations and free egress. Usage above included allowances is billable; Infrequent Access storage is not covered by the free allowance and has retrieval charges. See the [official R2 pricing table](https://developers.cloudflare.com/r2/pricing/).
+
+A private R2 bucket is a potential zero-cost off-site destination while the complete encrypted backup set and operations remain within the allowance. This runbook does not assume that an R2 bucket or API keys exist. Before enabling it, verify the account has Standard storage, record the bucket name and region/endpoint, create a dedicated least-privilege S3 API token, configure the storage usage alert/spend controls available in the account, and store the token only as GitHub Actions secrets. Do not upload plaintext backup material.
+
+For encryption, use an age public recipient in a GitHub Actions variable and keep the matching private identity offline with the institution's authorised custodian. The workflow must encrypt before upload; the R2 bucket is not the sole keeper of the decryption key. Retention must prune old generations before the free allowance is exceeded. Do not enable scheduled uploads until the complete backup/restore workflow and retention pruning have passed a non-production test.
+
 ## 3. Database export
 
-Use the current supported Supabase CLI `db dump` command from a secured administrative environment. This is a maintainer operation, not a browser/client action. The connection string and Supabase access token must be obtained through the authorised Supabase dashboard and injected as masked environment secrets; never commit them or print them in logs.
+Use the current supported Supabase CLI `db dump` command from a secured administrative runner. The direct/session-pooler database connection URL, which contains the database password, must be stored as a masked GitHub Actions secret named `SUPABASE_DB_URL`; it must never be pasted into a commit, workflow input, command echo or chat. The CLI accepts the direct URL with `--remote=<url>`; a Supabase access token is not a substitute for the PostgreSQL database password.
 
 The documented logical export separates roles, schema and data:
 
 ```bash
-supabase db dump --db-url "$SUPABASE_DB_URL" -f roles.sql --role-only
-supabase db dump --db-url "$SUPABASE_DB_URL" -f schema.sql
-supabase db dump --db-url "$SUPABASE_DB_URL" -f data.sql --use-copy --data-only
+supabase db dump --remote="$SUPABASE_DB_URL" -f roles.sql --role-only
+supabase db dump --remote="$SUPABASE_DB_URL" -f schema.sql
+supabase db dump --remote="$SUPABASE_DB_URL" -f data.sql --use-copy --data-only
 ```
+
+The Supabase CLI export above intentionally does not export the managed Auth schema. A separate, carefully version-matched Auth data export is required:
+
+```bash
+pg_dump --data-only --schema=auth --no-owner --no-acl \\
+  --file=auth-data.sql "$SUPABASE_DB_URL"
+```
+
+Treat `auth-data.sql` as highly sensitive: it contains password hashes and identity material. Encrypt it with the same off-site recipient key and never attach it to GitHub Actions artifacts for this public repository. Restore only into a compatible Supabase Auth schema and verify sign-in, OAuth identities, MFA state and provider settings. If compatible Auth restoration cannot be proven, document that all affected users will require a secure password reset and provider re-link instead of claiming exact account recovery.
+
+The CLI export also excludes managed Storage metadata. Preserve bucket configuration separately and restore object binaries through the Storage API so metadata is recreated by uploads. The Storage object export described in section 4 remains mandatory.
 
 Before accepting the export:
 
@@ -106,8 +126,8 @@ Do not restore directly over production as a test. A production restore is an in
 
 ## 7. Current blockers
 
-- No off-site backup destination was supplied or configured.
-- No encrypted database or Storage backup was created during the audit.
+- No off-site backup destination has been configured. Cloudflare R2 Standard is a possible free-tier target, but a private bucket, scoped API token, encryption recipient and retention job are not yet configured.
+- No encrypted application DB/Auth/Storage backup has been created or checksum-verified.
 - No non-production target is available through the connected account at zero cost. Supabase quoted a development branch at $0.01344/hour; no paid branch was created.
 - No restore test has been performed.
 - No RPO/RTO has been approved by the institution.
