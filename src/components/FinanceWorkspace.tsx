@@ -225,7 +225,9 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
         try{
           if(readPendingFeePaymentAttempt(user!.institutionId,invoice.id))pendingInvoiceIds.add(invoice.id)
         }catch{
-          // The payment dialog reports storage failures before it submits any money.
+          // Keep the invoice actionable so a damaged retry marker is reported,
+          // not silently bypassed with a fresh payment attempt.
+          pendingInvoiceIds.add(invoice.id)
         }
       }
       setPendingPaymentInvoiceIds(pendingInvoiceIds)
