@@ -110,14 +110,14 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
     (user.role === "student" && correctionRequested);
   const typeLabel = requestType === "student" ? "Student portal" : "Parent / guardian portal";
 
-  async function resendVerification() {
-    if (!supabase || !sentTo) return;
+  async function resendVerification(emailToSend = sentTo) {
+    if (!supabase || !emailToSend) return;
     setBusy(true);
     setError("");
     try {
       const { error } = await supabase.auth.resend({
         type: "signup",
-        email: sentTo,
+        email: emailToSend,
         options: { emailRedirectTo: window.location.origin + "/" },
       });
       if (error) throw error;
@@ -202,7 +202,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
         // Supabase intentionally returns an ambiguous response for an existing email.
         // Do not claim that an email was sent when no confirmation message was issued.
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-          setMessage("An account already exists for this email. Return to login and sign in with the existing password, then choose Student / Parent registration and enter the college-issued code. Use Forgot password if needed.");
+          setMessage("An account already exists for this email. Return to login and sign in with the existing password, then choose Student / Parent registration and enter the college-issued code. When the address is still unverified, you can resend its confirmation below. Use Forgot password if needed.");
         } else if (signUpError) {
           throw signUpError;
         } else if (!data.user) {
@@ -250,10 +250,10 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
               <p>Request access to an existing college admission record. The access code is issued by the college; this form cannot create an admission.</p>
             </div>
 
-            {sentTo && message && (
+            {(sentTo || message.startsWith("An account already exists for this email.")) && message && (
               <button type="button" className="es-auth-text-button" disabled={busy}
-                onClick={() => void resendVerification()}>
-                {busy ? "Sending…" : "Resend verification email"}
+                onClick={() => void resendVerification(sentTo || email.trim().toLowerCase())}>
+                {busy ? "Sending…" : "Resend verification email (if unverified)"}
               </button>
             )}
             {message && (
