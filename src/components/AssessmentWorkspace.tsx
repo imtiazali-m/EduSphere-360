@@ -91,7 +91,24 @@ export function AssessmentWorkspace({workspaceKey,onToast}:Props){
   setLoading(true);setError('');setPlacementsAvailable(false)
   const read=async(q:any)=>{try{const {data,error}=await q;if(error)throw error;return data??[]}catch(e){if(!learner)setError(old=>old||(e instanceof Error?e.message:'Some examination records could not be loaded'));return []}}
   const staff=learner?Promise.resolve([]):null
-  const placementRead=learner?Promise.resolve({rows:[] as Row[],verified:false}):(async()=>{try{const {data,error}=await supabase.from('student_placements').select('id,student_id,class_id,effective_from,effective_to,status').eq('institution_id',user.institutionId).order('effective_from',{ascending:false}).limit(5000);if(error)throw error;return {rows:data??[],verified:true}}catch(e){setError(old=>old||(e instanceof Error?e.message:'Class placement history could not be loaded'));return {rows:[] as Row[],verified:false}}})()
+  const placementRead=learner?Promise.resolve({rows:[] as Row[],verified:false}):(async()=>{
+   try{
+    const rows:Row[]=[]
+    const batchSize=1000
+    const maximumRows=100000
+    for(let offset=0;offset<maximumRows;offset+=batchSize){
+     const {data,error}=await supabase.from('student_placements').select('id,student_id,class_id,effective_from,effective_to,status').eq('institution_id',user.institutionId).order('effective_from',{ascending:false}).order('id',{ascending:true}).range(offset,offset+batchSize-1)
+     if(error)throw error
+     const page=(data??[]) as Row[]
+     rows.push(...page)
+     if(page.length<batchSize)return {rows,verified:true}
+    }
+    throw new Error('Placement history exceeds the 100,000-row verification limit. The marks register remains closed rather than using incomplete history.')
+   }catch(e){
+    setError(old=>old||(e instanceof Error?e.message:'Class placement history could not be loaded'))
+    return {rows:[] as Row[],verified:false}
+   }
+  })()
   const ownStudent=student?read(supabase.from('students').select('id,full_name,admission_no,class_name,status,user_id').eq('institution_id',user.institutionId).eq('user_id',user.id).limit(1)):Promise.resolve([])
   const [e,r,st,pl,cl,su,se,te,q,b,w,rb,a,at,rc,h]=await Promise.all([
    read(supabase.from('exams').select('*').eq('institution_id',user.institutionId).order('exam_date',{ascending:false}).limit(1000)),
