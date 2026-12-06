@@ -202,7 +202,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
         // Supabase intentionally returns an ambiguous response for an existing email.
         // Do not claim that an email was sent when no confirmation message was issued.
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-          setMessage("For an existing college portal account, sign in with that email and submit this access request from the family portal. Otherwise, use the email confirmation link sent by the college portal.");
+          setMessage("An account already exists for this email. Return to login and sign in with the existing password, then choose Student / Parent registration and enter the college-issued code. Use Forgot password if needed.");
         } else if (signUpError) {
           throw signUpError;
         } else if (!data.user) {
