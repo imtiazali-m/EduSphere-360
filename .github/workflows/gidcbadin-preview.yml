@@ -55,6 +55,7 @@ jobs:
           npm run test:finance
           npm run test:file-access
           npm run test:portal-access
+          npm run test:attendance-rpc-access
           npm run test:account-provisioning
 
       - name: Type-check application
