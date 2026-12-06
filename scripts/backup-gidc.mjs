@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises'
+import { createReadStream } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 
@@ -63,8 +64,9 @@ function safeObjectPath(bucketId, objectName) {
 }
 
 async function sha256File(filePath) {
-  const bytes = await readFile(filePath)
-  return createHash('sha256').update(bytes).digest('hex')
+  const hash = createHash('sha256')
+  for await (const chunk of createReadStream(filePath)) hash.update(chunk)
+  return hash.digest('hex')
 }
 
 const projectUrl = requireEnv('SUPABASE_URL').replace(/\/+$/, '')
