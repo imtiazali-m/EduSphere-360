@@ -356,3 +356,50 @@ Every workstream must update this file in its branch PR with:
 - Acceptance requested.
 
 The coordinator reconciles all register updates into the QA branch and then into main only through an approved integration PR. Do not mark an item complete based solely on a specialist's narrative.
+
+
+## 12. Current coordination refresh — 2026-12-06
+
+**Latest inspected main:** `6f5169ab57d1f27105a693cb6110c69274cd6dee`  
+**Main commit message:** `fix(test): harden attendance RPC grant assertion`  
+**Main CI:** successful for the inspected main SHA; latest run observed: [47643767900](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47643767900).
+
+### 12.1 Active branch freshness
+
+The six handoff branches and active implementation branches were compared with the current main SHA. All inspected specialist branches are behind current main and must be synchronized/reviewed before merge. Current comparison at this refresh:
+
+| Branch | Ahead of main | Behind main | Latest branch SHA observed | Current CI status on that exact SHA |
+|---|---:|---:|---|---|
+| qa/production-acceptance | 21 | 3 | f92f7fc4e3a5cf834ad3221a0868c33095e8d148 | Push + all 3 PR checks passed; base still stale |
+| redesign/platform-backend | 35 | 3 | ef05c146aa4ccb0e4043607f63e79dea678b5230 | Push + PR checks in progress |
+| redesign/public-experience | 5 | 3 | e0d76d132f8d402fe4eea6e0fe90ab7b4cf54bbf | No run for this latest docs-only SHA observed |
+| redesign/auth-registration | 4 | 3 | 53f35d09625d4f50883f924790b197d0c43a5649 | No run for this latest docs-only SHA observed |
+| redesign/dashboard-shell | 5 | 3 | 416b2a90e7e0c014780a6475c050f2bbd3823036 | No run for this latest docs-only SHA observed |
+| redesign/automation-integrations | 4 | 3 | 71c20ca6e700269281315ba0462ea11b980dc230 | No run for this latest docs-only SHA observed |
+| feat/gidc-public-website-portal | 25 | 3 | c6591b84d2d27b07323f478e24356dc7884ced00 | Push and all 3 PR checks passed on this SHA |
+| auth-family-portal | 59 | 2 | a3b09802a0b06a29b47520cb1f7a8c19cfd72e53 | Push and 3 PR checks in progress |
+| feature/gidc-prompt5-hardening-20261204 | 53 | 2 | ed4a351f0a6a51046d35f5f1e3d7da7da7257d6f | Push and 3 PR checks in progress |
+| feat/gidc-prompt6-analytics-v1 | 7 | 2 | 600dcfaa0d9ce339d20257099b26b651789aa4c0 | Earlier push and PR checks passed; no newer SHA observed |
+
+Ahead/behind numbers come from GitHub compare against current main at this refresh. Where a run is absent, CI is not claimed green. A passing older commit does not make a newer branch head accepted.
+
+### 12.2 Current implementation PR state
+
+- [PR #103](https://github.com/imtiazali-m/EduSphere-360/pull/103), WS1: current branch head is newer than the last completed successful CI snapshot; new push and PR checks are running.
+- [PR #108](https://github.com/imtiazali-m/EduSphere-360/pull/108), public CMS: all 4 observed checks passed on its branch SHA, but it is 3 commits behind current main and still draft.
+- [PR #109](https://github.com/imtiazali-m/EduSphere-360/pull/109), guardian portal: the latest observed commit has new CI runs in progress. Earlier CI on a previous head passed, but this is not final acceptance. It is 2 commits behind current main.
+- [PR #110](https://github.com/imtiazali-m/EduSphere-360/pull/110), Prompt-5: all observed checks passed on commit `c539bea7`, but the current branch has advanced to `ed4a351f` and its new push/PR checks are in progress. It is 2 commits behind current main.
+- [PR #111](https://github.com/imtiazali-m/EduSphere-360/pull/111), Prompt-6 finance: earlier push and PR checks passed on its current observed SHA, but it is 2 commits behind current main and still draft.
+- [PR #101](https://github.com/imtiazali-m/EduSphere-360/pull/101), master register: checks passed on its documentation commit, but its base SHA still points to the older `ea5b618f` baseline and is 3 commits behind main.
+
+### 12.3 Immediate coordinator sequence
+
+1. Stop merging stale branches. Synchronize each active branch against current main using reviewed merge/rebase commits; do not force-push while checks or another owner's work are active.
+2. Re-run all required CI on the new synchronized branch head.
+3. Reconcile the shared Cloudflare release workflow changes from PR #108 and PR #110 in one coordinator-controlled commit.
+4. Reconcile migrations without replaying the live applied website/portal changes. Require WS1 non-production rebuild and rollback evidence before applying the attendance hardening migration.
+5. Resolve the student Late-marking product rule with the college owner before accepting PR #110.
+6. Complete end-to-end guardian lifecycle, public CMS workflows, role permissions, finance reconciliation and all 187 outstanding linked workspace acceptance tests.
+7. Perform a browser smoke test against the exact deployed production URL after an approved release. CI build success alone does not close production acceptance.
+
+**Release status remains NOT ACCEPTED.** No merge or deployment is authorized by this refresh. The production release gate remains closed until all mandatory evidence is present.
