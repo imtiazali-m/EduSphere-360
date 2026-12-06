@@ -1199,6 +1199,7 @@ check('Finance menu destinations open the dedicated fee and ledger workspace', (
   assert.ok(read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('fee_payments_institution_idempotency_key_uq'), 'Payment retries must have a database-enforced unique request key')
   assert.ok(!read('supabase/migrations/20261206120000_fee_payment_idempotency.sql').includes('revoke all on function public.record_fee_payment('), 'Phase-one migration must preserve old-client compatibility')
   assert.ok(read('supabase/migrations/20261206123000_retire_legacy_fee_payment_rpcs.sql').includes('revoke all on function public.record_fee_payment('), 'Phase-two migration must retire old unkeyed fee RPCs after frontend rollout')
+  assert.ok(read('supabase/rollback/rollback_20261206123000_restore_legacy_payment_rpc_grants.sql').includes('grant execute on function public.record_fee_payment('), 'Phase-two legacy RPC retirement must have a tested grant rollback')
 assert.ok(read('src/components/RecordModule.tsx').includes('savePendingFeePaymentAttempt'), 'Student record fee payments must persist their retry attempt')
   assert.ok(read('src/components/RecordModule.tsx').includes('issueFeeReceipt'), 'Student record payment flow must issue the same canonical formal receipt')
 })
