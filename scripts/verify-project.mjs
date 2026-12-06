@@ -1757,6 +1757,8 @@ check('GIDC encrypted off-site backup exports app DB, Auth and every Storage obj
     'SUPABASE_SERVICE_ROLE_KEY',
     'R2_ACCESS_KEY_ID',
     'R2_SECRET_ACCESS_KEY',
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
     'AGE_RECIPIENT',
     'age -r',
     'head-object',
@@ -1765,6 +1767,8 @@ check('GIDC encrypted off-site backup exports app DB, Auth and every Storage obj
     assert.ok(backupWorkflow.includes(value), 'Encrypted backup workflow is missing: ' + value)
   }
   assert.doesNotMatch(backupWorkflow, /actions\/upload-artifact/, 'Sensitive backup material must not be uploaded as public workflow artifacts')
+  assert.match(backupWorkflow, /AWS_ACCESS_KEY_ID:.*R2_ACCESS_KEY_ID/, 'R2 credentials must be mapped into AWS CLI environment names')
+  assert.match(backupWorkflow, /AWS_SECRET_ACCESS_KEY:.*R2_SECRET_ACCESS_KEY/, 'R2 secret must be mapped into AWS CLI environment name')
   assert.doesNotMatch(backupWorkflow, /^\s*schedule:/m, 'Backup remains manual until secrets, destination and restore path have been configured')
 })
 
