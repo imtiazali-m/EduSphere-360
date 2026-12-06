@@ -399,6 +399,17 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
 
   const suspended = user?.membershipStatus === "suspended";
   const invited = user?.membershipStatus === "invited";
+  const studentOrGuardian = user?.role === "student" || user?.role === "parent";
+  const statusHeading = suspended
+    ? "Institution access suspended"
+    : studentOrGuardian
+      ? invited ? "Portal access awaiting approval" : "Portal access status"
+      : "Institution account awaiting activation";
+  const statusDescription = suspended
+    ? "Your institution access is currently suspended. Contact the college office for an authorised review."
+    : studentOrGuardian
+      ? "Your email identity has been recognised. The college must approve the link to the existing student or family record before portal records become available."
+      : "Your staff or management membership has not been activated by college management. Workspace and student records remain unavailable until an authorised administrator activates your account.";
   return (
     <main className="es-auth-page gidc-login-page es-portal-status-page">
       <section className="es-auth-main">
@@ -411,10 +422,8 @@ export function PortalAccessStatusScreen({ navigate }: { navigate: Navigate }) {
             <div className="es-auth-avatar gidc-login-avatar"><span><img src="/gidc-badin-official-logo.svg" alt="Government Islamia Degree College Badin logo" /></span></div>
             <div className="es-auth-form-heading">
               <span className="es-auth-overline">GOVERNMENT ISLAMIA DEGREE COLLEGE BADIN</span>
-              <h2>{suspended ? "Portal access suspended" : invited ? "Access awaiting approval" : "Portal access status"}</h2>
-              <p>{suspended
-                ? "Your college portal access is currently suspended. Contact the college office for a review."
-                : "Your email identity has been recognised. The college must approve the existing-record link before student or family records become available."}</p>
+              <h2>{statusHeading}</h2>
+              <p>{statusDescription}</p>
             </div>
             {error && <div className="es-auth-error" role="alert">{error}</div>}
             {uploadMessage && <div className="es-auth-notice" role="status">{uploadMessage}</div>}
