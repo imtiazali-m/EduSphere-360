@@ -121,6 +121,7 @@ export function PortalRegistrationScreen({ navigate }: { navigate: Navigate }) {
         options: { emailRedirectTo: window.location.origin + "/" },
       });
       if (error) throw error;
+      setSentTo(emailToSend);
       setMessage("A fresh verification email has been sent. Open the newest link in the same browser, then sign in.");
     } catch {
       setError("The verification email could not be resent. Wait a moment and try again, or contact the college office.");
