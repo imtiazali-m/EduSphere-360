@@ -25,7 +25,7 @@ const loginStart = login.indexOf('export function LoginScreen')
 const loginEnd = login.indexOf('function LegalNotice', loginStart)
 assert.ok(loginStart >= 0 && loginEnd > loginStart, 'Could not locate the login screen source')
 assert.ok(!login.slice(loginStart, loginEnd).includes('<AuthVisualPanel'), 'The centred login must not render the legacy right-side artwork')
-assert.match(css, /\.gidc-login-page\.es-auth-page\s*\{[\s\S]*?display:\s*flex/, 'The GIDC login must use the centred layout rules')
+assert.match(css, /\.gidc-login-page\s*\{[\s\S]*?display:\s*flex/, 'The GIDC login must use the centred layout rules')
 
 assert.match(registration, /supabase\.auth\.signUp\(/, 'New portal users must register through Supabase Auth')
 assert.match(registration, /portal_registration:\s*registration/, 'Verified signup must preserve the submitted portal registration details')
