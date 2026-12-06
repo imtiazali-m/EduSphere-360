@@ -707,3 +707,12 @@ This subsection supersedes the backend head/run references in Sections 22.1, 22.
 - All implementation PRs remain draft; no PR was merged or deployment/production migration performed. Live payment idempotency column remains absent and legacy payment RPC grants remain unchanged pending staged release.
 
 **Production acceptance is still open** for live seven-role tests, real portal registration/guardian lifecycle, private document permissions, fee payment HTTP retry against a controlled invoice, verified DB+Storage backup/restore, signed-in production browser smoke, accessibility and performance.
+
+
+### 22.7 Backend CI progress — exact head `abff74c4194ab7bcac894543154e748c8d507d95` — 6 Dec 2026
+
+- PR privacy run [47649390336](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649390336) completed successfully.
+- PR display/preference run [47649390393](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649390393) completed successfully.
+- PR source/build run [47649390319](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649390319) remained in progress at the latest step inspection (`Build production website`).
+- Push run [47649386043](https://github.com/imtiazali-m/EduSphere-360/actions/runs/47649386043) remained in progress at the responsive welcome/login/owner-setup browser test.
+- No failing step was reported in either in-progress job at the last inspection. Do not mark these jobs successful until the workflow concludes.
