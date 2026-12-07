@@ -133,8 +133,7 @@ async function inspectViewport({name,width,height}) {
     await page.locator('.gidc-public-login').click()
     await page.locator('.gidc-login-page').waitFor({state:'visible'})
     await page.locator('.es-auth-form').first().waitFor({state:'visible'})
-    assert.equal(await page.locator('.gidc-login-page .es-auth-brand-crest img').getAttribute('src'),'/gidc-badin-official-logo.svg',
-      `${name} login page does not use the official GIDC crest in its brand`)
+    // The centered login intentionally uses the card avatar, not the legacy visual-panel brand.
     assert.equal(await page.locator('.gidc-login-page .gidc-login-avatar img').count(),1,
       `${name} login form does not display the GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),4,
