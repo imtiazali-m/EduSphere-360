@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { AppRole } from '../lib/types'
 import { supabase } from '../lib/supabase'
 import '../styles/college-home-page.css'
+import '../styles/gidc-complete-redesign.css'
 
 type Props = {
   navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void

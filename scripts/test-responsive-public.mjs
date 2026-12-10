@@ -96,16 +96,28 @@ async function inspectViewport({name,width,height}) {
     await mkdir(artifactDir,{recursive:true})
     await page.screenshot({path:`${artifactDir}/${name}-college-home.png`,fullPage:true,animations:'disabled'})
 
-    const menu=page.locator('.gidc-public-menu-toggle')
-    await menu.waitFor({state:'visible'})
-    await menu.click()
-    const verticalMenu=page.locator('.gidc-public-nav.is-open')
-    await verticalMenu.waitFor({state:'visible'})
-    assert.equal(await verticalMenu.evaluate(element=>getComputedStyle(element).flexDirection),'column',
-      `${name} public navigation is not displayed vertically`)
-    await verticalMenu.locator('a[href="#/public/events"]').click()
-    await page.waitForFunction(()=>location.hash==='#/public/events')
-    await assertNoHorizontalOverflow(page,`${name} vertical navigation`)
+    if(width>1180) {
+      const desktopNavigation=page.locator('.gidc-public-nav')
+      await desktopNavigation.waitFor({state:'visible'})
+      assert.equal(await desktopNavigation.evaluate(element=>getComputedStyle(element).flexDirection),'row',
+        `${name} desktop primary navigation is not displayed horizontally`)
+      assert.equal(await page.locator('.gidc-public-menu-toggle').isVisible(),false,
+        `${name} desktop layout should not show the compact menu toggle`)
+      await desktopNavigation.locator('a[href="#/public/events"]').click()
+      await page.waitForFunction(()=>location.hash==='#/public/events')
+      await assertNoHorizontalOverflow(page,`${name} desktop navigation`)
+    } else {
+      const menu=page.locator('.gidc-public-menu-toggle')
+      await menu.waitFor({state:'visible'})
+      await menu.click()
+      const verticalMenu=page.locator('.gidc-public-nav.is-open')
+      await verticalMenu.waitFor({state:'visible'})
+      assert.equal(await verticalMenu.evaluate(element=>getComputedStyle(element).flexDirection),'column',
+        `${name} compact public navigation is not displayed vertically`)
+      await verticalMenu.locator('a[href="#/public/events"]').click()
+      await page.waitForFunction(()=>location.hash==='#/public/events')
+      await assertNoHorizontalOverflow(page,`${name} compact navigation`)
+    }
 
     for(const [id,expectedTitle] of publicPages.filter(([id])=>id!=='home')) {
       await page.goto(`${baseUrl}/#/public/${id}`,{waitUntil:'domcontentloaded'})

@@ -15,6 +15,7 @@ import { CollegeHomePage } from './CollegeHomePage'
 import '../styles/welcome-marketing.css'
 import '../styles/welcome-completion.css'
 import '../styles/auth-experience.css'
+import '../styles/gidc-complete-redesign.css'
 
 interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void }
 
@@ -796,9 +797,9 @@ export function SetupScreen({ navigate }: ScreenProps) {
           </section>
           ) : (
           <section className="es-auth-card es-signup-card">
-            <div className="es-auth-avatar"><span><Building2 size={22}/></span><i><Check size={11}/></i></div>
+            <div className="es-auth-avatar"><span><img src="/gidc-badin-official-logo.svg" alt="Government Islamia Degree College Badin crest"/></span><i><Check size={11}/></i></div>
             <div className="es-auth-form-heading">
-              <span className="es-auth-overline">START WITH EDUSPHERE 360</span>
+              <span className="es-auth-overline">GOVERNMENT ISLAMIA DEGREE COLLEGE BADIN</span>
               <h2>Create your account</h2>
               <p>Enter your details and institution information. Your account will become the first owner of this new institution after email verification.</p>
             </div>

@@ -73,6 +73,7 @@ import { IntegrationManagementWorkspace } from './IntegrationManagementWorkspace
 import { BehaviourSkillsWorkspace } from './BehaviourSkillsWorkspace'
 import { NativeCallingWorkspace } from './NativeCallingWorkspace'
 import '../styles/premium-institutional-theme.css'
+import '../styles/gidc-complete-redesign.css'
 
 interface Props { onToast: (message: string, error?: boolean) => void }
 type Dataset = Record<string, RecordRow[]>
