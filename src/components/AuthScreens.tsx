@@ -15,6 +15,7 @@ import { CollegeHomePage } from './CollegeHomePage'
 import '../styles/welcome-marketing.css'
 import '../styles/welcome-completion.css'
 import '../styles/auth-experience.css'
+import '../styles/gidc-complete-redesign.css'
 
 interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void }
 
