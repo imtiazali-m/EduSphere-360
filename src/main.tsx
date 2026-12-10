@@ -18,6 +18,7 @@ import './styles/product-unification.css'
 import './styles/college-theme.css'
 import './styles/clean-blue-workspace-system.css'
 import './styles/gidc-motion-identity.css'
+import './styles/gidc-complete-redesign.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
