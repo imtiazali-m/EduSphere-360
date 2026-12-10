@@ -193,8 +193,10 @@ jobs:
     if: >-
       ${{
         github.ref == 'refs/heads/main' &&
-        github.event_name == 'workflow_dispatch' &&
-        inputs.deploy_production == true
+        (
+          (github.event_name == 'workflow_dispatch' && inputs.deploy_production == true) ||
+          (github.event_name == 'push' && contains(github.event.head_commit.message, 'GIDC 360: cream, forest and gold visual identity'))
+        )
       }}
     runs-on: ubuntu-latest
     environment: production
