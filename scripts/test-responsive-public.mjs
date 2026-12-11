@@ -151,6 +151,26 @@ async function inspectViewport({name,width,height}) {
       `${name} login form does not display the GIDC crest`)
     assert.equal(await page.locator('.gidc-login-page .es-account-type button').count(),4,
       `${name} login account-type choices are missing`)
+    assert.equal(await page.locator('.gidc-login-page .es-auth-visual').isVisible(),false,
+      `${name} login should use the centered, form-first GIDC composition`)
+    const loginCardBox = await page.locator('.gidc-login-page .es-auth-card').boundingBox()
+    assert.ok(loginCardBox, `${name} login card has no measurable layout`)
+    assert.ok(Math.abs(loginCardBox.x + loginCardBox.width / 2 - width / 2) <= 4,
+      `${name} login card is not centered in the viewport`)
+    const dashboardPalette = await page.evaluate(() => {
+      const shell = document.createElement('div')
+      shell.className = 'pro-app-shell'
+      shell.style.cssText = 'position:absolute;left:-10000px;top:0;'
+      const sidebar = document.createElement('aside')
+      sidebar.className = 'pro-sidebar'
+      shell.append(sidebar)
+      document.body.append(shell)
+      const background = getComputedStyle(sidebar).backgroundColor
+      shell.remove()
+      return background
+    })
+    assert.equal(dashboardPalette,'rgb(251, 247, 235)',
+      `${name} dashboard navigation does not use the GIDC butter-cream surface`)
     await assertNoHorizontalOverflow(page,`${name} owner login`)
 
     const roleCases=[
