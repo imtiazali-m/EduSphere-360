@@ -52,11 +52,11 @@
 - Consumes: existing public page, authentication, dashboard and workspace class contracts.
 - Produces: shared GIDC tokens and scoped public/auth/dashboard/workspace styling.
 
-- [ ] Set the butter-cream / forest-green / gold token system and readable typography scale.
-- [ ] Center auth screens and hide the old illustrative side panel.
-- [ ] Restyle public navigation, hero, section rhythm, cards, buttons and gallery surfaces.
-- [ ] Restyle the dashboard shell, sidebar, search, menu groups, workspace panels, forms and tables.
-- [ ] Add responsive refinements, keyboard focus states and reduced-motion support.
+- [x] Set the butter-cream / forest-green / gold token system and readable typography scale.
+- [x] Center auth screens and hide the old illustrative side panel.
+- [x] Restyle public navigation, hero, section rhythm, cards, buttons and gallery surfaces.
+- [x] Restyle the dashboard shell, sidebar, search, menu groups, workspace panels, forms and tables.
+- [x] Add responsive refinements, keyboard focus states and reduced-motion support.
 
 ### Task 3: Verify and publish the review preview
 
