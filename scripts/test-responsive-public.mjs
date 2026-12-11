@@ -160,6 +160,7 @@ async function inspectViewport({name,width,height}) {
     const dashboardPalette = await page.evaluate(() => {
       const shell = document.createElement('div')
       shell.className = 'pro-app-shell'
+      shell.setAttribute('data-theme','light')
       shell.style.cssText = 'position:absolute;left:-10000px;top:0;'
       const sidebar = document.createElement('aside')
       sidebar.className = 'pro-sidebar'
