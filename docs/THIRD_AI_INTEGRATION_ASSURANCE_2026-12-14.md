@@ -8,7 +8,7 @@
 
 ## Work in this checkpoint
 
-- Opened [PR #TBD — Payroll adjustment review authorization regression](https://github.com/imtiazali-m/EduSphere-360) from an isolated branch based on the inspected main SHA.
+- Opened [PR 118 — Payroll adjustment review authorization regression](https://github.com/imtiazali-m/EduSphere-360) from an isolated branch based on the inspected main SHA.
 - Added a focused regression suite for the existing `review_payroll_adjustment` SECURITY DEFINER RPC and a dedicated Actions workflow.
 - The test contract covers authenticated owner/admin approval only, rejects the other five application roles by design, enforces institution-scoped row lookup/update, row locking, pending-only transitions, approved/rejected decisions, payroll-period guard, audit identity/time and PUBLIC/anon EXECUTE revocation.
 - This is static migration-source verification. It is not authenticated E2E and does not prove live role behavior.
