@@ -1,6 +1,6 @@
 # EduSphere 360 — Third-AI Engineering Assurance Checkpoint
 
-**Snapshot:** 14 December 2026, 10:19 PKT  
+**Original snapshot:** 14 December 2026, 10:19 PKT  
 **Repository:** imtiazali-m/EduSphere-360  
 **Main SHA:** `01550435305e72fffb39860aade46ca47554777d`  
 **Supabase:** edusphere360-dev (`osqhgsqrqhollxxtwrgy`)  
@@ -74,3 +74,42 @@ Selected product baseline remains **online-only**; offline synchronization is no
 ## Safety boundary
 
 No main commits, PR merges, force-pushes, live database mutations, Auth/data/Storage writes, Edge Function deployments or Cloudflare production releases were performed.
+
+
+## Superseding checkpoint — 21 December 2026, 10:49 PKT
+
+**Current main SHA:** `01550435305e72fffb39860aade46ca47554777d`  
+**PR #118 latest corrective commit:** `ebed0fa21b19582bc6aa897fd2f27e7bf3a3ad07`  
+**Branch comparison:** 5 commits ahead, 0 behind main at the inspected comparison before the corrective commits; the branch is directly based on the current main SHA.
+
+### Exact-head CI failure and correction
+
+The first exact PR head `b6164d04226930ac7352064092863717f92bd8fa` ran:
+- Payroll authorization workflow [49218758865](https://github.com/imtiazali-m/EduSphere-360/actions/runs/49218758865): **failed**, 10/12 tests passed. Two failures were test-harness scope errors: ACL REVOKE/GRANT statements occur outside the function definition, but the assertions searched only the extracted function body.
+- Workspace family privacy/build [49218758748](https://github.com/imtiazali-m/EduSphere-360/actions/runs/49218758748): passed.
+- Dashboard display preferences/build [49218758858](https://github.com/imtiazali-m/EduSphere-360/actions/runs/49218758858): passed.
+- GIDC build/release [49218758935](https://github.com/imtiazali-m/EduSphere-360/actions/runs/49218758935): passed.
+
+Corrected the regression suite to inspect the complete canonical migration for ACL statements while retaining function-body-only assertions for PL/pgSQL behavior. This is a test-only correction; no SQL or live permission was changed. Exact-head Actions for the new commit must complete before the PR is considered green.
+
+### Fresh remote migration and security inventory
+
+Read-only Supabase inspection on 21 December returned **118 applied migration versions**, latest `20261206121739`. The live security function inventory remains **70 SECURITY DEFINER functions**, **0 anon-executable**, and **47 authenticated-executable**. The prior snapshot's 174 public tables/RLS counts were not revalidated by this run's compact catalog query and should be treated as historical, not refreshed evidence.
+
+The four internal review columns on `public.institutional_records` remain granted to both `anon` and `authenticated` for SELECT, INSERT, UPDATE and REFERENCES: `approval_status`, `review_notes`, `reviewed_at`, `reviewed_by`. This remains a critical API confidentiality issue. PR #61 changes files including its proposed migration `20261112000100_institutional_record_review_isolation.sql`, but that version is not in the remote 118-version ledger and must not be applied/replayed. Its branch requires fresh base/migration reconciliation and a disposable database validation plan.
+
+### PR inventory and coordination
+
+GitHub search returned **29 open PRs** on this snapshot. Relevant security sequence:
+- #61 review metadata isolation — critical, stale proposed migration; no review submissions/inline threads returned by the review-list endpoint.
+- #62 depends on #61; do not integrate independently.
+- #95 attendance RPC ACL — remote ledger already includes `20261203195944_restrict_anonymous_attendance_register_rpc_execution`; do not replay older staged ACL migration.
+- #118 payroll review regression — independent of #61/#62 and based on current main; exact-head workflow is pending after the test correction.
+- #115 → #116 remains the centered-login dependency sequence.
+- GIDC implementation PRs #103–#116 overlap in portal, navigation, dashboard and workspace surfaces; preserve their existing branch ownership and coordinate changed-file diffs before integration.
+
+### Release gates unchanged
+
+All seven roles (owner, admin, teacher, student, parent, accountant, exam_officer) remain in the authenticated test plan. Disposable identities and two-institution fixtures are unavailable, so authenticated positive/negative authorization tests remain blocked. Admission/photo/guardian persistence, teacher linking, fee/receipt scenarios, attendance/exam/result journeys, leaked-password protection, per-function SECURITY DEFINER review, provider integrations, real backup/restore, accessibility, production smoke and rollback evidence remain open.
+
+**Live Supabase changes this run: NONE.** No DDL, migration, grants, RLS, Auth, data, Storage, Edge Function or Cloudflare production changes were made. No main commits, merges or force-pushes. Product baseline remains online-only; offline sync is not implemented.
