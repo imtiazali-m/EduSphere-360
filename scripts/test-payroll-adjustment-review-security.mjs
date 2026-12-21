@@ -54,11 +54,11 @@ test('the final update remains institution-scoped', () => {
 });
 
 test('PUBLIC and anon cannot execute the review RPC', () => {
-  assert.match(normalized, /revoke all on function public\.review_payroll_adjustment\(uuid,uuid,text,text\) from public,anon/);
+  assert.match(normalizedMigration, /revoke all on function public\.review_payroll_adjustment\(uuid,uuid,text,text\) from public,anon/);
 });
 
 test('authenticated execution is explicitly granted for the guarded RPC', () => {
-  assert.match(normalized, /grant execute on function public\.review_payroll_adjustment\(uuid,uuid,text,text\) to authenticated/);
+  assert.match(normalizedMigration, /grant execute on function public\.review_payroll_adjustment\(uuid,uuid,text,text\) to authenticated/);
 });
 
 test('seven-role negative-authorization matrix is explicit', () => {
