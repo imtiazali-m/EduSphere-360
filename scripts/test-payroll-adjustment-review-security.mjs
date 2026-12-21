@@ -12,6 +12,7 @@ const end = tail.indexOf('$function$;', tail.indexOf('$function$') + 10);
 assert.notEqual(end, -1, 'function body must have a terminating dollar quote');
 const functionSql = tail.slice(0, end + '$function$;'.length);
 const normalized = functionSql.replace(/\s+/g, ' ').toLowerCase();
+const normalizedMigration = migration.replace(/\s+/g, ' ').toLowerCase();
 
 test('payroll adjustment review is SECURITY DEFINER with a pinned empty search_path', () => {
   assert.match(normalized, /security definer set search_path\s*=\s*''/);
