@@ -11,9 +11,19 @@ import { supabase } from '../lib/supabase'
 import '../styles/college-home-page.css'
 import '../styles/gidc-complete-redesign.css'
 
+export type PublicContentSnapshot = {
+  content: WebsiteContent
+  faculty: FacultyProfile[]
+  internalNews: WebsiteNews[]
+  principal: FacultyProfile | null
+  loading: boolean
+  loadError: string
+}
+
 type Props = {
   navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void
   initialSection?: string
+  onContentReady?: (snapshot: PublicContentSnapshot) => void
 }
 
 type FacultyProfile = {
@@ -126,7 +136,7 @@ function PhotoCard({ item }: { item: WebsitePhoto }) {
   )
 }
 
-export function CollegeHomePage({ navigate, initialSection }: Props) {
+export function CollegeHomePage({ navigate, initialSection, onContentReady }: Props) {
   const page = pages.some(item => item.id === initialSection) ? initialSection! : 'home'
   const [content, setContent] = useState<WebsiteContent>(DEFAULT_CONTENT)
   const [faculty, setFaculty] = useState<FacultyProfile[]>([])
@@ -134,6 +144,10 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
   const [principal, setPrincipal] = useState<FacultyProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+
+  useEffect(() => {
+    onContentReady?.({ content, faculty, internalNews, principal, loading, loadError })
+  }, [onContentReady, content, faculty, internalNews, principal, loading, loadError])
 
   useEffect(() => {
     let live = true
