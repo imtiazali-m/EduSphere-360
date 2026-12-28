@@ -286,7 +286,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           <div><strong>Government Islamia Degree College Badin</strong><span>Badin, Sindh, Pakistan</span></div>
         </div>
         <div className="gidc-public-footer-links">
-          {pages.map(item => <a key={item.id} href={'#/public/' + item.id} onClick={event => { event.preventDefault(); goToPage(item.id) }}>{item.label}</a>)}
+          {pages.filter(item => item.id !== 'student-registration').map(item => <a key={item.id} href={'#/public/' + item.id} onClick={event => { event.preventDefault(); goToPage(item.id) }}>{item.label}</a>)}
         </div>
         <div className="gidc-public-footer-social">
           <a href="https://www.facebook.com/GIDCBadin/" target="_blank" rel="noreferrer"><Facebook size={17}/> Official Facebook page</a>
@@ -567,6 +567,7 @@ function PublicNavigation({ activePage }: { activePage: string }) {
       </button>
       {openGroup && <button type="button" className="gidc-public-nav-scrim" aria-label="Close navigation menu" onClick={() => setOpenGroup(null)}/>}
       <nav className={mobileOpen ? 'gidc-public-nav is-open' : 'gidc-public-nav'} aria-label="Main navigation">
+        <a className="gidc-public-nav-home" href="#/public/home" onClick={event => {event.preventDefault();setOpenGroup(null);setMobileOpen(false);goToPage('home')}}>Home</a>
         {publicNavGroups.map(group => (
           <div className={'gidc-public-nav-group' + (openGroup === group.id ? ' is-open' : '') + (activeGroup === group.id ? ' has-current-page' : '')} key={group.id}>
             <button type="button" className="gidc-public-nav-trigger" aria-expanded={openGroup === group.id} onClick={() => setOpenGroup(value => value === group.id ? null : group.id)}>
