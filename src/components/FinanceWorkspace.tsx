@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { listRecords, createRecord, recordFeePayment, issueFeeReceipt } from '../lib/data'
 import { userFacingError } from '../lib/userErrors'
 import { netInvoiceAmount, outstandingInvoiceBalance } from '../lib/finance'
+import { displayInstitutionName } from '../lib/collegeIdentity'
 import { downloadCsv } from '../lib/csv'
 import { exportDocx, exportXlsx, printOfficeReport, type OfficeColumn } from '../lib/officeExport'
 import type { RecordRow } from '../lib/types'
@@ -340,7 +341,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
       ['Payment reference',snapshotValue(['payment_reference','transaction_reference'],String(payment.payment_reference??payment.transaction_reference??'—'))],
     ]
     const rows=details.map(([key,value])=>`<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value)}</td></tr>`).join('')
-    const institution=escapeHtml(snapshotValue(['institution_name'],user?.institutionName??'Government Islamia Degree College Badin'))
+    const institution=escapeHtml(displayInstitutionName(snapshotValue(['institution_name'],user?.institutionName??'Government Islamia Degree College Badin')))
     const contact=[snapshotValue(['institution_address'],''),snapshotValue(['institution_phone'],''),snapshotValue(['institution_email'],''),snapshotValue(['institution_website'],'')].filter(Boolean).map(escapeHtml).join(' · ')
     const receiptNumber=escapeHtml(ledger.receipt_number)
     const issuedAt=escapeHtml(dateLabel(ledger.issued_at))
