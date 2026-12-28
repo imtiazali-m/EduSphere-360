@@ -39,3 +39,29 @@
 
 
 .fin-export-bar{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap;padding:10px 0 12px}.fin-export-bar>span{margin-right:auto;color:#64748b;font-size:11px;font-weight:700}.fin-export-bar .fin-button{min-height:32px}@media(max-width:680px){.fin-export-bar{justify-content:flex-start}.fin-export-bar>span{width:100%}.fin-export-bar .fin-button{flex:1}}
+
+
+/* Prompt 6 finance analytics — completed transactions only. */
+.fin-analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.fin-analytics-panel{min-width:0}
+.fin-analytics-panel>header{align-items:center}
+.fin-chart-list{display:grid;gap:11px}
+.fin-chart-row{display:grid;grid-template-columns:minmax(105px,1fr) minmax(90px,1.5fr) auto;gap:10px;align-items:center;width:100%;padding:4px 0;border:0;background:transparent;color:#405448;text-align:left;cursor:pointer}
+.fin-chart-row:disabled{cursor:default;opacity:.68}
+.fin-chart-row:not(:disabled):hover .fin-chart-label{color:#1f6747;text-decoration:underline}
+.fin-chart-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:700}
+.fin-chart-track{display:block;height:10px;overflow:hidden;border-radius:999px;background:#edf2ed}
+.fin-chart-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#286b4e,#77b98a);transition:width .4s ease}
+.fin-chart-row>b{white-space:nowrap;color:#294b39;font-size:10px;font-weight:800}
+.fin-recon-pill{display:inline-flex;align-items:center;padding:6px 9px;border-radius:999px;font-size:9px;font-weight:850;white-space:nowrap}
+.fin-recon-pill.is-reconciled{background:#eaf6ee;color:#287345}
+.fin-recon-pill.is-review{background:#fff1df;color:#946118}
+.fin-recon-lines{display:grid;gap:0}
+.fin-recon-lines>div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #edf1ed;color:#6e7c72;font-size:11px}
+.fin-recon-lines>div b{color:#2f4939;font-variant-numeric:tabular-nums}
+.fin-recon-lines .fin-recon-total{border-bottom:0;padding-top:13px;color:#344f3d;font-weight:800}
+.fin-recon-footnote{margin:8px 0 0;color:#8a978e;font-size:10px;line-height:1.55}
+.fin-chart-row:focus-visible{outline:2px solid #428b60;outline-offset:3px;border-radius:5px}
+@media(max-width:980px){.fin-analytics-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.fin-chart-row{grid-template-columns:minmax(85px,1fr) minmax(60px,1.1fr);gap:8px}.fin-chart-row>b{grid-column:2;text-align:right;margin-top:-4px}.fin-analytics-panel>header{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){.fin-chart-track i{transition:none}}
