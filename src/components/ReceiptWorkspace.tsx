@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, Printer, RefreshCw, Settings2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
+import { displayInstitutionName } from '../lib/collegeIdentity'
 import '../styles/data-management.css'
 
 type Row=Record<string,any>&{id:string}
@@ -14,7 +15,7 @@ function printable(row:ReceiptRow,template?:Row,institutionFallback='Government 
  const snapshot=row.payment_snapshot??{}
  return {
   receipt:row.receipt_number,
-  institution:val(snapshot,['institution_name'],institutionFallback),
+  institution:displayInstitutionName(val(snapshot,['institution_name'],institutionFallback)),
   institutionAddress:val(snapshot,['institution_address'],''),
   institutionPhone:val(snapshot,['institution_phone'],''),
   institutionEmail:val(snapshot,['institution_email'],''),
