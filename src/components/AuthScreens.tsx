@@ -16,6 +16,7 @@ import '../styles/welcome-marketing.css'
 import '../styles/welcome-completion.css'
 import '../styles/auth-experience.css'
 import '../styles/gidc-complete-redesign.css'
+import '../styles/gidc-approved-interface.css'
 
 interface ScreenProps { navigate: (screen: 'welcome' | 'login' | 'setup', role?: AppRole) => void }
 
