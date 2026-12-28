@@ -465,15 +465,29 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
 
   async function convertEnquiry(row:RecordRow) {
     if(!isAdmin||!supabase||!user?.institutionId)return
-    const admissionNo=makeId('ES')
     setSaving(true)
-    const {error}=await supabase.rpc('convert_admission_enquiry',{
-      p_institution_id:user.institutionId,p_enquiry_id:row.id,p_admission_no:admissionNo,
-      p_full_name:String(row.student_name??''),p_email:null,p_class_name:String(row.class_applied_for??''),
-    })
-    if(error)onToast(userFacingError(error,'The enquiry could not be converted to a student application.'),true)
-    else {onToast('Student application created and linked to the original enquiry.');await load(true);onNavigate('students:admissions')}
-    setSaving(false)
+    try{
+      if(row.source==='website'){
+        const {data,error}=await supabase.functions.invoke('admission-application',{
+          body:{action:'convert_application',institutionId:user.institutionId,enquiryId:row.id},
+        })
+        if(error)throw error
+        if(data?.error)throw new Error(String(data.error))
+        onToast(data?.alreadyConverted?'This website application has already been converted.':String(data?.message??'Student and guardian records created from the reviewed application.'))
+      }else{
+        const admissionNo=makeId('ES')
+        const {error}=await supabase.rpc('convert_admission_enquiry',{
+          p_institution_id:user.institutionId,p_enquiry_id:row.id,p_admission_no:admissionNo,
+          p_full_name:String(row.student_name??''),p_email:null,p_class_name:String(row.class_applied_for??''),
+        })
+        if(error)throw error
+        onToast('Student application created and linked to the original enquiry.')
+      }
+      await load(true)
+      onNavigate('students:admissions')
+    }catch(error){
+      onToast(userFacingError(error,'The enquiry could not be converted to a student application.'),true)
+    }finally{setSaving(false)}
   }
 
   async function hireCandidate(row:RecordRow) {
