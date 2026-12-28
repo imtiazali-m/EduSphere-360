@@ -573,13 +573,13 @@ function PublicNavigation({ activePage }: { activePage: string }) {
             <button type="button" className="gidc-public-nav-trigger" aria-expanded={openGroup === group.id} onClick={() => setOpenGroup(value => value === group.id ? null : group.id)}>
               {group.label}<ChevronDown size={15}/>
             </button>
-            {openGroup === group.id && <div className="gidc-public-nav-dropdown">
+            <div className="gidc-public-nav-dropdown" aria-hidden={openGroup !== group.id}>
               {group.links.map(link => (
-                <a key={link.id + link.label} href={'#/public/' + link.id} className={activePage === link.id ? 'is-current' : ''} onClick={event => { event.preventDefault(); setOpenGroup(null); setMobileOpen(false); goToPage(link.id) }}>
+                <a key={link.id + link.label} href={'#/public/' + link.id} className={activePage === link.id ? 'is-current' : ''} tabIndex={openGroup === group.id ? 0 : -1} onClick={event => { event.preventDefault(); setOpenGroup(null); setMobileOpen(false); goToPage(link.id) }}>
                   <span>{link.label}</span><ArrowUpRight size={14}/>
                 </a>
               ))}
-            </div>}
+            </div>
           </div>
         ))}
       </nav>
