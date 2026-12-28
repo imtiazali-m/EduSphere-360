@@ -317,7 +317,13 @@ async function handleSubmission(request: Request) {
   if (!studentName || !fatherName || !dobText || !guardianPhone || !studentPhone || !studentEmail || !address || !declaration) {
     return { status: 400, body: { error: "Complete all required student, contact and guardian details." } };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dobText) || new Date(dobText + "T00:00:00Z").getTime() > Date.now()) {
+  const parsedDob = new Date(dobText + "T00:00:00Z");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(dobText) ||
+    !Number.isFinite(parsedDob.getTime()) ||
+    parsedDob.toISOString().slice(0, 10) !== dobText ||
+    parsedDob.getTime() > Date.now()
+  ) {
     return { status: 400, body: { error: "Enter a valid date of birth." } };
   }
   if (!validEmail(studentEmail) || !validEmail(guardianEmail)) {
