@@ -317,7 +317,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     }catch(err){onToast(userFacingError(err,'Formal receipt could not be issued. Refresh the register and retry.'),true)}finally{setSaving(false)}
   }
 
-  function printReceipt(payment:FinanceRow,ledger:ReceiptLedgerRow){
+  async function printReceipt(payment:FinanceRow,ledger:ReceiptLedgerRow){
     const invoice=invoices.find(row=>row.id===payment.invoice_id)
     const snapshot=ledger.payment_snapshot??{}
     const snapshotValue=(keys:string[],fallback='—')=>{
