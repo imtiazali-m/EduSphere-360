@@ -1,6 +1,6 @@
 -- Emergency rollback for Phase 2 only.
 -- Restores the prior authenticated grants to both legacy RPC overloads.
--- Do not grant PUBLIC or anon. The idempotent RPC remains installed and granted.
+-- Never grant PUBLIC or anon. The idempotent RPC remains installed and granted.
 begin;
 
 grant execute on function public.record_fee_payment(uuid,numeric,text,text,date,text) to authenticated;
