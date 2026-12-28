@@ -21,10 +21,10 @@ begin
     where p.prosecdef
       and n.nspname in ('public', 'private')
       and setting.value like 'search_path=%'
-      and setting.value ~ '(^|[, ])public([, ]|$)'
+      and setting.value ~ '(^|[=, ])public([, ]|$)'
   loop
     v_search_path := 'pg_catalog, public'
-      || case when r.current_setting ~ '(^|[, ])private([, ]|$)' then ', private' else '' end
+      || case when r.current_setting ~ '(^|[=, ])private([, ]|$)' then ', private' else '' end
       || ', pg_temp';
 
     execute format(
