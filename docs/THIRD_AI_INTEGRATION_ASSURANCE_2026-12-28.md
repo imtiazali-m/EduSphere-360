@@ -9,13 +9,14 @@
 
 ## Current repository and PR inventory
 
-- GitHub returned **29 open PRs**.
+- GitHub search returned 29 indexed PRs; the REST open-pull collection confirmed **30 open PRs** before this checkpoint PR was created.
 - Main SHA advanced from the prior assurance snapshot `01550435305e72fffb39860aade46ca47554777d` to `5ce387392b68ced72114ad7781933a3d19befe0b` on 28 Dec.
 - Main's latest inspected push workflows: GIDC build/release run [#52229605212](https://github.com/imtiazali-m/EduSphere-360/actions/runs/52229605212) passed; GIDC Cloudflare Pages run [#52229605225](https://github.com/imtiazali-m/EduSphere-360/actions/runs/52229605225) passed; newer GIDC build/release [#52230854824](https://github.com/imtiazali-m/EduSphere-360/actions/runs/52230854824) was still in progress at inspection. These GIDC runs do not prove authenticated EduSphere acceptance.
 - Relevant PR dependency/order:
   - #61 institutional review-metadata confidentiality is critical; #62 remains dependent on #61.
   - #95 attendance ACL proposal must not be replayed: live migration `20261203195944_restrict_anonymous_attendance_register_rpc_execution` is already applied.
   - #115 → #116 remains a stacked centered-login correction.
+  - #120 is the current approved GIDC public-site refinement. Its first exact push run failed only at the responsive browser test because the test still clicked the intentionally removed `.gidc-public-login` CTA. Follow-up #122 is stacked on #120 and corrects the test to assert CTA absence and directly exercise the login route.
   - GIDC branches #103–#116 have overlapping public-site, portal, navigation, dashboard, finance and workspace ownership. Preserve branch ownership and reconcile file-level diffs before integration.
   - #118 payroll review authorization regression is independent of #61/#62, but its branch has diverged from current main and requires a non-force merge/retest.
 
