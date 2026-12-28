@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, CalendarDays, ClipboardList, FileText, Plus, Printer, RefreshCw, Search, ShieldCheck, Users, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, ClipboardList, Copy, ExternalLink, FileText, KeyRound, Plus, Printer, RefreshCw, Search, ShieldCheck, Users, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { downloadCsv } from '../lib/csv'
@@ -49,6 +49,13 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
   const [formOpen,setFormOpen]=useState(false)
   const [editing,setEditing]=useState<RecordRow|null>(null)
   const [values,setValues]=useState<Record<string,string>>({})
+  const [referenceCodes,setReferenceCodes]=useState<Record<string,unknown>[]>([])
+  const [referenceModal,setReferenceModal]=useState(false)
+  const [referenceBusy,setReferenceBusy]=useState(false)
+  const [referenceForm,setReferenceForm]=useState({classAppliedFor:'',academicSession:'',intendedEmail:'',intendedPhone:'',expiresInDays:'14'})
+  const [issuedReference,setIssuedReference]=useState('')
+  const [selectedApplication,setSelectedApplication]=useState<RecordRow|null>(null)
+  const [signedDocuments,setSignedDocuments]=useState<Record<string,string>>({})
 
   const tableRows=(key:string)=>data[key]??[]
   const employees=tableRows('teachers')
@@ -90,6 +97,13 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
         return [table,collected] as const
       }))
       setData(old=>({...old,...Object.fromEntries(results)}))
+      if(windowKey==='admissions'&&isAdmin){
+        const {data:codes,error:codesError}=await supabase.functions.invoke('admission-application',{
+          body:{action:'list_codes',institutionId:user.institutionId},
+        })
+        if(codesError)onToast('Application references could not be refreshed.',true)
+        else setReferenceCodes(Array.isArray(codes?.references)?codes.references:[])
+      }
     } catch(error) {
       onToast(userFacingError(error,'People and HR records could not be loaded. Check your role access and refresh.'),true)
     } finally {setLoading(false)}
@@ -385,17 +399,95 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
     setSaving(false)
   }
 
+
+  async function issueAdmissionReference(event:FormEvent) {
+    event.preventDefault()
+    if(!isAdmin||!supabase||!user?.institutionId)return
+    setReferenceBusy(true)
+    try{
+      const {data,error}=await supabase.functions.invoke('admission-application',{
+        body:{
+          action:'issue_code',
+          institutionId:user.institutionId,
+          classAppliedFor:referenceForm.classAppliedFor,
+          academicSession:referenceForm.academicSession,
+          intendedEmail:referenceForm.intendedEmail,
+          intendedPhone:referenceForm.intendedPhone,
+          expiresInDays:Number(referenceForm.expiresInDays)||14,
+        },
+      })
+      if(error)throw error
+      if(data?.error)throw new Error(String(data.error))
+      setIssuedReference(String(data?.code??''))
+      onToast('A college-only application reference has been issued.')
+      const {data:codes}=await supabase.functions.invoke('admission-application',{body:{action:'list_codes',institutionId:user.institutionId}})
+      setReferenceCodes(Array.isArray(codes?.references)?codes.references:[])
+    }catch(error){
+      onToast(userFacingError(error,'The application reference could not be issued.'),true)
+    }finally{setReferenceBusy(false)}
+  }
+
+  async function revokeAdmissionReference(id:string) {
+    if(!isAdmin||!supabase||!user?.institutionId)return
+    if(!window.confirm('Revoke this unused application reference? It will no longer be accepted.'))return
+    setReferenceBusy(true)
+    try{
+      const {data,error}=await supabase.functions.invoke('admission-application',{
+        body:{action:'revoke_code',institutionId:user.institutionId,id},
+      })
+      if(error)throw error
+      if(data?.error)throw new Error(String(data.error))
+      onToast('Application reference revoked.')
+      const {data:codes}=await supabase.functions.invoke('admission-application',{body:{action:'list_codes',institutionId:user.institutionId}})
+      setReferenceCodes(Array.isArray(codes?.references)?codes.references:[])
+    }catch(error){onToast(userFacingError(error,'The reference could not be revoked.'),true)}
+    finally{setReferenceBusy(false)}
+  }
+
+  async function copyAdmissionReference(value:string) {
+    try{await navigator.clipboard.writeText(value);onToast('Reference copied to clipboard.')}
+    catch{onToast('Clipboard access was blocked. Select and copy the reference manually.',true)}
+  }
+
+  async function openAdmissionDocument(path:string) {
+    if(!isAdmin||!supabase||!user?.institutionId)return
+    setReferenceBusy(true)
+    try{
+      const {data,error}=await supabase.functions.invoke('admission-application',{
+        body:{action:'get_document_url',institutionId:user.institutionId,path},
+      })
+      if(error)throw error
+      if(data?.error)throw new Error(String(data.error))
+      setSignedDocuments(old=>({...old,[path]:String(data?.signedUrl??'')}))
+    }catch(error){onToast(userFacingError(error,'This private application document could not be opened.'),true)}
+    finally{setReferenceBusy(false)}
+  }
+
   async function convertEnquiry(row:RecordRow) {
     if(!isAdmin||!supabase||!user?.institutionId)return
-    const admissionNo=makeId('ES')
     setSaving(true)
-    const {error}=await supabase.rpc('convert_admission_enquiry',{
-      p_institution_id:user.institutionId,p_enquiry_id:row.id,p_admission_no:admissionNo,
-      p_full_name:String(row.student_name??''),p_email:null,p_class_name:String(row.class_applied_for??''),
-    })
-    if(error)onToast(userFacingError(error,'The enquiry could not be converted to a student application.'),true)
-    else {onToast('Student application created and linked to the original enquiry.');await load(true);onNavigate('students:admissions')}
-    setSaving(false)
+    try{
+      if(row.source==='website'){
+        const {data,error}=await supabase.functions.invoke('admission-application',{
+          body:{action:'convert_application',institutionId:user.institutionId,enquiryId:row.id},
+        })
+        if(error)throw error
+        if(data?.error)throw new Error(String(data.error))
+        onToast(data?.alreadyConverted?'This website application has already been converted.':String(data?.message??'Student and guardian records created from the reviewed application.'))
+      }else{
+        const admissionNo=makeId('ES')
+        const {error}=await supabase.rpc('convert_admission_enquiry',{
+          p_institution_id:user.institutionId,p_enquiry_id:row.id,p_admission_no:admissionNo,
+          p_full_name:String(row.student_name??''),p_email:null,p_class_name:String(row.class_applied_for??''),
+        })
+        if(error)throw error
+        onToast('Student application created and linked to the original enquiry.')
+      }
+      await load(true)
+      onNavigate('students:admissions')
+    }catch(error){
+      onToast(userFacingError(error,'The enquiry could not be converted to a student application.'),true)
+    }finally{setSaving(false)}
   }
 
   async function hireCandidate(row:RecordRow) {
@@ -447,6 +539,23 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
       <article><small>Follow-ups due</small><strong>{enquiries.filter(row=>row.follow_up_date&&String(row.follow_up_date)<=dateToday()&&!['converted','not_interested'].includes(String(row.status))).length}</strong><span>Due today or earlier</span></article>
       <article><small>Applications in review</small><strong>{totalEnrolledApplications}</strong><span>Existing student application workflow</span></article>
     </section>}
+    {windowKey==='admissions'&&isAdmin&&<section className="people-hr-reference-panel">
+      <div className="people-hr-reference-heading">
+        <div><span className="staff-kicker">COLLEGE-ISSUED ACCESS</span><h2>Application references</h2><p>Issue a one-use reference to a prospective student. It is required before an online application can be submitted.</p></div>
+        <button type="button" className="staff-button staff-button-primary" onClick={()=>{setIssuedReference('');setReferenceForm({classAppliedFor:'',academicSession:'',intendedEmail:'',intendedPhone:'',expiresInDays:'14'});setReferenceModal(true)}}><KeyRound size={15}/> Issue reference</button>
+      </div>
+      {referenceCodes.length>0&&<div className="people-hr-reference-list">
+        {referenceCodes.slice(0,6).map(code=>{
+          const used=Boolean(code.used_at),revoked=Boolean(code.revoked_at),expired=Date.parse(String(code.expires_at??''))<Date.now()
+          return <article key={String(code.id)} className="people-hr-reference-row">
+            <div><strong>•••• {String(code.code_last4??'')}</strong><span>{String(code.class_applied_for??'')}{code.academic_session?' · '+String(code.academic_session):''}</span></div>
+            <div><small>{code.intended_email?String(code.intended_email):'No email restriction'}</small><small>Expires {dateLabel(code.expires_at)}</small></div>
+            <span className={'staff-status '+(used?'staff-status-converted':revoked?'staff-status-not_interested':expired?'staff-status-follow_up':'staff-status-new')}>{used?'Used':revoked?'Revoked':expired?'Expired':'Available'}</span>
+            {!used&&!revoked&&!expired&&<button type="button" className="people-hr-icon-button danger" disabled={referenceBusy} title="Revoke reference" onClick={()=>void revokeAdmissionReference(String(code.id))}><X size={14}/></button>}
+          </article>
+        })}
+      </div>}
+    </section>}
     {windowKey==='recruitment'&&<nav className="people-hr-secondary-nav" aria-label="Recruitment workflow">{recruitTabs.map(item=><button type="button" className={recruitTab===item.key?'active':''} key={item.key} onClick={()=>{setRecruitTab(item.key);setQuery('');setPage(1);setSortKey('')}}>{item.label}{item.key==='vacancies'?' · '+vacancies.length:item.key==='candidates'?' · '+candidates.length:' · '+interviews.length}</button>)}</nav>}
     {windowKey==='contracts'&&<div className="people-hr-inline-note"><ShieldCheck size={16}/> Signed contract metadata is restricted to the employee and authorised administrators. Private contract files are managed in the existing staff document vault.</div>}
     {windowKey==='performance'&&canViewOwnEmployeeRecords&&!isAdmin&&<div className="people-hr-inline-note"><ShieldCheck size={16}/> Only your own reviewed appraisals are shown. Acknowledge a review and optionally record your response.</div>}
@@ -458,6 +567,7 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
         {!isAdmin&&windowKey==='performance'&&row.status==='reviewed'&&<button type="button" className="staff-button staff-button-primary" disabled={saving} onClick={()=>void acknowledgeAppraisal(row)}>Acknowledge review</button>}
         {!isAdmin&&windowKey==='performance'&&row.status==='acknowledged'&&<span className="staff-status staff-status-acknowledged">Acknowledged</span>}
         {statusField&&<select aria-label={'Update '+String(row.id)+' workflow stage'} value={String(row[statusField]??statusOptions[0])} disabled={saving||['converted','hired'].includes(String(row.status??row.stage))} onChange={event=>void updateStatus(row,statusField,event.target.value)}>{statusOptions.map(option=><option key={option} value={option}>{title(option)}</option>)}</select>}
+        {windowKey==='admissions'&&Boolean(row.application_details)&&Object.keys(row.application_details as Record<string,unknown>).length>0&&<button type="button" className="staff-button staff-button-outline" onClick={()=>{setSelectedApplication(row);setSignedDocuments({})}}><FileText size={14}/> Details</button>}
         {windowKey==='admissions'&&row.status!=='converted'&&row.status!=='not_interested'&&<button type="button" className="staff-button staff-button-primary" disabled={saving} onClick={()=>void convertEnquiry(row)}>Convert to application</button>}
         {windowKey==='recruitment'&&recruitTab==='candidates'&&row.stage!=='hired'&&row.stage!=='rejected'&&row.stage!=='withdrawn'&&<button type="button" className="staff-button staff-button-primary" disabled={saving||!row.job_posting_id} onClick={()=>void hireCandidate(row)}>Hire</button>}
          {isAdmin&&<button type="button" className="people-hr-icon-button" title="Edit record" onClick={()=>openForm(row)}><FileText size={14}/></button>}
@@ -469,6 +579,39 @@ export function PeopleHRWorkspace({initialWindow,onToast,onNavigate}:Props) {
       {windowKey==='contracts'&&<footer className="people-hr-panel-footer"><span>{documents.length} private employee documents are already registered in the institution vault.</span><span>Contract renewals create a new history row; they do not overwrite signed agreements.</span></footer>}
     </section>
 
+    {referenceModal&&<div className="modal-backdrop"><section className="modal-card people-hr-modal people-hr-reference-modal" role="dialog" aria-modal="true" aria-labelledby="admission-reference-title">
+      <header className="people-hr-modal-heading"><div><span className="staff-kicker">ADMISSIONS OFFICE</span><h2 id="admission-reference-title">{issuedReference?'Application reference issued':'Issue a college reference'}</h2><p>{issuedReference?'This code is shown once. Copy it and send it to the intended applicant.':'A reference can be used once and expires automatically.'}</p></div><button type="button" className="icon-button" onClick={()=>setReferenceModal(false)} aria-label="Close reference window"><X size={18}/></button></header>
+      {issuedReference?<div className="people-hr-issued-reference">
+        <span>COLLEGE APPLICATION REFERENCE</span><code>{issuedReference}</code>
+        <button type="button" className="staff-button staff-button-primary" onClick={()=>void copyAdmissionReference(issuedReference)}><Copy size={15}/> Copy reference</button>
+        <p>Send this code to one prospective student. It will be accepted once, before its expiry date.</p>
+        <button type="button" className="staff-button staff-button-outline" onClick={()=>{setReferenceModal(false);setIssuedReference('')}}>Done</button>
+      </div>:<form className="people-hr-form" onSubmit={issueAdmissionReference}>
+        <div className="people-hr-field-grid">
+          <label><span>Class or programme *</span><input required maxLength={120} value={referenceForm.classAppliedFor} onChange={event=>setReferenceForm(old=>({...old,classAppliedFor:event.target.value}))} placeholder="Enter the approved class or programme"/></label>
+          <label><span>Academic session</span><input maxLength={40} value={referenceForm.academicSession} onChange={event=>setReferenceForm(old=>({...old,academicSession:event.target.value}))} placeholder="For example, 2026–27"/></label>
+          <label><span>Applicant email (optional)</span><input type="email" value={referenceForm.intendedEmail} onChange={event=>setReferenceForm(old=>({...old,intendedEmail:event.target.value}))} placeholder="Lock this reference to an email"/></label>
+          <label><span>Applicant phone (optional)</span><input type="tel" value={referenceForm.intendedPhone} onChange={event=>setReferenceForm(old=>({...old,intendedPhone:event.target.value}))} placeholder="Lock this reference to a phone"/></label>
+          <label><span>Expiry</span><select value={referenceForm.expiresInDays} onChange={event=>setReferenceForm(old=>({...old,expiresInDays:event.target.value}))}><option value="7">7 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="30">30 days</option></select></label>
+        </div>
+        <div className="modal-actions"><button type="button" className="staff-button staff-button-outline" onClick={()=>setReferenceModal(false)}>Cancel</button><button type="submit" className="staff-button staff-button-primary" disabled={referenceBusy}>{referenceBusy?'Issuing…':'Issue reference'}</button></div>
+      </form>}
+    </section></div>}
+
+    {selectedApplication&&<div className="modal-backdrop"><section className="modal-card people-hr-modal people-hr-application-modal" role="dialog" aria-modal="true" aria-labelledby="application-details-title">
+      <header className="people-hr-modal-heading"><div><span className="staff-kicker">WEBSITE APPLICATION · {String(selectedApplication.enquiry_no??'')}</span><h2 id="application-details-title">{String(selectedApplication.student_name??'Applicant details')}</h2><p>{String(selectedApplication.class_applied_for??'')} · {String(selectedApplication.academic_session??'')}</p></div><button type="button" className="icon-button" onClick={()=>setSelectedApplication(null)} aria-label="Close application details"><X size={18}/></button></header>
+      <div className="people-hr-application-details">
+        <div className="people-hr-detail-grid">
+          {Object.entries((selectedApplication.application_details??{}) as Record<string,unknown>).filter(([key,value])=>key!=='document_labels'&&value!==null&&value!==undefined&&String(value)!=='').map(([key,value])=><div key={key}><small>{title(key)}</small><strong>{String(value)}</strong></div>)}
+          <div><small>Father / guardian</small><strong>{String(selectedApplication.guardian_name??'—')}</strong></div>
+          <div><small>Guardian phone</small><strong>{String(selectedApplication.guardian_phone??'—')}</strong></div>
+          <div><small>Applicant email</small><strong>{String(selectedApplication.submitted_by_email??'—')}</strong></div>
+          <div><small>Applicant phone</small><strong>{String(selectedApplication.submitted_by_phone??'—')}</strong></div>
+        </div>
+        {Array.isArray((selectedApplication.application_details as Record<string,unknown>|undefined)?.document_labels)&&<div className="people-hr-private-documents"><h3>Supporting documents</h3>{((selectedApplication.application_details as Record<string,unknown>).document_labels as {path:string;label:string}[]).map(doc=><div key={doc.path}><span>{title(doc.label.replaceAll('-',' '))}</span>{signedDocuments[doc.path]?<a href={signedDocuments[doc.path]} target="_blank" rel="noreferrer">Open secure document <ExternalLink size={14}/></a>:<button type="button" className="staff-button staff-button-outline" disabled={referenceBusy} onClick={()=>void openAdmissionDocument(doc.path)}>Create secure view link</button>}</div>)}</div>}
+      </div>
+      <div className="modal-actions"><button type="button" className="staff-button staff-button-outline" onClick={()=>setSelectedApplication(null)}>Close</button><button type="button" className="staff-button staff-button-primary" onClick={()=>{setSelectedApplication(null);void convertEnquiry(selectedApplication)}} disabled={saving||selectedApplication.status==='converted'}>Convert to student application</button></div>
+    </section></div>}
     {formOpen&&<div className="modal-backdrop"><section className="modal-card people-hr-modal" role="dialog" aria-modal="true" aria-labelledby="people-hr-form-title">
       <header className="people-hr-modal-heading"><div><span className="staff-kicker">{viewLabels[windowKey]}</span><h2 id="people-hr-form-title">{editing?'Edit':'Create'} {config.heading.replace(/s$/,'').toLowerCase()}</h2><p>Complete the required details. Institution and audit fields are assigned automatically.</p></div><button type="button" className="icon-button" onClick={()=>setFormOpen(false)} aria-label="Close form"><X size={18}/></button></header>
       <form className="people-hr-form" onSubmit={save}><div className="people-hr-field-grid">{config.fields.map(field=><label key={field.name} className={field.type==='textarea'?'wide':''}><span>{field.label}{field.required?' *':''}</span>

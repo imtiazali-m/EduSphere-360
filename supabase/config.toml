@@ -22,3 +22,6 @@ verify_jwt = true
 # Google calls the OAuth callback without a Supabase JWT. The function validates
 # the one-time OAuth state and separately authenticates all browser POST actions.
 verify_jwt = false
+
+[functions.admission-application]
+verify_jwt = false

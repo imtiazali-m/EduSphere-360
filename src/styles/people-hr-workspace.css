@@ -72,3 +72,51 @@
 .people-hr-pagination button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:620px){.people-hr-pagination{align-items:flex-start;flex-direction:column}.people-hr-pagination>div{width:100%;justify-content:space-between}}
 @media print{.people-hr-pagination,.people-hr-sort span{display:none!important}}
+
+
+/* GIDC online-admission intake and reference management */
+.people-hr-reference-panel{
+  margin:16px 0 18px;
+  padding:20px 22px;
+  border:1px solid #d7dfd4;
+  border-radius:16px;
+  background:linear-gradient(145deg,#fffdf7 0%,#f2f5e9 100%);
+  box-shadow:0 10px 28px rgba(17,55,38,.06);
+}
+.people-hr-reference-heading{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.people-hr-reference-heading h2{margin:5px 0 4px;color:#163f2e;font-size:21px;font-weight:650;letter-spacing:-.025em}
+.people-hr-reference-heading p{max-width:630px;margin:0;color:#657267;font-size:13px;line-height:1.55}
+.people-hr-reference-list{display:grid;gap:8px;margin-top:16px}
+.people-hr-reference-row{display:grid;grid-template-columns:minmax(140px,1fr) minmax(150px,1fr) auto 34px;gap:12px;align-items:center;padding:11px 12px;border:1px solid #e3e8dd;border-radius:10px;background:#fff}
+.people-hr-reference-row>div{display:grid;gap:3px;min-width:0}
+.people-hr-reference-row strong{color:#163f2e;font-size:13px;font-weight:650;letter-spacing:.04em}
+.people-hr-reference-row span,.people-hr-reference-row small{color:#68756b;font-size:11px;line-height:1.4}
+.people-hr-reference-row .staff-status{white-space:nowrap}
+.people-hr-issued-reference{display:grid;justify-items:center;gap:13px;padding:26px 22px;text-align:center}
+.people-hr-issued-reference>span{color:#667267;font-size:11px;font-weight:650;letter-spacing:.12em}
+.people-hr-issued-reference code{max-width:100%;padding:14px 18px;border:1px dashed #b8c8b5;border-radius:10px;background:#f5f8ef;color:#153d2b;font-size:clamp(17px,3vw,23px);font-weight:700;letter-spacing:.07em;overflow-wrap:anywhere}
+.people-hr-issued-reference p{max-width:440px;margin:0;color:#68756b;font-size:13px;line-height:1.6}
+.people-hr-application-modal{width:min(900px,calc(100vw - 28px))}
+.people-hr-application-details{display:grid;gap:20px;padding:20px 22px}
+.people-hr-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.people-hr-detail-grid>div{min-width:0;padding:11px 12px;border:1px solid #e7eadf;border-radius:9px;background:#fff}
+.people-hr-detail-grid small{display:block;margin-bottom:4px;color:#778277;font-size:10px}
+.people-hr-detail-grid strong{display:block;color:#203b2d;font-size:13px;font-weight:550;overflow-wrap:anywhere}
+.people-hr-private-documents{display:grid;gap:8px}
+.people-hr-private-documents h3{margin:0 0 3px;color:#173e2d;font-size:15px;font-weight:650}
+.people-hr-private-documents>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid #e4e9df;border-radius:9px;background:#fbfcf8}
+.people-hr-private-documents>div>span{color:#344c3b;font-size:12px;font-weight:550}
+.people-hr-private-documents a{display:inline-flex;align-items:center;gap:6px;color:#1b6244;font-size:12px;font-weight:600;text-decoration:none}
+.people-hr-application-modal>.modal-actions{display:flex;justify-content:flex-end;gap:9px;padding:14px 22px 20px;border-top:1px solid #e6e9df}
+@media(max-width:700px){
+  .people-hr-reference-panel{padding:15px}
+  .people-hr-reference-heading{align-items:flex-start;flex-direction:column}
+  .people-hr-reference-heading>.staff-button{width:100%}
+  .people-hr-reference-row{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .people-hr-reference-row>div:nth-child(2){grid-column:1}
+  .people-hr-reference-row>.staff-status{grid-column:2;grid-row:1}
+  .people-hr-reference-row>.people-hr-icon-button{grid-column:2;grid-row:2;justify-self:end}
+  .people-hr-detail-grid{grid-template-columns:1fr}
+  .people-hr-private-documents>div{align-items:flex-start;flex-direction:column}
+  .people-hr-application-modal>.modal-actions{padding:12px 15px 16px}
+}
