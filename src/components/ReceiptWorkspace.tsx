@@ -19,6 +19,7 @@ function printable(row:ReceiptRow,template?:Row,institutionFallback='Government 
   institutionPhone:val(snapshot,['institution_phone'],''),
   institutionEmail:val(snapshot,['institution_email'],''),
   institutionWebsite:val(snapshot,['institution_website'],''),
+  institutionLogoPath:val(snapshot,['institution_logo_path'],''),
   student:val(snapshot,['student_name','student_full_name','payer_name']),
   father:val(snapshot,['father_name','guardian_name'],''),
   studentId:val(snapshot,['admission_no','student_admission_no']),
@@ -120,7 +121,7 @@ export function ReceiptWorkspace({workspaceKey,onToast}:{workspaceKey:string;onT
   finally{setBusy(false)}
  }
  function toggle(id:string,checked:boolean){setSelected(current=>checked?[...current,id]:current.filter(x=>x!==id))}
- function printReceipt(row:ReceiptRow){
+ async function printReceipt(row:ReceiptRow){
   const info=printable(row,templates.find(t=>t.record_type==='receipt-template'&&(t.id===row.template_key||t.title===row.template_key)),user?.institutionName??'Government Islamia Degree College Badin')
   const container=document.getElementById('ed360-print-receipt')
   if(!container)return
@@ -143,7 +144,18 @@ export function ReceiptWorkspace({workspaceKey,onToast}:{workspaceKey:string;onT
   add('p','Payment method: '+info.method);add('p','Reference: '+info.reference)
   add('h2','Amount received: '+money(info.amount));add('p',info.templateFooter)
   if(info.showSignature){add('p','');add('p','____________________________');add('p','Authorised signatory')}
-  container.appendChild(card);window.print()
+  container.appendChild(card)
+  if(info.institutionLogoPath&&supabase){
+   const {data:logoData,error:logoError}=await supabase.storage.from('institution-files').createSignedUrl(info.institutionLogoPath,300)
+   if(!logoError&&logoData?.signedUrl){
+    const logo=document.createElement('img')
+    logo.src=logoData.signedUrl;logo.alt=info.institution+' logo'
+    logo.style.width='84px';logo.style.height='84px';logo.style.objectFit='contain';logo.style.display='block';logo.style.marginBottom='12px'
+    card.insertBefore(logo,card.firstChild)
+    await new Promise<void>(resolve=>{logo.onload=()=>resolve();logo.onerror=()=>resolve();window.setTimeout(resolve,1500)})
+   }else onToast('Receipt will print without the institution logo because its private image could not be opened.',true)
+  }
+  window.print()
  }
  function verifyReceipt(event:FormEvent){
   event.preventDefault()
