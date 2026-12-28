@@ -131,6 +131,161 @@ function safeFileName(value: string) {
   return stripped || "document";
 }
 
+
+function newAdmissionNumber() {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(7));
+  const suffix = Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+  return "GIDC-" + new Date().getFullYear() + "-" + suffix;
+}
+
+function documentTypeFromLabel(label: string) {
+  if (label === "student-photo") return "photo";
+  if (label === "identity-document") return "identity";
+  if (label === "previous-result") return "previous_school";
+  if (label === "character-certificate") return "other";
+  return "other";
+}
+
+async function convertWebsiteApplication(
+  request: Request,
+  payload: Record<string, unknown>,
+) {
+  const institutionId = clean(payload.institutionId, 64);
+  const user = await requireCollegeAdmin(request, institutionId);
+  const enquiryId = clean(payload.enquiryId, 64);
+  if (!enquiryId) {
+    return { status: 400, body: { error: "Select an application to convert." } };
+  }
+
+  const { data: enquiry, error: enquiryError } = await admin
+    .from("admission_enquiries")
+    .select("*")
+    .eq("id", enquiryId)
+    .eq("institution_id", institutionId)
+    .maybeSingle();
+  if (enquiryError) throw enquiryError;
+  if (!enquiry) return { status: 404, body: { error: "The application was not found." } };
+  if (enquiry.source !== "website") {
+    return { status: 400, body: { error: "Only applications submitted through the GIDC website can use this conversion action." } };
+  }
+  if (enquiry.status === "converted" && enquiry.converted_student_id) {
+    return { status: 200, body: { success: true, alreadyConverted: true, studentId: enquiry.converted_student_id } };
+  }
+  if (enquiry.status === "not_interested") {
+    return { status: 400, body: { error: "A closed application cannot be converted." } };
+  }
+
+  const applicationDetails = (
+    enquiry.application_details && typeof enquiry.application_details === "object"
+      ? enquiry.application_details
+      : {}
+  ) as Record<string, unknown>;
+  const labels = Array.isArray(applicationDetails.document_labels)
+    ? applicationDetails.document_labels as { path?: string; label?: string }[]
+    : [];
+  const storedPaths = Array.isArray(enquiry.document_paths)
+    ? enquiry.document_paths.filter((item: unknown) => typeof item === "string") as string[]
+    : [];
+  const labelByPath = new Map(labels.filter(item => item.path).map(item => [String(item.path), String(item.label ?? "document")]));
+  const studentId = crypto.randomUUID();
+  const admissionNo = newAdmissionNumber();
+  const createdObjects: string[] = [];
+  const studentDocuments: {
+    document_type: string;
+    title: string;
+    file_name: string;
+    storage_path: string;
+    mime_type: string;
+    file_size: number;
+  }[] = [];
+
+  try {
+    for (const sourcePath of storedPaths) {
+      if (
+        !sourcePath.startsWith(institutionId + "/") ||
+        sourcePath.includes("..") ||
+        sourcePath.split("/").length !== 3
+      ) {
+        throw new Error("An application document path is invalid.");
+      }
+
+      const { data: blob, error: downloadError } = await admin
+        .storage.from(BUCKET)
+        .download(sourcePath);
+      if (downloadError || !blob) throw downloadError ?? new Error("An application document could not be read.");
+      if (blob.size <= 0 || blob.size > MAX_FILE_BYTES) {
+        throw new Error("An application document exceeds the allowed file size.");
+      }
+
+      const originalName = safeFileName(sourcePath.split("/").pop() ?? "document");
+      const label = labelByPath.get(sourcePath) ?? "document";
+      const docType = documentTypeFromLabel(label);
+      const destinationPath = institutionId + "/" + studentId + "/" + docType + "-" + originalName;
+      const mimeType = blob.type || "application/octet-stream";
+      const { error: uploadError } = await admin
+        .storage.from("student-files")
+        .upload(destinationPath, blob, {
+          contentType: mimeType,
+          upsert: false,
+        });
+      if (uploadError) throw uploadError;
+      createdObjects.push(destinationPath);
+
+      studentDocuments.push({
+        document_type: docType,
+        title: label.replaceAll("-", " "),
+        file_name: originalName,
+        storage_path: destinationPath,
+        mime_type: mimeType,
+        file_size: blob.size,
+      });
+    }
+
+    const { data, error } = await admin.rpc("convert_website_admission_application", {
+      p_institution_id: institutionId,
+      p_enquiry_id: enquiryId,
+      p_student_id: studentId,
+      p_admission_no: admissionNo,
+      p_actor_id: user.id,
+      p_documents: studentDocuments,
+    });
+    if (error) throw error;
+    const result = Array.isArray(data) ? data[0] : data;
+
+    if (!result?.created) {
+      if (createdObjects.length) {
+        await admin.storage.from("student-files").remove(createdObjects).catch(() => undefined);
+      }
+      return {
+        status: 200,
+        body: { success: true, alreadyConverted: true, studentId: result?.student_id ?? enquiry.converted_student_id },
+      };
+    }
+
+    if (storedPaths.length) {
+      await admin.storage.from(BUCKET).remove(storedPaths).catch((error) => {
+        console.warn("Converted application source files remain in the private intake bucket:", error);
+      });
+    }
+
+    return {
+      status: 200,
+      body: {
+        success: true,
+        studentId: result.student_id,
+        admissionNo,
+        message: "The reviewed application has been converted. Student, guardian and document records have been created.",
+      },
+    };
+  } catch (error) {
+    if (createdObjects.length) {
+      await admin.storage.from("student-files").remove(createdObjects).catch(() => undefined);
+    }
+    throw error;
+  }
+}
+
 async function handleJson(request: Request, payload: Record<string, unknown>) {
   const action = clean(payload.action, 40);
 
@@ -234,6 +389,14 @@ async function handleJson(request: Request, payload: Record<string, unknown>) {
       .is("revoked_at", null);
     if (error) throw error;
     return { status: 200, body: { success: true } };
+  }
+
+  if (action === "convert_application") {
+    if (!await rateLimit(request, "convert-application", 20)) {
+      return { status: 429, body: { error: "Too many conversion requests. Please try again later." } };
+    }
+    const converted = await convertWebsiteApplication(request, payload);
+    return converted;
   }
 
   if (action === "get_document_url") {
