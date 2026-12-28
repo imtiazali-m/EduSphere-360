@@ -1,0 +1,585 @@
+/*
+ * GIDC 360 — approved cream, forest and gold interface layer.
+ * Presentation only: preserves application routes, data access, permissions,
+ * authentication, integrations and institution records.
+ */
+:root {
+  color-scheme: light;
+  --cream: #F4EEDC;
+  --cream-light: #FCFAF3;
+  --cream-deep: #EAE1CB;
+  --forest: #123F30;
+  --forest-deep: #0B2D22;
+  --forest-mid: #245D47;
+  --gold: #C9A653;
+  --gold-light: #E8D39B;
+  --ink: #17271F;
+  --muted: #526459;
+  --line: #D8D2C1;
+
+  --es-brand-950: #0B2D22;
+  --es-brand-900: #123F30;
+  --es-brand-800: #245D47;
+  --es-brand-700: #347456;
+  --es-primary-700: #123F30;
+  --es-primary-600: #245D47;
+  --es-primary-500: #3A785A;
+  --es-primary-100: #F4EEDC;
+  --es-primary-050: #FCFAF3;
+  --es-teal-700: #245D47;
+  --es-teal-100: #E9EFE5;
+  --es-ink: #17271F;
+  --es-muted: #526459;
+  --es-subtle: #657469;
+  --es-line: #D8D2C1;
+  --es-line-soft: #EAE5D8;
+  --es-canvas: #FCFAF3;
+  --es-surface: #FFFFFF;
+  --es-surface-soft: #F8F5EB;
+  --es-success: #2F684B;
+  --es-success-bg: #EAF1E7;
+  --es-warning: #8C6B2F;
+  --es-warning-bg: #F8F0D9;
+  --es-danger: #A3473E;
+  --es-danger-bg: #FBEFEB;
+  --es-violet: #786342;
+  --es-violet-bg: #F4EEDC;
+  --es-shadow-sm: 0 5px 18px rgba(17, 43, 31, .06);
+  --es-shadow-md: 0 14px 36px rgba(17, 43, 31, .10);
+  --es-shadow-lg: 0 28px 64px rgba(8, 36, 25, .17);
+  --brand-navy: #123F30;
+  --brand-blue: #245D47;
+  --brand-blue-dark: #0B2D22;
+  --brand-bg: #FCFAF3;
+  --brand-surface: #FFFFFF;
+  --brand-ink: #17271F;
+  --brand-muted: #526459;
+  --brand-line: #D8D2C1;
+  --brand-success: #2F684B;
+  --brand-warning: #8C6B2F;
+  --brand-danger: #A3473E;
+  --brand-shadow: 0 14px 36px rgba(17, 43, 31, .10);
+  --pro-ink: #17271F;
+  --pro-muted: #526459;
+  --pro-line: #D8D2C1;
+  --pro-paper: #FCFAF3;
+  --pro-green: #123F30;
+  --pro-green2: #245D47;
+  --pro-lime: #E8D39B;
+}
+html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+body {
+  color: #17271F;
+  background: #FCFAF3;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.58;
+}
+button, input, select, textarea { font-family: inherit; }
+:focus-visible { outline-color: rgba(201,166,83,.8); }
+
+/* Signed-in application: light institutional navigation and warm paper canvas. */
+.pro-app-shell {
+  --pro-ink: #17271F;
+  --pro-muted: #526459;
+  --pro-line: #D8D2C1;
+  --pro-paper: #FCFAF3;
+  --pro-green: #123F30;
+  --pro-green2: #245D47;
+  --pro-lime: #E8D39B;
+  color: #17271F;
+  background: #FCFAF3 !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+}
+.pro-sidebar {
+  color: #17271F !important;
+  background: #FCFAF3 !important;
+  border-right: 1px solid #D8D2C1 !important;
+  box-shadow: 7px 0 24px rgba(17,43,31,.045) !important;
+}
+.pro-sidebar-brand { padding: 5px 8px 18px !important; }
+.pro-sidebar-brand-copy b { color: #0B2D22 !important; font-size: 16px !important; letter-spacing: -.35px !important; }
+.pro-sidebar-brand-copy i { color: #245D47 !important; }
+.pro-sidebar-brand-copy small { color: #78683F !important; font-size: 9px !important; letter-spacing: 1.15px !important; }
+.pro-sidebar-collapse, .pro-mobile-close {
+  color: #245D47 !important;
+  border-color: #D8D2C1 !important;
+  background: #F4EEDC !important;
+}
+.pro-sidebar-collapse:hover, .pro-mobile-close:hover {
+  color: #FFFFFF !important;
+  border-color: #123F30 !important;
+  background: #123F30 !important;
+}
+.pro-institution-card {
+  border-color: #DED6C3 !important;
+  background: #F4EEDC !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.48);
+}
+.pro-institution-card b { color: #173E30 !important; font-size: 12px !important; }
+.pro-institution-card small { color: #657469 !important; font-size: 10px !important; }
+.pro-institution-symbol {
+  color: #123F30 !important;
+  background: #E8D39B !important;
+}
+.pro-navigation { scrollbar-color: rgba(18,63,48,.22) transparent !important; }
+.pro-nav-group { border-bottom-color: #EAE5D8 !important; }
+.pro-nav-group-head {
+  min-height: 45px !important;
+  color: #344A3D !important;
+  font-size: 13px !important;
+  font-weight: 720 !important;
+}
+.pro-nav-group-head:hover, .pro-nav-group.expanded > .pro-nav-group-head {
+  color: #0B2D22 !important;
+  background: #F4EEDC !important;
+}
+.pro-nav-group-icon {
+  color: #245D47 !important;
+  background: #E9EFE5 !important;
+}
+.pro-nav-chevron { color: #887446 !important; }
+.pro-nav-children { padding-bottom: 9px !important; }
+.pro-nav-item {
+  min-height: 38px !important;
+  color: #526459 !important;
+  font-size: 12px !important;
+  font-weight: 580 !important;
+}
+.pro-nav-item:hover {
+  color: #0B2D22 !important;
+  background: #F4EEDC !important;
+}
+.pro-nav-item.active {
+  color: #FFFFFF !important;
+  background: #123F30 !important;
+  box-shadow: 0 5px 14px rgba(18,63,48,.16) !important;
+  font-weight: 750 !important;
+}
+.pro-nav-connected { background: #4B8A60 !important; box-shadow: 0 0 0 3px rgba(75,138,96,.13) !important; }
+.pro-quick-access { border-top-color: #D8D2C1 !important; }
+.pro-quick-access .pro-nav-item { color: #526459 !important; }
+.pro-quick-access .pro-nav-item:hover { color: #0B2D22 !important; background: #F4EEDC !important; }
+
+.pro-main-shell {
+  color: #17271F;
+  background: linear-gradient(180deg,#FCFAF3 0%,#F8F5EB 100%) !important;
+}
+.pro-topbar {
+  min-height: 74px !important;
+  border-bottom: 1px solid #D8D2C1 !important;
+  background: rgba(255,255,255,.94) !important;
+  box-shadow: 0 4px 16px rgba(17,43,31,.035) !important;
+}
+.pro-mobile-menu {
+  color: #123F30 !important;
+  border-color: #D8D2C1 !important;
+  background: #FCFAF3 !important;
+}
+.pro-mobile-menu:hover { border-color: #C9A653 !important; background: #F4EEDC !important; }
+.pro-global-search {
+  color: #68766B !important;
+  border-color: #D8D2C1 !important;
+  background: #FCFAF3 !important;
+}
+.pro-global-search:focus-within {
+  border-color: #C9A653 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(201,166,83,.17) !important;
+}
+.pro-global-search input { color: #17271F !important; }
+.ed360-topbar-institution { color: #245D47 !important; }
+.ed360-topbar-institution b { color: #17271F !important; }
+.ed360-topbar-institution small { color: #657469 !important; }
+.pro-topbar-bell {
+  color: #526459 !important;
+  border-color: #D8D2C1 !important;
+  background: #FFFFFF !important;
+}
+.pro-topbar-bell:hover {
+  color: #0B2D22 !important;
+  border-color: #C9A653 !important;
+  background: #F4EEDC !important;
+}
+.pro-profile-trigger { color: #17271F !important; }
+.pro-profile-trigger:hover, .pro-profile-trigger[aria-expanded="true"] {
+  border-color: #D8D2C1 !important;
+  background: #F8F5EB !important;
+}
+.pro-profile-avatar {
+  color: #FFFFFF !important;
+  background: linear-gradient(145deg,#245D47,#0B2D22) !important;
+}
+.pro-profile-copy b { color: #17271F !important; }
+.pro-profile-copy small { color: #657469 !important; }
+.pro-profile-menu, .pro-search-results {
+  border-color: #D8D2C1 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 18px 42px rgba(8,36,25,.13) !important;
+}
+.pro-profile-menu button, .pro-search-results button { color: #405449 !important; }
+.pro-profile-menu button:hover, .pro-search-results button:hover {
+  color: #0B2D22 !important;
+  background: #F4EEDC !important;
+}
+.pro-workspace-tabs {
+  min-height: 50px !important;
+  border-bottom-color: #EAE5D8 !important;
+  background: #F8F5EB !important;
+}
+.pro-workspace-tabs-label { color: #78683F !important; font-size: 9px !important; }
+.pro-workspace-tabs-help { color: #7A877C !important; }
+.pro-workspace-tab {
+  color: #657469 !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+.pro-workspace-tab.is-active {
+  color: #123F30 !important;
+  border-color: #DED6C3 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(17,43,31,.06) !important;
+}
+.pro-workspace-tab-close { color: #8A948B !important; }
+.pro-workspace-tab-close:hover { color: #A3473E !important; background: #FBEFEB !important; }
+.pro-module-stage {
+  min-height: calc(100vh - 122px);
+  padding: 28px clamp(18px,2.4vw,36px) 46px !important;
+  background: transparent !important;
+}
+.ed360-institutional-workspace,
+.ed360-attendance-workspace {
+  --workspace-accent: #245D47;
+  --workspace-soft: #E9EFE5;
+  --workspace-ink: #0B2D22;
+  color: #17271F;
+}
+.ed360-workspace-hero, .ed360-attendance-hero, .ed360-operations-heading,
+.pro-catalog-hero {
+  border-color: #DED8C8 !important;
+  background: linear-gradient(115deg,#FFFFFF 0%,#F8F5EB 100%) !important;
+  box-shadow: 0 8px 24px rgba(17,43,31,.05) !important;
+}
+.ed360-workspace-hero-copy h1, .ed360-attendance-hero h1,
+.ed360-operations-heading h1, .pro-catalog-hero h1 {
+  color: #0B2D22 !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-size: clamp(25px,2vw,32px) !important;
+  letter-spacing: -.65px !important;
+}
+.ed360-workspace-hero-copy p, .ed360-attendance-hero p,
+.ed360-operations-heading p, .pro-catalog-hero p { color: #657469 !important; }
+.ed360-workspace-hero-icon, .ed360-attendance-icon, .ed360-catalog-icon {
+  color: #123F30 !important;
+  background: #E8D39B !important;
+}
+.ed360-workspace-tabs button.is-active, .ed360-workspace-tabs button[aria-selected="true"] {
+  color: #0B2D22 !important;
+  border-color: #D4C49D !important;
+  background: #F8F0D9 !important;
+}
+.ed360-workspace-record-card, .ed360-workspace-chart, .ed360-workspace-kpis article,
+.ed360-workspace-section, .ed360-context-detail, .ed360-context-form {
+  border-color: #E1DAC9 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 7px 22px rgba(17,43,31,.045) !important;
+}
+.ed360-workspace-kpis article span,
+.ed360-workspace-section-title span { color: #78683F !important; }
+.ed360-workspace-kpis article strong { color: #123F30 !important; }
+.ed360-workspace-section-title h3 { color: #173E30 !important; }
+.ed360-workspace-record-card th { color: #526459 !important; background: #F4EEDC !important; }
+.ed360-workspace-record-card td { color: #405449 !important; border-top-color: #EAE5D8 !important; }
+.ed360-record-open { color: #123F30 !important; }
+.ed360-record-open:hover { color: #8C6B2F !important; }
+.ed360-workspace-toolbar input:focus, .ed360-workspace-toolbar select:focus {
+  border-color: #C9A653 !important;
+  box-shadow: 0 0 0 3px rgba(201,166,83,.15) !important;
+}
+.ed360-export-actions button, .ed360-table-refresh button,
+.ed360-row-actions button {
+  color: #405449 !important;
+  border-color: #D8D2C1 !important;
+  background: #FFFFFF !important;
+}
+.ed360-export-actions button:hover, .ed360-table-refresh button:hover,
+.ed360-row-actions button:hover {
+  color: #0B2D22 !important;
+  border-color: #C9A653 !important;
+  background: #F8F5EB !important;
+}
+.pro-app-shell button:focus-visible, .pro-app-shell a:focus-visible {
+  outline: 3px solid rgba(201,166,83,.48) !important;
+  outline-offset: 2px !important;
+}
+
+/* Authentication: centered institutional card, no illustration side panel. */
+.es-auth-page, .es-auth-page-signup {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) !important;
+  min-height: 100vh;
+  color: #17271F !important;
+  background: linear-gradient(145deg,#EDE7D7 0%,#FCFAF3 54%,#E7E8D8 100%) !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+}
+.es-auth-visual { display: none !important; }
+.es-auth-main, .es-auth-main-signup {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 24px clamp(18px,5vw,76px) 20px !important;
+  background: transparent !important;
+}
+.es-auth-topline {
+  width: min(100%,1200px);
+  margin-inline: auto;
+}
+.es-auth-topline p { color: #657469 !important; }
+.es-auth-topline p button, .es-auth-inline-switch button,
+.es-auth-mobile-signup button { color: #123F30 !important; }
+.es-auth-back {
+  color: #245D47 !important;
+  border-color: #D8D2C1 !important;
+  background: rgba(255,255,255,.72) !important;
+}
+.es-auth-back:hover { color: #0B2D22 !important; background: #FFFFFF !important; }
+.es-auth-form-wrap {
+  width: 100%;
+  max-width: 540px !important;
+  margin: auto !important;
+  padding: 34px 0 !important;
+}
+.es-auth-page-signup .es-auth-form-wrap,
+.es-auth-page-signup .es-signup-wrap { max-width: 780px !important; }
+.es-auth-card {
+  border: 1px solid #D8D2C1 !important;
+  border-radius: 24px !important;
+  color: #17271F !important;
+  background: rgba(255,255,255,.96) !important;
+  box-shadow: 0 22px 58px rgba(17,43,31,.10),0 3px 10px rgba(17,43,31,.035) !important;
+}
+.es-auth-form-heading .es-auth-overline { color: #806522 !important; }
+.es-auth-form-heading h2 {
+  color: #0B2D22 !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-size: clamp(28px,3vw,36px) !important;
+  letter-spacing: -.9px !important;
+}
+.es-auth-form-heading p { color: #657469 !important; font-size: 13px !important; }
+.es-account-type {
+  border-color: #E1DAC9 !important;
+  background: #F8F5EB !important;
+}
+.es-account-type button { color: #657469 !important; }
+.es-account-type button>span { color: #245D47 !important; background: #E9EFE5 !important; }
+.es-account-type button.is-active {
+  color: #0B2D22 !important;
+  border-color: #D4C49D !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 4px 12px rgba(17,43,31,.07) !important;
+}
+.es-account-type button.is-active>span { color: #0B2D22 !important; background: #E8D39B !important; }
+.es-auth-field { color: #344A3D !important; font-size: 12px !important; }
+.es-auth-input {
+  border-color: #D8D2C1 !important;
+  color: #657469 !important;
+  background: #FCFAF3 !important;
+}
+.es-auth-input:focus-within {
+  border-color: #C9A653 !important;
+  background: #FFFFFF !important;
+  box-shadow: 0 0 0 3px rgba(201,166,83,.17) !important;
+}
+.es-auth-input input { color: #17271F !important; font-size: 14px !important; }
+.es-auth-input input::placeholder { color: #9AA296 !important; }
+.es-auth-submit {
+  color: #FFFFFF !important;
+  background: linear-gradient(110deg,#245D47,#123F30) !important;
+  box-shadow: 0 9px 20px rgba(18,63,48,.18) !important;
+  font-size: 14px !important;
+}
+.es-auth-submit:hover:not(:disabled) {
+  background: linear-gradient(110deg,#1D523D,#0B2D22) !important;
+  box-shadow: 0 13px 25px rgba(18,63,48,.23) !important;
+}
+.es-auth-secure-note { color: #657469 !important; border-top-color: #EAE5D8 !important; }
+.es-auth-secure-note svg { color: #9A793B !important; }
+.es-auth-main-foot { color: #7A877C !important; font-size: 10px !important; }
+
+/* Public college site: use the uploaded design's palette while retaining live CMS data. */
+.gidc-public-site {
+  --gidc-accent: #245D47;
+  --gidc-forest: #123F30;
+  --gidc-forest-dark: #0B2D22;
+  --gidc-saffron: #C9A653;
+  --gidc-ink: #17271F;
+  --gidc-muted: #526459;
+  --gidc-paper: #FCFAF3;
+  --gidc-white: #FFFFFF;
+  --gidc-line: #D8D2C1;
+  --gidc-blue: #F4EEDC;
+  --gidc-lilac: #F4EEDC;
+  --gidc-peach: #F8F0D9;
+  color: #17271F !important;
+  background: #FCFAF3 !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+}
+.gidc-public-topline { color: #F6F1E4 !important; background: #0B2D22 !important; }
+.gidc-public-topline-inner { min-height: 36px !important; font-size: 12px !important; }
+.gidc-public-topline-inner svg { color: #E8D39B !important; }
+.gidc-public-header {
+  background: rgba(252,250,243,.97) !important;
+  border-bottom-color: rgba(18,63,48,.15) !important;
+  box-shadow: 0 5px 20px rgba(17,43,31,.035);
+}
+.gidc-public-brand strong, .gidc-public-brand b { color: #0B2D22 !important; }
+.gidc-public-brand small { color: #8C6B2F !important; }
+.gidc-public-nav a {
+  color: #405449 !important;
+  font-family: inherit !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+.gidc-public-nav a:hover, .gidc-public-nav a.is-active { color: #0B2D22 !important; }
+.gidc-public-nav a:after { background: #C9A653 !important; }
+.gidc-public-register {
+  color: #123F30 !important;
+  border-color: #C9A653 !important;
+  background: #F8F0D9 !important;
+}
+.gidc-public-register:hover { background: #E8D39B !important; }
+.gidc-public-login {
+  color: #FFFFFF !important;
+  background: #123F30 !important;
+  box-shadow: 0 7px 16px rgba(18,63,48,.16) !important;
+}
+.gidc-public-login:hover { background: #0B2D22 !important; }
+.gidc-public-menu-toggle { color: #123F30 !important; border-color: #D8D2C1 !important; background: #FFFFFF !important; }
+
+.gidc-public-hero {
+  color: #FFFFFF !important;
+  background: linear-gradient(112deg,#0B2D22 0%,#123F30 62%,#245D47 100%) !important;
+}
+.gidc-public-hero:before, .gidc-public-hero:after {
+  border-color: rgba(232,211,155,.17) !important;
+}
+.gidc-public-hero-copy .gidc-public-eyebrow { color: #E8D39B !important; }
+.gidc-public-hero-copy h1 {
+  color: #FFFFFF !important;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-size: clamp(44px,5.2vw,72px) !important;
+  font-weight: 760 !important;
+  line-height: 1.04 !important;
+  letter-spacing: -.045em !important;
+}
+.gidc-public-hero-copy>p { color: #E3EAE3 !important; font-size: 17px !important; line-height: 1.78 !important; }
+.gidc-public-hero-actions button {
+  border-color: #E8D39B !important;
+  color: #0B2D22 !important;
+  background: #E8D39B !important;
+}
+.gidc-public-hero-actions button:hover { background: #F0DDA9 !important; }
+.gidc-public-hero-actions button.gidc-public-hero-secondary {
+  color: #FFFFFF !important;
+  border-color: rgba(255,255,255,.36) !important;
+  background: rgba(255,255,255,.08) !important;
+}
+.gidc-public-hero-actions button.gidc-public-hero-secondary:hover { background: rgba(255,255,255,.16) !important; }
+.gidc-public-hero-tags { color: #D4DED4 !important; }
+.gidc-public-hero-tags svg { color: #E8D39B !important; }
+.gidc-public-hero-visual:before { border-color: rgba(232,211,155,.34) !important; }
+.gidc-public-hero-emblem {
+  background: linear-gradient(145deg,#0B2D22,#123F30 56%,#245D47) !important;
+}
+.gidc-public-principal-teaser { border-color: #DED6C3 !important; }
+
+.gidc-public-quicklinks { background: #FCFAF3 !important; border-color: #D8D2C1 !important; }
+.gidc-public-quick-card.tone-green {
+  border-color: #D8D2C1 !important;
+  background: #F4EEDC !important;
+}
+.gidc-public-quick-card.tone-blue {
+  border-color: #DED6C3 !important;
+  background: #F8F5EB !important;
+}
+.gidc-public-quick-card.tone-gold {
+  border-color: #E6D8B5 !important;
+  background: #F8F0D9 !important;
+}
+.gidc-public-quick-card.tone-rose {
+  border-color: #D8D2C1 !important;
+  background: #FFFFFF !important;
+}
+.gidc-public-quick-card>span { color: #123F30 !important; background: #E8D39B !important; }
+.gidc-public-quick-card b { color: #0B2D22 !important; font-family: inherit !important; font-size: 17px !important; }
+.gidc-public-quick-card small { color: #526459 !important; font-size: 12px !important; }
+.gidc-public-quick-card em { color: #245D47 !important; }
+.gidc-public-section { padding-block: 78px !important; }
+.gidc-public-section-soft { background: #F4EEDC !important; }
+.gidc-public-section-heading h2 {
+  color: #0B2D22 !important;
+  font-family: inherit !important;
+  font-size: clamp(30px,3.1vw,42px) !important;
+  font-weight: 740 !important;
+  letter-spacing: -.035em !important;
+}
+.gidc-public-section-heading small { color: #8C6B2F !important; }
+.gidc-public-section-heading p { color: #526459 !important; font-size: 14px !important; }
+.gidc-public-news-card, .gidc-photo-card, .gidc-public-faculty-card,
+.gidc-public-principal-profile, .gidc-public-about-side>div,
+.gidc-public-campus-map, .gidc-public-facilities,
+.gidc-public-academic-card, .gidc-public-contact-card,
+.gidc-public-magazine-card {
+  border-color: #D8D2C1 !important;
+  box-shadow: 0 8px 24px rgba(17,43,31,.055) !important;
+}
+.gidc-public-news-card h3, .gidc-photo-card-copy h3,
+.gidc-public-faculty-info h3, .gidc-public-principal-profile h2,
+.gidc-public-campus-map h3, .gidc-public-facilities h3,
+.gidc-public-academic-card h3 { color: #0B2D22 !important; font-family: inherit !important; }
+.gidc-public-page-hero {
+  background: linear-gradient(112deg,#0B2D22 0%,#123F30 62%,#245D47 100%) !important;
+}
+.gidc-public-page-hero h1 {
+  font-family: inherit !important;
+  font-size: clamp(38px,4.3vw,56px) !important;
+  font-weight: 760 !important;
+  letter-spacing: -.04em !important;
+}
+.gidc-public-page-hero-inner>div:first-child>span { color: #E8D39B !important; }
+.gidc-public-page-content { background: #FCFAF3 !important; }
+.gidc-public-rich-copy, .gidc-public-principal-profile p { color: #526459 !important; }
+.gidc-public-rich-copy blockquote { border-left-color: #C9A653 !important; background: #F4EEDC !important; }
+.gidc-public-about-side>div>span,
+.gidc-public-academic-card>span,
+.gidc-public-contact-card>span,
+.gidc-public-empty>span { color: #123F30 !important; background: #E8D39B !important; }
+.gidc-public-source-note, .gidc-public-social-source { border-color: #D8D2C1 !important; background: #F8F5EB !important; }
+.gidc-public-pill { color: #123F30 !important; background: #F8F0D9 !important; }
+.gidc-public-faculty-info>b,
+.gidc-public-academic-card>small,
+.gidc-public-campus-map>small,
+.gidc-public-facilities>small { color: #8C6B2F !important; }
+.gidc-public-footer { background: #0B2D22 !important; }
+.gidc-public-footer-bottom { border-top-color: rgba(232,211,155,.2) !important; }
+
+@media (max-width: 960px) {
+  .pro-sidebar { background: #FCFAF3 !important; }
+  .pro-sidebar.is-open { box-shadow: 14px 0 36px rgba(8,36,25,.16) !important; }
+}
+@media (max-width: 760px) {
+  .es-auth-main, .es-auth-main-signup { padding: 18px 16px 16px !important; }
+  .es-auth-form-wrap { padding: 25px 0 !important; }
+  .es-auth-card { border-radius: 19px !important; }
+  .gidc-public-hero-copy h1 { font-size: clamp(38px,10vw,52px) !important; }
+  .gidc-public-section { padding-block: 58px !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pro-app-shell *, .gidc-public-site *, .es-auth-page * {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
