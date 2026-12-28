@@ -103,6 +103,7 @@ async function inspectViewport({name,width,height}) {
         `${name} desktop primary navigation is not displayed horizontally`)
       assert.equal(await page.locator('.gidc-public-menu-toggle').isVisible(),false,
         `${name} desktop layout should not show the compact menu toggle`)
+      await desktopNavigation.getByRole('button',{name:/Campus life/}).click()
       await desktopNavigation.locator('a[href="#/public/events"]').click()
       await page.waitForFunction(()=>location.hash==='#/public/events')
       await assertNoHorizontalOverflow(page,`${name} desktop navigation`)
@@ -114,6 +115,7 @@ async function inspectViewport({name,width,height}) {
       await verticalMenu.waitFor({state:'visible'})
       assert.equal(await verticalMenu.evaluate(element=>getComputedStyle(element).flexDirection),'column',
         `${name} compact public navigation is not displayed vertically`)
+      await verticalMenu.getByRole('button',{name:/Campus life/}).click()
       await verticalMenu.locator('a[href="#/public/events"]').click()
       await page.waitForFunction(()=>location.hash==='#/public/events')
       await assertNoHorizontalOverflow(page,`${name} compact navigation`)
