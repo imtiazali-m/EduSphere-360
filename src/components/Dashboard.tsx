@@ -374,6 +374,35 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
       { label: 'Work Management', value: tasks.length, hint: 'Assigned tasks', icon: ClipboardList, route: 'work_tasks', tone: 'blue' },
     ].filter(item => available.some(module => module.key === item.route)).slice(0, 4)
 
+  const quickAccessItems = useMemo(() => {
+    const preferred = user!.role === 'owner' || user!.role === 'admin'
+      ? ['students', 'attendance', 'fees', 'exams', 'governance:approvals', 'people-hr']
+      : user!.role === 'teacher'
+        ? ['attendance', 'assignments', 'exams', 'exam_results', 'announcements', 'work_tasks']
+        : user!.role === 'accountant'
+          ? ['fees', 'finance:fees:invoices', 'finance:fees:payments', 'finance:fees:receipts', 'reconciliation']
+          : user!.role === 'exam_officer'
+            ? ['exams', 'exam_results', 'question-bank', 'class-tests', 'reports']
+            : ['attendance', 'assignments', 'exam_results', 'announcements', 'fees']
+
+    const candidates = visibleGroups
+      .filter(group => group.key !== 'dashboard')
+      .flatMap(group => group.items.map(label => ({
+        label,
+        route: getNavigationRoute(group.key, label, user!.role),
+        icon: catalogIcons[group.icon] ?? moduleIcons[group.key] ?? ArrowRight,
+        group: group.label,
+      })))
+      .filter(item => item.route && !item.route.startsWith('unavailable:') && item.route !== 'overview')
+
+    const unique = [...new Map(candidates.map(item => [item.route, item])).values()]
+    const ranked = preferred
+      .map(key => unique.find(item => item.route === key || item.route.startsWith(key + ':')))
+      .filter((item): item is (typeof unique)[number] => Boolean(item))
+    return [...ranked, ...unique.filter(item => !ranked.some(chosen => chosen.route === item.route))].slice(0, 6)
+  }, [visibleGroups, user?.role])
+
+
   // First-run guidance is derived only from institution records already loaded
   // under the signed-in role and RLS policies. It never inserts sample data.
   const hasRecords = (...tables: string[]) => tables.some(table => getRows(data, table).length > 0)
@@ -592,6 +621,20 @@ function Overview({ onNavigate, careAreas }: { onNavigate: (key: string) => void
         <div className="ed360-quick-stats-grid">{quickStats.map(item => <button type="button" className={'ed360-quick-stat ' + item.tone} key={item.label} onClick={() => onNavigate(item.route)}><span><item.icon size={19}/></span><small>{item.label}</small><strong>{loading ? '—' : item.value.toLocaleString()}</strong><em>{item.hint}</em></button>)}</div>
       </section>
     </div>
+
+    <section className="ed360-panel ed360-quick-access-panel" aria-labelledby="ed360-quick-access-title">
+      <div className="ed360-panel-heading">
+        <div><span className="ed360-panel-icon"><ArrowRight size={18}/></span><div><h2 id="ed360-quick-access-title">Quick Access</h2><p>Open the workspaces available to your signed-in role.</p></div></div>
+      </div>
+      <div className="ed360-quick-access-grid">
+        {quickAccessItems.map(item => {
+          const Icon = item.icon
+          return <button type="button" className="ed360-quick-access-item" key={item.route} onClick={() => onNavigate(item.route)} aria-label={'Open ' + item.label}>
+            <span><Icon size={19}/></span><strong>{item.label}</strong><small>{item.group}</small><ArrowRight className="ed360-quick-access-arrow" size={15}/>
+          </button>
+        })}
+      </div>
+    </section>
     {loadNote && <div className="ed360-data-note"><Activity size={15}/><span>{loadNote}</span></div>}
     <div className="ed360-dashboard-footnote"><ShieldCheck size={16}/><span>Figures reflect information available to your signed-in role and institution.</span></div>
   </div>
