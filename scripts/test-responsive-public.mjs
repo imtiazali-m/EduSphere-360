@@ -82,6 +82,8 @@ async function inspectViewport({name,width,height}) {
     )
     const headline=(await page.locator('.gidc-public-hero h1').innerText()).replace(/\s+/g,' ').trim()
     assert.match(headline,/Government Islamia Degree College Badin/i,`${name}: homepage heading is missing`)
+    assert.equal(await page.locator('.gidc-public-login').count(),0,
+      `${name}: removed portal-access CTA must not appear on the public homepage`)
 
     for(const [id] of publicPages) {
       assert.equal(
@@ -144,7 +146,7 @@ async function inspectViewport({name,width,height}) {
     assert.equal(imageResponse.status(),200,`${name}: the approved Events image asset is unavailable`)
     assert.match(imageResponse.headers()['content-type']??'',/image\/webp/i,`${name}: the Events image asset is not served as WebP`)
 
-    await page.locator('.gidc-public-login').click()
+    await page.goto(`${baseUrl}/#/login/owner`,{waitUntil:'domcontentloaded'})
     await page.locator('.gidc-login-page').waitFor({state:'visible'})
     await page.locator('.es-auth-form').first().waitFor({state:'visible'})
     assert.equal(await page.locator('.gidc-login-page .es-auth-brand-crest img').getAttribute('src'),'/gidc-badin-official-logo.svg',
