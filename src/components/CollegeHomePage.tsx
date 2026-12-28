@@ -553,7 +553,7 @@ const publicNavGroups = [
   { id:'college', label:'The college', links:[{id:'about',label:'About the college'},{id:'principal',label:'Principal’s office'},{id:'faculty',label:'Faculty directory'},{id:'departments',label:'Departments'}] },
   { id:'academics', label:'Academics', links:[{id:'academics',label:'Academic information'},{id:'student-registration',label:'Admissions guidance'},{id:'content',label:'Academic notices'}] },
   { id:'campus', label:'Campus life', links:[{id:'campus',label:'Campus and facilities'},{id:'student-life',label:'Student life'},{id:'events',label:'Events and activities'},{id:'gallery',label:'Photo gallery'}] },
-  { id:'information', label:'Information', links:[{id:'content',label:'News and announcements'},{id:'emagazine',label:'E-magazine and publications'},{id:'student-registration',label:'Admissions'},{id:'contact',label:'Contact and feedback'}] },
+  { id:'information', label:'Information', links:[{id:'content',label:'News and announcements'},{id:'emagazine',label:'E-magazine and publications'},{id:'contact',label:'Contact and feedback'}] },
 ]
 
 function PublicNavigation({ activePage }: { activePage: string }) {
@@ -597,7 +597,7 @@ function PublicSearch({ onNavigate }: { onNavigate: (id: string) => void }) {
       {id:'emagazine',label:'College publications',detail:'E-magazine and downloads'},
     ]
     const all = [...pages.map(item => ({id:item.id,label:item.label,detail:'College information'})), ...extras]
-    const unique = all.filter((item,index) => all.findIndex(other => other.id === item.id && other.label === item.label) === index)
+    const unique = all.filter((item,index) => all.findIndex(other => other.id === item.id) === index)
     const normalized = query.trim().toLowerCase()
     return (normalized ? unique.filter(item => (item.label + ' ' + item.detail).toLowerCase().includes(normalized)) : unique.slice(0,5)).slice(0,7)
   }, [query])
@@ -690,7 +690,7 @@ function StudentRegistrationPage() {
           {!referenceChecked ? <form className="gidc-registration-reference-form" onSubmit={checkReference}>
             <label><span>College application reference</span><input autoComplete="off" required maxLength={48} value={reference} onChange={event=>setReference(event.target.value.toUpperCase())} placeholder="GIDC-2026-ABCDE-FGJKL"/></label>
             <button type="submit" className="gidc-registration-primary" disabled={referenceBusy}>{referenceBusy?'Checking reference…':'Verify reference'}</button>
-          </form> : <div className="gidc-registration-verified" role="status"><ShieldCheck size={19}/><span><strong>Reference verified</strong><small>{referenceInfo?.classAppliedFor}{referenceInfo?.academicSession?' · '+referenceInfo.academicSession:''}</small></span><button type="button" onClick={()=>{setReferenceChecked(false);setReferenceInfo(null)}}>Change reference</button></div>}
+          </form> : <div className="gidc-registration-verified" role="status"><ShieldCheck size={19}/><span><strong>Reference verified</strong><small>{referenceInfo?.classAppliedFor}{referenceInfo?.academicSession?' · '+referenceInfo.academicSession:''}{referenceInfo?.requiresEmailMatch?' · Use the email address supplied to the college.':''}{referenceInfo?.requiresPhoneMatch?' · Use the phone number supplied to the college.':''}</small></span><button type="button" onClick={()=>{setReferenceChecked(false);setReferenceInfo(null)}}>Change reference</button></div>}
           {error&&<div className="gidc-registration-error" role="alert">{error}</div>}
           {referenceChecked&&referenceInfo&&<form className="gidc-registration-form" onSubmit={submitApplication}>
             <div className="gidc-registration-section"><span>STUDENT INFORMATION</span><h2>Applicant details</h2><div className="gidc-registration-grid">
@@ -722,7 +722,7 @@ function StudentRegistrationPage() {
               <label><span>Obtained marks</span><input name="obtainedMarks" type="number" min="0" max="100000" /></label>
             </div></div>
             <div className="gidc-registration-section"><span>SUPPORTING DOCUMENTS</span><h2>Upload available documents</h2><p>PDF, JPG or PNG. Maximum 5 MB each and 12 MB combined.</p><div className="gidc-registration-grid">
-              <label><span>Student photograph</span><input name="studentPhoto" type="file" accept=".jpg,.jpeg,.png,.pdf"/></label>
+              <label><span>Student photograph</span><input name="studentPhoto" type="file" accept=".jpg,.jpeg,.png"/></label>
               <label><span>B-Form / identity copy</span><input name="bFormCopy" type="file" accept=".pdf,.jpg,.jpeg,.png"/></label>
               <label><span>Previous marksheet</span><input name="marksheetCopy" type="file" accept=".pdf,.jpg,.jpeg,.png"/></label>
               <label><span>Character certificate</span><input name="characterCertificate" type="file" accept=".pdf,.jpg,.jpeg,.png"/></label>
