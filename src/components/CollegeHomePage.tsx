@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ExternalLink,
-  Facebook, FileText, GraduationCap, Landmark, Mail, MapPin, Menu, Search,
+  Facebook, FileText, GraduationCap, Landmark, Mail, MapPin, Menu,
   Newspaper, Phone, School, ShieldCheck, Users, X, Microscope, Image as ImageIcon,
   Building2, Award, BookMarked, Compass,
 } from 'lucide-react'
@@ -126,7 +126,7 @@ function PhotoCard({ item }: { item: WebsitePhoto }) {
   )
 }
 
-export function CollegeHomePage({ navigate, initialSection }: Props) {
+export function CollegeHomePage({ initialSection }: Props) {
   const page = pages.some(item => item.id === initialSection) ? initialSection! : 'home'
   const [content, setContent] = useState<WebsiteContent>(DEFAULT_CONTENT)
   const [faculty, setFaculty] = useState<FacultyProfile[]>([])
@@ -242,6 +242,9 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
     return Array.from(grouped.entries()).sort(([a], [b]) => a.localeCompare(b))
   }, [faculty])
   const eventPhotos = galleryItems.filter(item => item.category === 'college-events' || item.category === 'campus-activities')
+  const aboutPhoto = content.heroPhotoUrl
+    || galleryItems.find(item => item.category === 'main-campus' || item.category === 'campus-facility')?.imageUrl
+    || galleryItems.find(item => item.category === 'academic-learning')?.imageUrl
   const contactAddress = textValue(content.contactAddress, 'Badin, Sindh, Pakistan')
   const contactEmail = textValue(content.contactEmail)
   const contactPhone = textValue(content.contactPhone)
@@ -266,12 +269,10 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
             </span>
           </a>
           <PublicNavigation activePage={page}/>
-          <PublicSearch onNavigate={goToPage}/>
           <div className="gidc-public-header-actions">
-            <button type="button" className="gidc-public-register" onClick={() => goToPage('student-registration')}>Student registration</button>
-            <button type="button" className="gidc-public-login" onClick={() => navigate('login')}>
-              <ShieldCheck size={16}/> Portal access
-            </button>
+            <a className="gidc-public-register-link" href="#/public/student-registration" onClick={event => { event.preventDefault(); goToPage('student-registration') }}>
+              Student registration
+            </a>
           </div>
         </div>
       </header>
@@ -291,7 +292,6 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
         <div className="gidc-public-footer-social">
           <a href="https://www.facebook.com/GIDCBadin/" target="_blank" rel="noreferrer"><Facebook size={17}/> Official Facebook page</a>
           <a href={mapUrl} target="_blank" rel="noreferrer"><MapPin size={17}/> Find the college</a>
-          <button type="button" onClick={() => navigate('login')}>College portal <ArrowUpRight size={15}/></button>
         </div>
       </div>
       <div className="gidc-public-footer-bottom">
@@ -409,6 +409,17 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
                 </button>)}
               </div>
             </div>
+            {aboutPhoto && (
+              <section className="gidc-public-about-photo-cta" aria-label="Explore college photographs">
+                <img src={aboutPhoto} alt="A view of Government Islamia Degree College Badin" loading="lazy"/>
+                <div>
+                  <span>GIDC BADIN</span>
+                  <h2>See the college through its own photographs</h2>
+                  <p>Explore authentic campus and academic photographs published by the college.</p>
+                  <button type="button" onClick={() => goToPage('gallery')}>View college gallery <ArrowRight size={17}/></button>
+                </div>
+              </section>
+            )}
           </PageFrame>
         )}
 
@@ -527,6 +538,10 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
               <div className="gidc-public-magazine-cover">{issue.coverUrl ? <img src={issue.coverUrl} alt={issue.title + ' cover'}/> : <BookMarked size={42}/>}</div>
               <div><small>{issue.issue || 'COLLEGE MAGAZINE'} · {issue.year || ''}</small><h3>{issue.title}</h3><a href={issue.pdfUrl} target="_blank" rel="noreferrer">Read issue <FileText size={15}/></a></div>
             </article>)}</div> : <EmptyState icon={BookMarked} title="College e-magazine" detail="No e-magazine issues are currently published."/>}
+            <div className="gidc-public-publications-cta">
+              <div><span>COLLEGE PUBLICATIONS</span><h2>Looking for a magazine or official document?</h2><p>Contact the college for information about published issues and available institutional documents.</p></div>
+              <button type="button" onClick={() => goToPage('contact')}>Contact the college <ArrowRight size={17}/></button>
+            </div>
           </PageFrame>
         )}
 
@@ -587,42 +602,6 @@ function PublicNavigation({ activePage }: { activePage: string }) {
   )
 }
 
-function PublicSearch({ onNavigate }: { onNavigate: (id: string) => void }) {
-  const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
-  const searchItems = useMemo(() => {
-    const extras = [
-      {id:'student-registration',label:'Apply for admission',detail:'Student application and documents'},
-      {id:'content',label:'Admission notices',detail:'Official admissions announcements'},
-      {id:'campus',label:'College location',detail:'Campus and contact information'},
-      {id:'emagazine',label:'College publications',detail:'E-magazine and downloads'},
-    ]
-    const all = [...pages.map(item => ({id:item.id,label:item.label,detail:'College information'})), ...extras]
-    const unique = all.filter((item,index) => all.findIndex(other => other.id === item.id) === index)
-    const normalized = query.trim().toLowerCase()
-    return (normalized ? unique.filter(item => (item.label + ' ' + item.detail).toLowerCase().includes(normalized)) : unique.slice(0,5)).slice(0,7)
-  }, [query])
-  function submit(event: FormEvent) {
-    event.preventDefault()
-    if(searchItems[0]){onNavigate(searchItems[0].id);setOpen(false);setQuery('')}
-  }
-  return (
-    <div className="gidc-public-search-wrap">
-      <form className={'gidc-public-search' + (open ? ' is-focused' : '')} role="search" onSubmit={submit}>
-        <Search size={17}/>
-        <input aria-label="Search college website" placeholder="Search college information" value={query} onFocus={() => setOpen(true)} onChange={event => {setQuery(event.target.value);setOpen(true)}} onKeyDown={event => {if(event.key === 'Escape'){setOpen(false);setQuery('')}}}/>
-        {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X size={15}/></button>}
-        {!query && <kbd>/</kbd>}
-      </form>
-      {open && <div className="gidc-public-search-results" role="listbox" aria-label="Search results">
-        <div className="gidc-public-search-results-head"><span>{query.trim() ? 'Matching pages' : 'Popular destinations'}</span><button type="button" onClick={() => setOpen(false)} aria-label="Close search"><X size={15}/></button></div>
-        {searchItems.length ? searchItems.map(item => <button type="button" role="option" key={item.id + item.label} onClick={() => {onNavigate(item.id);setQuery('');setOpen(false)}}><span><strong>{item.label}</strong><small>{item.detail}</small></span><ArrowUpRight size={15}/></button>) : <p>No matching college pages found.</p>}
-      </div>}
-    </div>
-  )
-}
-
-
 function StudentRegistrationPage() {
   const [reference, setReference] = useState('')
   const [referenceChecked, setReferenceChecked] = useState(false)
@@ -682,7 +661,7 @@ function StudentRegistrationPage() {
 
   return (
     <section className="gidc-public-page gidc-registration-page">
-      <div className="gidc-public-page-hero"><div className="gidc-public-shell gidc-public-page-hero-inner"><div><span>ADMISSIONS OFFICE</span><h1>Student registration</h1><p>Submit your application and supporting documents for college review.</p></div><div className="gidc-public-page-icon"><GraduationCap size={40}/></div></div></div>
+      <div className="gidc-public-page-hero"><div className="gidc-public-shell gidc-public-page-hero-inner"><div><span>ADMISSIONS OFFICE</span><h1>Student registration</h1><p>Submit your application and supporting documents for college review.</p></div></div></div>
       <div className="gidc-public-shell gidc-public-page-content">
         {success ? <section className="gidc-registration-success" role="status">
           <span><ShieldCheck size={30}/></span><h2>Application received</h2><p>{success.message}</p><div className="gidc-registration-reference"><small>YOUR ENQUIRY NUMBER</small><strong>{success.number}</strong></div><p>The admissions team will review your details. This is not yet an approved admission or a portal account.</p><button type="button" className="gidc-registration-primary" onClick={()=>{setSuccess(null);setReference('');setReferenceChecked(false);setReferenceInfo(null)}}>Start another application</button>
