@@ -26,10 +26,10 @@ assert.equal(navigationSectionDefinitions.length,15,'The approved display catalo
 const originalGroups=institutionalMenu.length
 const originalDestinations=institutionalMenu.reduce((total,group)=>total+group.items.length,0)
 assert.equal(originalGroups,32,'All 25 original parent catalogues and 7 nested catalogues must be represented')
-assert.equal(originalDestinations,448,'The source catalogue should retain every original submenu destination plus the new Attendance Alerts board')
+assert.equal(originalDestinations,449,'The source catalogue should retain every original submenu destination plus the new Attendance Alerts board')
 const sourceIds=functional.flatMap(group=>group.sourceItems??[]).map(item=>item.key)
-assert.equal(sourceIds.length,448,'Every source submenu item must appear exactly once in the reorganized owner menu')
-assert.equal(new Set(sourceIds).size,448,'Source menu IDs must remain unique after the reorganization')
+assert.equal(sourceIds.length,449,'Every source submenu item must appear exactly once in the reorganized owner menu')
+assert.equal(new Set(sourceIds).size,449,'Source menu IDs must remain unique after the reorganization')
 assert.ok(functional.every(group=>group.key==='dashboard'||(group.sourceItems??[]).length>0),'Every functional group should contain at least one source destination')
 
 const idsByRole={}
@@ -81,6 +81,11 @@ assert.equal(has('exam_officer','examinations','marks-entry'),true,'Examination 
 assert.equal(has('exam_officer','fees','fee-structure'),false,'Examination officers must not see financial controls')
 assert.equal(has('exam_officer','people-hr','payroll-salary-records'),false,'Examination officers must not see payroll')
 assert.equal(getFunctionalGroupKey('people-hr','students'),'students','Student-facing people links belong in Students & Admissions')
+assert.equal(getFunctionalGroupKey('people-hr','family-portal-access'),'students','Family portal access belongs in Students & Admissions')
+assert.equal(has('owner','people-hr','family-portal-access'),true,'Owners must see Family Portal Access')
+assert.equal(has('admin','people-hr','family-portal-access'),true,'Administrators must see Family Portal Access')
+for(const role of ['teacher','student','parent','accountant','exam_officer']) assert.equal(has(role,'people-hr','family-portal-access'),false,role+' must not see Family Portal Access')
+assert.equal(getNavigationRoute('people-hr','Family Portal Access','owner'),'peoplehr:portal-access','Family Portal Access must resolve to the owner/admin portal workspace')
 assert.equal(getFunctionalGroupKey('people-hr','teachers'),'people-hr','Staff-facing people links belong in People & HR')
 assert.equal(getNavigationRoute('timetable','Teacher Availability','teacher'),'timetable-ops:availability','Teacher Availability must resolve to the dedicated timetable operations workspace')
 assert.equal(getNavigationRoute('timetable','Substitution Management','owner'),'timetable-ops:substitutions','Substitution Management must resolve to the dedicated substitution desk')

@@ -1,4 +1,4 @@
--- Dedicated report run history and class/section student grouping.
+
 alter table public.students add column if not exists section_name text;
 create index if not exists students_institution_class_section_idx
   on public.students(institution_id, class_name, section_name);
