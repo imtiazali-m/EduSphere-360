@@ -92,6 +92,12 @@ jobs:
       - name: Test private file permissions
         run: npm run test:file-access
 
+      - name: Test student and guardian portal access
+        run: npm run test:portal-access
+
+      - name: Test attendance RPC anonymous access restrictions
+        run: npm run test:attendance-rpc-access
+
       - name: Test teacher account provisioning guards
         run: npm run test:account-provisioning
 

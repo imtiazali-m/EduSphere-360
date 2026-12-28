@@ -707,3 +707,38 @@ body:has(.es-auth-page) .build-corner { display: none !important; }
   .gidc-login-page .es-auth-main { padding-left: 13px; padding-right: 13px; }
   .gidc-login-page .es-auth-topline { flex-wrap: wrap; }
 }
+
+
+/* GIDC Prompt 4: single-column centred login; the legacy side artwork is intentionally removed. */
+.gidc-login-page {
+  display: flex !important;
+  align-items: stretch;
+  justify-content: center;
+  min-height: 100vh;
+  background: #fbfaf5;
+}
+.gidc-login-page > .es-auth-visual { display: none !important; }
+.gidc-login-page > .es-auth-main {
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 28px clamp(18px, 4vw, 52px) 20px;
+  display: flex;
+  flex-direction: column;
+}
+.gidc-login-page .es-auth-form-wrap {
+  width: 100%;
+  max-width: 500px;
+  margin: auto;
+  padding: 30px 0;
+}
+.gidc-login-page .es-login-card { width: 100%; }
+.gidc-login-page .es-auth-main-foot { max-width: 900px; margin: 0 auto; }
+.gidc-login-page .es-auth-topline { width: 100%; max-width: 1100px; margin: 0 auto; }
+.gidc-login-page .es-auth-mobile-signup { display: block; }
+@media (max-width: 760px) {
+  .gidc-login-page > .es-auth-main { min-height: 100vh; padding: 18px 16px 18px; }
+  .gidc-login-page .es-auth-form-wrap { max-width: 520px; padding: 24px 0; }
+  .gidc-login-page .es-auth-main-foot { font-size: 8px; }
+}

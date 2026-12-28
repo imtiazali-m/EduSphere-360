@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - premium-institutional-theme
+      - auth-family-portal
       - main
 
 permissions:
@@ -53,6 +54,8 @@ jobs:
           npm run test:ai-free-provider
           npm run test:finance
           npm run test:file-access
+          npm run test:portal-access
+          npm run test:attendance-rpc-access
           npm run test:account-provisioning
 
       - name: Type-check application
@@ -102,7 +105,7 @@ jobs:
   deploy-preview:
     name: Deploy GIDC Pages site for this branch
     needs: verify-and-build
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium-institutional-theme'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium-institutional-theme' || github.ref == 'refs/heads/auth-family-portal'
     runs-on: ubuntu-latest
     permissions:
       contents: read
