@@ -1,0 +1,57 @@
+name: Fee payment idempotency regression
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/FinanceWorkspace.tsx'
+      - 'src/components/RecordModule.tsx'
+      - 'src/lib/data.ts'
+      - 'src/lib/feePaymentAttempts.ts'
+      - 'supabase/migrations/*fee_payment_idempotency.sql'
+      - 'scripts/test-fee-payment-idempotency.*'
+      - '.github/workflows/fee-payment-idempotency.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/components/FinanceWorkspace.tsx'
+      - 'src/components/RecordModule.tsx'
+      - 'src/lib/data.ts'
+      - 'src/lib/feePaymentAttempts.ts'
+      - 'supabase/migrations/*fee_payment_idempotency.sql'
+      - 'scripts/test-fee-payment-idempotency.*'
+      - '.github/workflows/fee-payment-idempotency.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fee-payment-idempotency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Run payment idempotency and concurrency regression
+        run: bash scripts/test-fee-payment-idempotency.sh

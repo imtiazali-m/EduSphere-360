@@ -73,3 +73,10 @@ The 15 November 2026 attendance-device review migration adds an authorised human
 
 The native online-class and calling workflow stores institution-scoped class sessions, direct/group call invitations, participant join/leave intervals and audit events. Teachers are restricted to assigned classes; students must have an active class placement. The Realtime invitation feed is enabled only on the participant table, and public/anonymous SQL access to these records is revoked. Live audio/video uses the separately hosted EduSphere WebRTC media server; recording is off by default. Reconnects are stored as separate attendance intervals so time away from the room is not counted.
 Verified guardians may observe a live class only while a linked child has an active placement in that class. Guardian access does not expose other student participant rows, and the room token is subscribe-only for guardian observers.
+
+
+## Fee payment idempotency — staged release
+
+`20261228170000_fee_payment_idempotency.sql` is the Phase 1 expansion migration. It adds a nullable, institution-scoped idempotency UUID and unique partial index, then installs `record_fee_payment_idempotent` while retaining the legacy RPC grants for already-deployed clients. Existing payment rows are not rewritten; their new key remains NULL. The migration preflights the known `fee_invoices_check` constraint and refuses to proceed if any existing invoice exceeds its adjusted total. The frontend stores a stable request key and immutable payment payload for both Finance and Student Record collection flows, then issues a formal receipt against the canonical payment ID. Receipt failure never reverses a recorded payment; the Receipt Register remains the retry path.
+
+Do not retire the legacy unkeyed RPCs as part of Phase 1. Their removal is a separate release step and must wait until the new frontend has been deployed and both payment entry points have passed authenticated live verification. Do not apply Phase 1 until migration-ledger reconciliation and a verified full database + Auth + Storage backup/restore path are complete.
