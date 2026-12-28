@@ -263,11 +263,8 @@ async function convertWebsiteApplication(
       };
     }
 
-    if (storedPaths.length) {
-      await admin.storage.from(BUCKET).remove(storedPaths).catch((error) => {
-        console.warn("Converted application source files remain in the private intake bucket:", error);
-      });
-    }
+    // Keep the original intake files private as the application audit copy.
+    // The same documents are also registered in the student's private file vault.
 
     return {
       status: 200,
@@ -491,6 +488,17 @@ async function handleSubmission(request: Request) {
   }
   if (!validEmail(studentEmail) || !validEmail(guardianEmail)) {
     return { status: 400, body: { error: "Check the email addresses and try again." } };
+  }
+  const passingYearNumber = passingYear ? Number(passingYear) : null;
+  const totalMarksNumber = totalMarks ? Number(totalMarks) : null;
+  const obtainedMarksNumber = obtainedMarks ? Number(obtainedMarks) : null;
+  if (
+    (passingYearNumber !== null && (!Number.isInteger(passingYearNumber) || passingYearNumber < 1900 || passingYearNumber > new Date().getFullYear())) ||
+    (totalMarksNumber !== null && (!Number.isFinite(totalMarksNumber) || totalMarksNumber < 0)) ||
+    (obtainedMarksNumber !== null && (!Number.isFinite(obtainedMarksNumber) || obtainedMarksNumber < 0)) ||
+    (totalMarksNumber !== null && obtainedMarksNumber !== null && obtainedMarksNumber > totalMarksNumber)
+  ) {
+    return { status: 400, body: { error: "Check the passing year and marks. Obtained marks cannot exceed total marks." } };
   }
   if (reference.intended_email && studentEmail !== reference.intended_email) {
     return { status: 400, body: { error: "This reference was issued to a different email address. Contact the college if that needs correcting." } };
