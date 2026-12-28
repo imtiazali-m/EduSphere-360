@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { listRecords, createRecord, recordFeePayment, issueFeeReceipt } from '../lib/data'
 import { userFacingError } from '../lib/userErrors'
 import { netInvoiceAmount, outstandingInvoiceBalance } from '../lib/finance'
+import { displayInstitutionName } from '../lib/collegeIdentity'
 import { downloadCsv } from '../lib/csv'
 import { exportDocx, exportXlsx, printOfficeReport, type OfficeColumn } from '../lib/officeExport'
 import type { RecordRow } from '../lib/types'
@@ -13,7 +14,7 @@ import '../styles/finance-workspace.css'
 type Section = 'overview'|'invoices'|'payments'|'structures'|'discounts'|'refunds'|'receivables'|'receipts'|'accounts'|'journals'|'reconciliation'
 type Props = { workspaceKey:string; initialWindow?:string; onToast:(message:string,error?:boolean)=>void }
 type FinanceRow = RecordRow & { id:string; [key:string]:unknown }
-type ReceiptLedgerRow = { id:string; payment_id:string; receipt_number:string; template_key:string; issued_at:string }
+type ReceiptLedgerRow = { id:string; payment_id:string; receipt_number:string; template_key:string; issued_at:string; payment_snapshot?:Record<string,unknown> }
 type JournalLineDraft = { account_id:string; description:string; debit:string; credit:string }
 
 const today=()=>new Date().toLocaleDateString('en-CA')
@@ -216,7 +217,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
       setPayments(paymentRows)
       if(financeRole){
         const {data:receiptRows,error:receiptError}=await supabase.from('fee_receipt_ledger')
-          .select('id,payment_id,receipt_number,template_key,issued_at')
+          .select('id,payment_id,receipt_number,template_key,issued_at,payment_snapshot')
           .eq('institution_id',user!.institutionId)
           .order('issued_at',{ascending:false})
         if(receiptError){
@@ -317,27 +318,44 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     }catch(err){onToast(userFacingError(err,'Formal receipt could not be issued. Refresh the register and retry.'),true)}finally{setSaving(false)}
   }
 
-  function printReceipt(payment:FinanceRow,ledger:ReceiptLedgerRow){
+  async function printReceipt(payment:FinanceRow,ledger:ReceiptLedgerRow){
     const invoice=invoices.find(row=>row.id===payment.invoice_id)
+    const snapshot=ledger.payment_snapshot??{}
+    const snapshotValue=(keys:string[],fallback='—')=>{
+      for(const key of keys){const value=snapshot[key];if(value!==undefined&&value!==null&&String(value)!=='')return String(value)}
+      return fallback
+    }
     const printWindow=window.open('','_blank','width=820,height=900')
     if(!printWindow){onToast('The receipt window was blocked. Allow pop-ups for this site and try again.',true);return}
     printWindow.opener=null
     const details:[string,string][]=[
-      ['Student',String(invoice?.student_name??'—')],
-      ['Admission number',String(invoice?.admission_no??'—')],
-      ['Class / programme',String(invoice?.class_name??'—')],
-      ['Invoice number',String(invoice?.invoice_no??'—')],
-      ['Payment date',dateLabel(payment.payment_date)],
-      ['Payment method',label(payment.payment_method)],
-      ['Payment reference',String(payment.payment_reference??payment.transaction_reference??'—')],
-      ['Amount received',money(number(payment.amount))],
+      ['Student',snapshotValue(['student_name','student_full_name'],String(invoice?.student_name??'—'))],
+      ['Father / guardian',snapshotValue(['father_name','guardian_name'])],
+      ['Admission number',snapshotValue(['admission_no'],String(invoice?.admission_no??'—'))],
+      ['Class / programme',snapshotValue(['class_name'],String(invoice?.class_name??'—'))],
+      ['Academic session',snapshotValue(['academic_session'])],
+      ['Invoice number',snapshotValue(['invoice_number','invoice_no'],String(invoice?.invoice_no??'—'))],
+      ['Fee description',snapshotValue(['fee_title','fee_category'],String(invoice?.fee_title??'Fee payment'))],
+      ['Payment date',dateLabel(snapshotValue(['payment_date'],String(payment.payment_date??'')))],
+      ['Payment method',label(snapshotValue(['payment_method'],String(payment.payment_method??'—')))],
+      ['Payment reference',snapshotValue(['payment_reference','transaction_reference'],String(payment.payment_reference??payment.transaction_reference??'—'))],
     ]
     const rows=details.map(([key,value])=>`<tr><th>${escapeHtml(key)}</th><td>${escapeHtml(value)}</td></tr>`).join('')
-    const institution=escapeHtml(user?.institutionName??'Institution')
+    const institution=escapeHtml(displayInstitutionName(snapshotValue(['institution_name'],user?.institutionName??'Government Islamia Degree College Badin')))
+    const contact=[snapshotValue(['institution_address'],''),snapshotValue(['institution_phone'],''),snapshotValue(['institution_email'],''),snapshotValue(['institution_website'],'')].filter(Boolean).map(escapeHtml).join(' · ')
     const receiptNumber=escapeHtml(ledger.receipt_number)
     const issuedAt=escapeHtml(dateLabel(ledger.issued_at))
+    const received=escapeHtml(money(number(snapshot.amount??payment.amount)))
+    let logoUrl=''
+    const logoPath=snapshot.institution_logo_path
+    if(supabase&&typeof logoPath==='string'&&logoPath){
+      const {data:logoData,error:logoError}=await supabase.storage.from('institution-files').createSignedUrl(logoPath,300)
+      if(!logoError)logoUrl=logoData?.signedUrl??''
+      else onToast('Receipt will print without the institution logo because its private image could not be opened.',true)
+    }
+    const logoMarkup=logoUrl?`<img src="${escapeHtml(logoUrl)}" alt="Institution logo" style="width:76px;height:76px;object-fit:contain;margin-right:16px">`:''
     printWindow.document.open()
-    printWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fee receipt ${receiptNumber}</title><style>*{box-sizing:border-box}body{font:15px/1.5 Arial,sans-serif;color:#172b3a;margin:0;padding:36px}.receipt{max-width:720px;margin:0 auto;border:1px solid #d8e0e8;padding:32px}.top{display:flex;justify-content:space-between;gap:24px;border-bottom:2px solid #18344c;padding-bottom:20px}.top h1{font-size:24px;margin:0 0 4px}.muted{color:#607487}.number{text-align:right}.number strong{display:block;font-size:20px}table{width:100%;border-collapse:collapse;margin:24px 0}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #e2e8ee}th{width:38%;color:#52697b;font-weight:600}.amount{font-size:19px;font-weight:700;background:#f3f7fa;padding:16px}.footer{margin-top:30px;border-top:1px solid #d8e0e8;padding-top:14px;color:#607487;font-size:12px}.actions{max-width:720px;margin:18px auto;text-align:right}.actions button{padding:10px 18px;border:0;border-radius:6px;background:#18344c;color:white}@media print{body{padding:0}.receipt{border:0}.actions{display:none}}</style></head><body><main class="receipt"><header class="top"><div><h1>${institution}</h1><div class="muted">Official fee payment receipt</div></div><div class="number"><strong>${receiptNumber}</strong><div class="muted">Issued ${issuedAt}</div></div></header><table>${rows}</table><div class="amount">Amount received: ${escapeHtml(money(number(payment.amount)))}</div><footer class="footer">This receipt was issued from the institution's secured fee receipt ledger. Keep it for your records.</footer></main><div class="actions"><button onclick="window.print()">Print receipt</button></div></body></html>`)
+    printWindow.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fee receipt ${receiptNumber}</title><style>*{box-sizing:border-box}body{font:15px/1.5 Arial,sans-serif;color:#172b3a;margin:0;padding:36px}.receipt{max-width:720px;margin:0 auto;border:1px solid #d8e0e8;padding:32px}.top{display:flex;justify-content:space-between;gap:24px;border-bottom:2px solid #18344c;padding-bottom:20px}.top h1{font-size:24px;margin:0 0 4px}.muted{color:#607487}.contact{margin-top:5px;font-size:12px}.number{text-align:right}.number strong{display:block;font-size:20px}table{width:100%;border-collapse:collapse;margin:24px 0}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid #e2e8ee}th{width:38%;color:#52697b;font-weight:600}.amount{font-size:19px;font-weight:700;background:#f3f7fa;padding:16px}.footer{margin-top:30px;border-top:1px solid #d8e0e8;padding-top:14px;color:#607487;font-size:12px}.actions{max-width:720px;margin:18px auto;text-align:right}.actions button{padding:10px 18px;border:0;border-radius:6px;background:#18344c;color:white}@media print{body{padding:0}.receipt{border:0}.actions{display:none}}</style></head><body><main class="receipt"><header class="top"><div style="display:flex;align-items:center"><div>${logoMarkup}</div><div><h1>${institution}</h1><div class="muted">Official fee payment receipt</div>${contact?`<div class="muted contact">${contact}</div>`:''}</div><div class="number"><strong>${receiptNumber}</strong><div class="muted">Issued ${issuedAt}</div></div></div></header><table>${rows}</table><div class="amount">Amount received: ${received}</div><footer class="footer">This receipt was issued from the institution's secured fee receipt ledger. Keep it for your records.</footer></main><div class="actions"><button onclick="window.print()">Print receipt</button></div></body></html>`)
     printWindow.document.close()
     printWindow.focus()
     window.setTimeout(()=>printWindow.print(),200)
@@ -353,18 +371,8 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     setSaving(true)
     try{
       const result=await recordFeePayment(mode,user!,{invoiceId:selectedInvoice.id,amount,paymentMethod,paymentReference,paymentDate,notes:paymentNotes})
-      let formalReceipt=''
-      let receiptIssueError:unknown=null
-      try{
-        const issued=await issueFeeReceipt(mode,user!,{paymentId:result.payment_id,templateKey:'default'})
-        formalReceipt=issued.receipt_number
-      }catch(issueError){receiptIssueError=issueError}
       setPaymentTarget(null);setPaymentAmount('');setPaymentReference('');setPaymentNotes('')
-      if(receiptIssueError){
-        onToast('Payment was recorded ('+result.receipt_no+'), but its formal receipt could not be issued: '+userFacingError(receiptIssueError,'Receipt service unavailable')+'. Open Receipt Register to retry.',true)
-      }else{
-        onToast('Payment recorded and formal receipt '+formalReceipt+' issued.')
-      }
+      onToast('Payment recorded and formal receipt '+result.formal_receipt_number+' issued atomically.')
       await load(true)
     }catch(err){onToast(userFacingError(err,'Payment could not be recorded.'),true)}finally{setSaving(false)}
   }
@@ -544,8 +552,8 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
        overview:[{key:'invoice_no',label:'Invoice number'},{key:'student_name',label:'Student'},{key:'fee_title',label:'Fee description'},{key:'amount',label:'Invoice amount'},{key:'paid_amount',label:'Paid amount'},{key:'balance',label:'Outstanding balance'},{key:'due_date',label:'Due date'},{key:'status',label:'Status'}],
        invoices:[{key:'invoice_no',label:'Invoice number'},{key:'student_name',label:'Student'},{key:'fee_title',label:'Fee description'},{key:'amount',label:'Invoice amount'},{key:'paid_amount',label:'Paid amount'},{key:'balance',label:'Outstanding balance'},{key:'due_date',label:'Due date'},{key:'status',label:'Status'}],
        receivables:[{key:'invoice_no',label:'Invoice number'},{key:'student_name',label:'Student'},{key:'amount',label:'Invoice amount'},{key:'paid_amount',label:'Paid amount'},{key:'balance',label:'Outstanding balance'},{key:'due_date',label:'Due date'},{key:'status',label:'Status'}],
-       payments:[{key:'receipt_no',label:'Receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
-       receipts:[{key:'receipt_no',label:'Receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
+       payments:[{key:'receipt_no',label:'Payment record reference'},{key:'formal_receipt_number',label:'Formal receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
+       receipts:[{key:'receipt_no',label:'Payment record reference'},{key:'formal_receipt_number',label:'Formal receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
        structures:[{key:'name',label:'Fee structure'},{key:'class_name',label:'Class'},{key:'frequency',label:'Frequency'},{key:'status',label:'Status'},{key:'effective_date',label:'Effective date'},{key:'expiry_date',label:'Expiry date'}],
        discounts:[{key:'name',label:'Discount scheme'},{key:'fee_category',label:'Fee category'},{key:'discount_type',label:'Discount type'},{key:'discount_value',label:'Discount value'},{key:'start_date',label:'Start date'},{key:'end_date',label:'End date'}],
        refunds:[{key:'refund_date',label:'Refund date'},{key:'invoice_no',label:'Invoice number'},{key:'receipt_no',label:'Receipt number'},{key:'reason',label:'Reason'},{key:'amount',label:'Refund amount'},{key:'status',label:'Status'}],
@@ -556,7 +564,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
      let rows:Record<string,unknown>[]=[]
      if(section==='invoices'||section==='overview')rows=visibleInvoices.map(row=>({...row,balance:outstandingInvoiceBalance(row)}))
      else if(section==='receivables')rows=visibleInvoices.filter(row=>outstandingInvoiceBalance(row)>0).map(row=>({...row,balance:outstandingInvoiceBalance(row)}))
-     else if(section==='payments'||section==='receipts')rows=visiblePayments.map(row=>({...row,student_name:invoices.find(invoice=>invoice.id===row.invoice_id)?.student_name??'',invoice_no:invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_no??''}))
+     else if(section==='payments'||section==='receipts')rows=visiblePayments.map(row=>({...row,formal_receipt_number:receiptLedgerRows.find(receipt=>receipt.payment_id===row.id)?.receipt_number??'',student_name:invoices.find(invoice=>invoice.id===row.invoice_id)?.student_name??'',invoice_no:invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_no??''}))
      else if(section==='structures')rows=structures
      else if(section==='discounts')rows=discounts
      else if(section==='refunds')rows=refunds.map(row=>({...row,invoice_no:invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_no??'',receipt_no:payments.find(payment=>payment.id===row.payment_id)?.receipt_no??''}))
@@ -657,8 +665,8 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     const pageRows=ordered.slice((currentPage-1)*financePageSize,currentPage*financePageSize)
     return <>
       <div className="table-scroll"><table><thead><tr>
-        {financeSortHeader(section==='receipts'?'Payment reference':'Receipt','receipt_no',paymentSortKey,paymentSortDirection,()=>sortPayments('receipt_no'))}
-        {section==='receipts'&&<th>Formal receipt</th>}
+        {financeSortHeader('Payment record','receipt_no',paymentSortKey,paymentSortDirection,()=>sortPayments('receipt_no'))}
+        <th>Formal receipt</th>
         {financeSortHeader('Invoice','invoice',paymentSortKey,paymentSortDirection,()=>sortPayments('invoice'))}
         {financeSortHeader('Payment date','payment_date',paymentSortKey,paymentSortDirection,()=>sortPayments('payment_date'))}
         {financeSortHeader('Method','payment_method',paymentSortKey,paymentSortDirection,()=>sortPayments('payment_method'))}
@@ -671,7 +679,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
         const ledger=receiptLedgerRows.find(receipt=>receipt.payment_id===row.id)
         return <tr key={row.id}>
           <td><b>{String(row.receipt_no??row.receipt_number??'—')}</b></td>
-          {section==='receipts'&&<td><b>{String(ledger?.receipt_number??'Not issued')}</b></td>}
+          <td><b>{String(ledger?.receipt_number??'Not issued')}</b></td>
           <td>{String(invoice?.invoice_no??'Invoice')}<small>{String(invoice?.student_name??'')}</small></td>
           <td>{dateLabel(row.payment_date)}</td>
           <td>{label(row.payment_method)}</td>

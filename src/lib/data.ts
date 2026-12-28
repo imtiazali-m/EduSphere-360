@@ -350,7 +350,7 @@ export async function recordFeePayment(
     throw new Error('Only the owner, administrator or accountant can record fee payments.')
   }
   await verifyCloudActor(user)
-  const { data, error } = await supabase!.rpc('record_fee_payment', {
+  const { data, error } = await supabase!.rpc('record_fee_payment_with_receipt', {
     p_invoice_id: input.invoiceId,
     p_amount: input.amount,
     p_payment_method: input.paymentMethod,
@@ -368,6 +368,7 @@ export async function recordFeePayment(
     paid_amount: number
     balance: number
     invoice_status: string
+    formal_receipt_number: string
   }
 }
 
@@ -375,7 +376,7 @@ export async function issueFeeReceipt(
   mode: AppMode,
   user: AppUser,
   input: { paymentId: string; templateKey?: string },
-): Promise<{ id: string; payment_id: string; receipt_number: string; template_key: string; issued_at: string }> {
+): Promise<{ id: string; payment_id: string; receipt_number: string; template_key: string; issued_at: string; payment_snapshot: Record<string, unknown> }> {
   void mode
   requireInstitution(user)
   if (!['owner', 'admin', 'accountant'].includes(user.role)) {
@@ -398,6 +399,7 @@ export async function issueFeeReceipt(
     receipt_number: result.receipt_number,
     template_key: String(result.template_key ?? 'default'),
     issued_at: String(result.issued_at ?? new Date().toISOString()),
+    payment_snapshot: (result.payment_snapshot && typeof result.payment_snapshot === 'object' ? result.payment_snapshot : {}) as Record<string, unknown>,
   }
 }
 

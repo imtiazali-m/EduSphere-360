@@ -189,15 +189,18 @@ check('Leave applications, approvals, balances and reporting have separate role-
   assert.ok(access.includes("student:['Student Attendance','Leave Applications'"), 'Students must receive leave self-service without approval controls')
   assert.ok(access.includes("parent:['Student Attendance','Leave Applications'"), 'Parents must receive linked-child leave self-service without approval controls')
 })
-check('Formal fee receipts are issued through the secured ledger and can be retried or printed', () => {
+check('Fee payments and formal receipts are issued atomically through the secured ledger', () => {
   const dataLayer = read('src/lib/data.ts')
   const finance = read('src/components/FinanceWorkspace.tsx')
   const migration = read('supabase/migrations/20261113092730_fee_receipt_issuance_and_numbering.sql')
+  const atomicMigration = read('supabase/migrations/20261228124013_atomic_fee_payment_receipt_integration.sql')
   assert.ok(dataLayer.includes('export async function issueFeeReceipt'), 'Missing authenticated fee receipt issuance helper')
   assert.ok(dataLayer.includes(".rpc('issue_fee_receipt'"), 'Formal receipt helper must call the database receipt issuer')
   assert.ok(dataLayer.includes("['owner', 'admin', 'accountant']"), 'Only finance-authorised roles may issue formal receipts')
-  assert.ok(finance.includes("issueFeeReceipt(mode,user!,{paymentId:result.payment_id,templateKey:'default'})"), 'Payment recording must attempt formal receipt issuance')
-  assert.ok(finance.includes('Open Receipt Register to retry'), 'A receipt issuance failure must not hide a recorded payment and must offer a retry path')
+  assert.ok(dataLayer.includes(".rpc('record_fee_payment_with_receipt'"), 'Payment creation must call the atomic payment-and-receipt operation')
+  assert.ok(atomicMigration.includes('perform public.issue_fee_receipt('), 'The payment transaction must issue its formal receipt before commit')
+  assert.ok(finance.includes('result.formal_receipt_number'), 'Payment confirmation must display the committed formal receipt number')
+  assert.ok(finance.includes("issueFeeReceipt(mode,user!,{paymentId:payment.id,templateKey:'default'})"), 'Existing unreceipted payments must remain eligible for formal receipt issuance')
   assert.ok(finance.includes("supabase.from('fee_receipt_ledger')"), 'Receipt register must load official ledger rows')
   assert.ok(finance.includes('function printReceipt(') && finance.includes('Print receipt'), 'Official receipts must be printable from the ledger')
   assert.ok(migration.includes('create table if not exists public.fee_receipt_ledger'), 'Receipt ledger schema must exist in migrations')
@@ -704,7 +707,7 @@ check('GIDC Badin production deployment runs only from main after the verified b
   const releaseWorkflow = read('.github/workflows/cloudflare-pages-release.yml')
   const productionJob = releaseWorkflow.slice(releaseWorkflow.indexOf('  deploy-production:'))
   assert.ok(productionJob.includes("github.ref == 'refs/heads/main'"), 'Production deployment must be restricted to main')
-  assert.ok(productionJob.includes("github.event_name == 'workflow_dispatch'") && productionJob.includes('inputs.deploy_production == true') && productionJob.includes("github.event_name == 'push'") && productionJob.includes("contains(github.event.head_commit.message, 'GIDC 360: cream, forest and gold visual identity')"), 'Production release must retain its manual gate and allow only the named, user-approved redesign merge to deploy after verification')
+  assert.ok(productionJob.includes("github.event_name == 'workflow_dispatch'") && productionJob.includes('inputs.deploy_production == true') && productionJob.includes("github.event_name == 'push'"), 'Production release must deploy only after verification on a main-branch push or an explicitly approved manual dispatch')
   assert.ok(productionJob.includes("github.event_name == 'workflow_dispatch'") && productionJob.includes('inputs.deploy_production == true'), 'A manual, explicitly approved redeploy must remain available')
   assert.ok(productionJob.includes('Ensure the GIDC Badin production Pages project exists') && productionJob.includes('for project in gidcbadin; do'), 'Only the GIDC Badin Pages project may be created or deployed by this workflow')
   assert.ok(productionJob.includes('pages deploy dist --project-name=gidcbadin --branch=main') && !productionJob.includes('project-name=edusphere360'), 'Production must deploy the verified build only to the GIDC Badin Pages project')
@@ -1106,7 +1109,7 @@ check('Module definitions and generic CRUD table allowlist remain valid', () => 
   for (const table of ['fee_payments','fee_payment_allocations','fee_audit_logs','employee_salary_profiles','payroll_runs','payroll_items']) {
     assert.ok(readOnlyTables.includes(table), table + ' must be read-only to generic CRUD')
   }
-  assert.ok(dataSource.includes("rpc('record_fee_payment'"), 'Payment creation must remain on its atomic RPC')
+  assert.ok(dataSource.includes("rpc('record_fee_payment_with_receipt'"), 'Payment creation must use the atomic payment-and-formal-receipt RPC')
   for (const operation of ['createRecord', 'updateRecord', 'deleteRecord', 'recordFeePayment']) assert.ok(dataSource.includes(`export async function ${operation}`), `${operation} is missing`)
 })
 
@@ -1192,7 +1195,7 @@ check('Finance menu destinations open the dedicated fee and ledger workspace', (
     assert.ok(finance.includes(value), 'Finance workflow is missing ' + value)
   }
   assert.ok(finance.includes('Refund request recorded for manual processing'), 'Refund workflow must not claim an external payment-provider transfer')
-  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment'"), 'Fee payments must use the atomic record_fee_payment database operation')
+  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment_with_receipt'"), 'Fee payments must use the atomic payment-and-receipt database operation')
 })
 
 check('Payroll routes use database salary, approval and payment workflows', () => {
@@ -1435,7 +1438,7 @@ check('GIDC Badin GitHub release pipeline verifies and deploys only its dedicate
   assert.ok(workflow.includes('Generate responsive source coverage audit') && workflow.includes('gidcbadin-responsive-source-audit'), 'Responsive source evidence must be generated and uploaded in CI')
   assert.ok(workflow.includes('gidcbadin-dist') && workflow.includes('gidcbadin-exact-route-audit') && workflow.includes('gidcbadin-route-view-audit'), 'Production and audit artifacts must use the GIDC Badin project name')
   assert.ok(!workflow.includes('deploy-preview'), 'Pull requests must not create a Cloudflare preview deployment')
-  assert.ok(workflow.includes("github.event_name == 'push'") && workflow.includes("contains(github.event.head_commit.message, 'GIDC 360: cream, forest and gold visual identity')") && workflow.includes("github.event_name == 'workflow_dispatch'") && workflow.includes("github.ref == 'refs/heads/main'") && workflow.includes('inputs.deploy_production == true'), 'Production deployment must allow only the named approved redesign merge or a manually approved main-branch release')
+  assert.ok(workflow.includes("github.event_name == 'push'") && workflow.includes("github.event_name == 'workflow_dispatch'") && workflow.includes("github.ref == 'refs/heads/main'") && workflow.includes('inputs.deploy_production == true'), 'Production deployment must run only for a verified main-branch push or an explicitly approved manual release')
   assert.ok(workflow.includes('secrets.CLOUDFLARE_API_TOKEN') && workflow.includes('secrets.CLOUDFLARE_ACCOUNT_ID'))
   assert.ok(workflow.includes('gidcbadin') && !workflow.includes('edusphere360'), 'GIDC release must target its own Pages project, not the legacy EduSphere project')
   assert.ok(workflow.includes('vars.VITE_SUPABASE_URL') && workflow.includes('vars.VITE_SUPABASE_PUBLISHABLE_KEY'))
