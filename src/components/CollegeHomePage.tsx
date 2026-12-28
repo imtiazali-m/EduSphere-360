@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ExternalLink,
-  Facebook, FileText, GraduationCap, Landmark, Mail, MapPin, Menu,
+  ArrowRight, ArrowUpRight, BookOpen, CalendarDays, ChevronDown, ExternalLink,
+  Facebook, FileText, GraduationCap, Landmark, Mail, MapPin, Menu, Search,
   Newspaper, Phone, School, ShieldCheck, Users, X, Microscope, Image as ImageIcon,
   Building2, Award, BookMarked, Compass,
 } from 'lucide-react'
@@ -100,6 +100,7 @@ const pages = [
   { id: 'gallery', label: 'Gallery', icon: ImageIcon },
   { id: 'emagazine', label: 'E-magazine', icon: BookMarked },
   { id: 'contact', label: 'Contact', icon: MapPin },
+  { id: 'student-registration', label: 'Student registration', icon: GraduationCap },
 ]
 
 function textValue(value: unknown, fallback = '') {
@@ -118,7 +119,6 @@ function PhotoCard({ item }: { item: WebsitePhoto }) {
         <img src={item.imageUrl} alt={item.alt || item.title} loading="lazy" />
       </div>
       <div className="gidc-photo-card-copy">
-        <span>{item.category.replaceAll('-', ' ')}</span>
         <h3>{item.title}</h3>
         {item.sourceUrl && <a href={item.sourceUrl} target="_blank" rel="noreferrer">Original source <ExternalLink size={14}/></a>}
       </div>
@@ -266,9 +266,11 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
             </span>
           </a>
           <PublicNavigation activePage={page}/>
+          <PublicSearch onNavigate={goToPage}/>
           <div className="gidc-public-header-actions">
+            <button type="button" className="gidc-public-register" onClick={() => goToPage('student-registration')}>Student registration</button>
             <button type="button" className="gidc-public-login" onClick={() => navigate('login')}>
-              <ShieldCheck size={16}/> Log in
+              <ShieldCheck size={16}/> Portal access
             </button>
           </div>
         </div>
@@ -337,7 +339,6 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
                       <span><small>PRINCIPAL</small><b>{principal.full_name}</b><em>{principal.public_designation || 'Principal'}</em></span>
                     </div>
                   )}
-                  <div className="gidc-public-hero-location"><MapPin size={17}/><span>Badin, Sindh, Pakistan</span></div>
                 </div>
               </div>
             </section>
@@ -529,6 +530,8 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           </PageFrame>
         )}
 
+        {page === 'student-registration' && <StudentRegistrationPage />}
+
         {page === 'contact' && (
           <PageFrame eyebrow="CONTACT THE COLLEGE" title="Contact & location" lead="Official contact details and campus location." icon={MapPin}>
             <div className="gidc-public-contact-grid">
@@ -540,21 +543,197 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
           </PageFrame>
         )}
       </main>
-      {footer}
+      {page === 'home' && footer}
       {loading && <div className="gidc-public-loading" aria-live="polite"><span/>Loading college information…</div>}
     </div>
   )
 }
 
+const publicNavGroups = [
+  { id:'college', label:'The college', links:[{id:'about',label:'About the college'},{id:'principal',label:'Principal’s office'},{id:'faculty',label:'Faculty directory'},{id:'departments',label:'Departments'}] },
+  { id:'academics', label:'Academics', links:[{id:'academics',label:'Academic information'},{id:'student-registration',label:'Admissions guidance'},{id:'content',label:'Academic notices'}] },
+  { id:'campus', label:'Campus life', links:[{id:'campus',label:'Campus and facilities'},{id:'student-life',label:'Student life'},{id:'events',label:'Events and activities'},{id:'gallery',label:'Photo gallery'}] },
+  { id:'information', label:'Information', links:[{id:'content',label:'News and announcements'},{id:'emagazine',label:'E-magazine and publications'},{id:'student-registration',label:'Admissions'},{id:'contact',label:'Contact and feedback'}] },
+]
+
 function PublicNavigation({ activePage }: { activePage: string }) {
-  const [open, setOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<string | null>(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const activeGroup = publicNavGroups.find(group => group.links.some(link => link.id === activePage))?.id
   return (
     <>
-      <button type="button" className="gidc-public-menu-toggle" onClick={() => setOpen(value => !value)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>{open ? <X size={22}/> : <Menu size={22}/>}</button>
-      <nav className={open ? 'gidc-public-nav is-open' : 'gidc-public-nav'} aria-label="Public website pages">
-        {pages.map(item => <a key={item.id} className={activePage === item.id ? 'is-active' : ''} href={'#/public/' + item.id} onClick={event => { event.preventDefault(); setOpen(false); goToPage(item.id) }}>{item.label}</a>)}
+      <button type="button" className="gidc-public-menu-toggle" onClick={() => setMobileOpen(value => !value)} aria-label={mobileOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={mobileOpen}>
+        {mobileOpen ? <X size={21}/> : <Menu size={21}/>}
+      </button>
+      {openGroup && <button type="button" className="gidc-public-nav-scrim" aria-label="Close navigation menu" onClick={() => setOpenGroup(null)}/>}
+      <nav className={mobileOpen ? 'gidc-public-nav is-open' : 'gidc-public-nav'} aria-label="Main navigation">
+        {publicNavGroups.map(group => (
+          <div className={'gidc-public-nav-group' + (openGroup === group.id ? ' is-open' : '') + (activeGroup === group.id ? ' has-current-page' : '')} key={group.id}>
+            <button type="button" className="gidc-public-nav-trigger" aria-expanded={openGroup === group.id} onClick={() => setOpenGroup(value => value === group.id ? null : group.id)}>
+              {group.label}<ChevronDown size={15}/>
+            </button>
+            {openGroup === group.id && <div className="gidc-public-nav-dropdown">
+              {group.links.map(link => (
+                <a key={link.id + link.label} href={'#/public/' + link.id} className={activePage === link.id ? 'is-current' : ''} onClick={event => { event.preventDefault(); setOpenGroup(null); setMobileOpen(false); goToPage(link.id) }}>
+                  <span>{link.label}</span><ArrowUpRight size={14}/>
+                </a>
+              ))}
+            </div>}
+          </div>
+        ))}
       </nav>
     </>
+  )
+}
+
+function PublicSearch({ onNavigate }: { onNavigate: (id: string) => void }) {
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
+  const searchItems = useMemo(() => {
+    const extras = [
+      {id:'student-registration',label:'Apply for admission',detail:'Student application and documents'},
+      {id:'content',label:'Admission notices',detail:'Official admissions announcements'},
+      {id:'campus',label:'College location',detail:'Campus and contact information'},
+      {id:'emagazine',label:'College publications',detail:'E-magazine and downloads'},
+    ]
+    const all = [...pages.map(item => ({id:item.id,label:item.label,detail:'College information'})), ...extras]
+    const unique = all.filter((item,index) => all.findIndex(other => other.id === item.id && other.label === item.label) === index)
+    const normalized = query.trim().toLowerCase()
+    return (normalized ? unique.filter(item => (item.label + ' ' + item.detail).toLowerCase().includes(normalized)) : unique.slice(0,5)).slice(0,7)
+  }, [query])
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if(searchItems[0]){onNavigate(searchItems[0].id);setOpen(false);setQuery('')}
+  }
+  return (
+    <div className="gidc-public-search-wrap">
+      <form className={'gidc-public-search' + (open ? ' is-focused' : '')} role="search" onSubmit={submit}>
+        <Search size={17}/>
+        <input aria-label="Search college website" placeholder="Search college information" value={query} onFocus={() => setOpen(true)} onChange={event => {setQuery(event.target.value);setOpen(true)}} onKeyDown={event => {if(event.key === 'Escape'){setOpen(false);setQuery('')}}}/>
+        {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}><X size={15}/></button>}
+        {!query && <kbd>/</kbd>}
+      </form>
+      {open && <div className="gidc-public-search-results" role="listbox" aria-label="Search results">
+        <div className="gidc-public-search-results-head"><span>{query.trim() ? 'Matching pages' : 'Popular destinations'}</span><button type="button" onClick={() => setOpen(false)} aria-label="Close search"><X size={15}/></button></div>
+        {searchItems.length ? searchItems.map(item => <button type="button" role="option" key={item.id + item.label} onClick={() => {onNavigate(item.id);setQuery('');setOpen(false)}}><span><strong>{item.label}</strong><small>{item.detail}</small></span><ArrowUpRight size={15}/></button>) : <p>No matching college pages found.</p>}
+      </div>}
+    </div>
+  )
+}
+
+
+function StudentRegistrationPage() {
+  const [reference, setReference] = useState('')
+  const [referenceChecked, setReferenceChecked] = useState(false)
+  const [referenceInfo, setReferenceInfo] = useState<{classAppliedFor:string;academicSession:string|null;requiresEmailMatch:boolean;requiresPhoneMatch:boolean}|null>(null)
+  const [referenceBusy, setReferenceBusy] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState<{number:string;message:string}|null>(null)
+
+  async function checkReference(event:FormEvent) {
+    event.preventDefault()
+    setError('')
+    setReferenceChecked(false)
+    setReferenceInfo(null)
+    if(!supabase){setError('The online application service is not available. Please contact the college.');return}
+    setReferenceBusy(true)
+    try{
+      const {data,error:invokeError}=await supabase.functions.invoke('admission-application',{body:{action:'validate_code',code:reference.trim().toUpperCase()}})
+      if(invokeError)throw invokeError
+      if(data?.error||!data?.valid)throw new Error(String(data?.error||'The reference could not be verified.'))
+      setReferenceInfo({
+        classAppliedFor:String(data.classAppliedFor??''),
+        academicSession:data.academicSession?String(data.academicSession):null,
+        requiresEmailMatch:Boolean(data.requiresEmailMatch),
+        requiresPhoneMatch:Boolean(data.requiresPhoneMatch),
+      })
+      setReferenceChecked(true)
+    }catch(err){
+      setError(err instanceof Error?err.message:'The reference could not be verified. Contact the college.')
+    }finally{setReferenceBusy(false)}
+  }
+
+  async function submitApplication(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    if(!supabase||!referenceChecked){setError('Verify the college-issued application reference before continuing.');return}
+    setBusy(true)
+    try{
+      const form = new FormData(event.currentTarget)
+      form.set('applicationReference',reference.trim().toUpperCase())
+      form.set('website','')
+      const {data,error:invokeError}=await supabase.functions.invoke('admission-application',{body:form})
+      if(invokeError){
+        const context=(invokeError as {context?:Response}).context
+        if(context instanceof Response){
+          const payload=await context.clone().json().catch(()=>null)
+          throw new Error(String(payload?.error||'The application could not be submitted. Please check your information.'))
+        }
+        throw invokeError
+      }
+      if(data?.error)throw new Error(String(data.error))
+      setSuccess({number:String(data?.enquiryNumber??'Submitted'),message:String(data?.message??'Your application has been received by the college.')})
+    }catch(err){
+      setError(err instanceof Error?err.message:'The application could not be submitted. Please try again.')
+    }finally{setBusy(false)}
+  }
+
+  return (
+    <section className="gidc-public-page gidc-registration-page">
+      <div className="gidc-public-page-hero"><div className="gidc-public-shell gidc-public-page-hero-inner"><div><span>ADMISSIONS OFFICE</span><h1>Student registration</h1><p>Submit your application and supporting documents for college review.</p></div><div className="gidc-public-page-icon"><GraduationCap size={40}/></div></div></div>
+      <div className="gidc-public-shell gidc-public-page-content">
+        {success ? <section className="gidc-registration-success" role="status">
+          <span><ShieldCheck size={30}/></span><h2>Application received</h2><p>{success.message}</p><div className="gidc-registration-reference"><small>YOUR ENQUIRY NUMBER</small><strong>{success.number}</strong></div><p>The admissions team will review your details. This is not yet an approved admission or a portal account.</p><button type="button" className="gidc-registration-primary" onClick={()=>{setSuccess(null);setReference('');setReferenceChecked(false);setReferenceInfo(null)}}>Start another application</button>
+        </section> : <>
+          <div className="gidc-registration-intro"><div><span>BEFORE YOU BEGIN</span><h2>Have your college reference ready.</h2><p>Application references are issued by the College Admissions Office. Each reference can be used once and may be restricted to the email address or phone number supplied to the college.</p></div><div className="gidc-registration-step"><strong>01</strong><span>Verify reference</span><strong>02</strong><span>Complete form</span><strong>03</strong><span>College review</span></div></div>
+          {!referenceChecked ? <form className="gidc-registration-reference-form" onSubmit={checkReference}>
+            <label><span>College application reference</span><input autoComplete="off" required maxLength={48} value={reference} onChange={event=>setReference(event.target.value.toUpperCase())} placeholder="GIDC-2026-ABCDE-FGJKL"/></label>
+            <button type="submit" className="gidc-registration-primary" disabled={referenceBusy}>{referenceBusy?'Checking reference…':'Verify reference'}</button>
+          </form> : <div className="gidc-registration-verified" role="status"><ShieldCheck size={19}/><span><strong>Reference verified</strong><small>{referenceInfo?.classAppliedFor}{referenceInfo?.academicSession?' · '+referenceInfo.academicSession:''}</small></span><button type="button" onClick={()=>{setReferenceChecked(false);setReferenceInfo(null)}}>Change reference</button></div>}
+          {error&&<div className="gidc-registration-error" role="alert">{error}</div>}
+          {referenceChecked&&referenceInfo&&<form className="gidc-registration-form" onSubmit={submitApplication}>
+            <div className="gidc-registration-section"><span>STUDENT INFORMATION</span><h2>Applicant details</h2><div className="gidc-registration-grid">
+              <label><span>Student full name *</span><input name="studentName" required maxLength={160} autoComplete="name"/></label>
+              <label><span>Date of birth *</span><input name="dateOfBirth" type="date" required/></label>
+              <label><span>Gender</span><select name="gender" defaultValue=""><option value="">Select</option><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label>
+              <label><span>B-Form / identity number</span><input name="bFormNumber" maxLength={40}/></label>
+              <label><span>Student mobile number *</span><input name="studentPhone" type="tel" required maxLength={40} autoComplete="tel"/></label>
+              <label><span>Student email address *</span><input name="studentEmail" type="email" required maxLength={160} autoComplete="email"/></label>
+              <label className="wide"><span>Residential address *</span><input name="address" required maxLength={500} autoComplete="street-address"/></label>
+              <label><span>City / town</span><input name="city" maxLength={80} defaultValue="Badin"/></label>
+            </div></div>
+            <div className="gidc-registration-section"><span>PARENT OR GUARDIAN</span><h2>Family contact</h2><div className="gidc-registration-grid">
+              <label><span>Father’s full name *</span><input name="fatherName" required maxLength={160}/></label>
+              <label><span>Parent / guardian name</span><input name="guardianName" maxLength={160}/></label>
+              <label><span>Relationship to student</span><select name="guardianRelationship" defaultValue="father"><option value="father">Father</option><option value="mother">Mother</option><option value="guardian">Guardian</option><option value="other">Other</option></select></label>
+              <label><span>Guardian mobile number *</span><input name="guardianPhone" type="tel" required maxLength={40}/></label>
+              <label><span>Guardian email</span><input name="guardianEmail" type="email" maxLength={160}/></label>
+              <label><span>Guardian occupation</span><input name="guardianOccupation" maxLength={100}/></label>
+              <label><span>Emergency contact</span><input name="emergencyContact" type="tel" maxLength={40}/></label>
+            </div></div>
+            <div className="gidc-registration-section"><span>PREVIOUS EDUCATION</span><h2>Academic record</h2><div className="gidc-registration-grid">
+              <label><span>Previous school / college</span><input name="previousInstitution" maxLength={180}/></label>
+              <label><span>Last examination</span><input name="previousExam" maxLength={120}/></label>
+              <label><span>Board / university</span><input name="previousBoard" maxLength={120}/></label>
+              <label><span>Previous roll number</span><input name="previousRollNumber" maxLength={60}/></label>
+              <label><span>Passing year</span><input name="passingYear" type="number" min="1980" max={new Date().getFullYear()} /></label>
+              <label><span>Total marks</span><input name="totalMarks" type="number" min="0" max="100000" /></label>
+              <label><span>Obtained marks</span><input name="obtainedMarks" type="number" min="0" max="100000" /></label>
+            </div></div>
+            <div className="gidc-registration-section"><span>SUPPORTING DOCUMENTS</span><h2>Upload available documents</h2><p>PDF, JPG or PNG. Maximum 5 MB each and 12 MB combined.</p><div className="gidc-registration-grid">
+              <label><span>Student photograph</span><input name="studentPhoto" type="file" accept=".jpg,.jpeg,.png,.pdf"/></label>
+              <label><span>B-Form / identity copy</span><input name="bFormCopy" type="file" accept=".pdf,.jpg,.jpeg,.png"/></label>
+              <label><span>Previous marksheet</span><input name="marksheetCopy" type="file" accept=".pdf,.jpg,.jpeg,.png"/></label>
+              <label><span>Character certificate</span><input name="characterCertificate" type="file" accept=".pdf,.jpg,.jpeg,.png"/></label>
+            </div></div>
+            <label className="gidc-registration-declaration"><input name="declaration" value="accepted" type="checkbox" required/><span>I confirm that the information provided is accurate and the college may contact me or my guardian about this application.</span></label>
+            {error&&<div className="gidc-registration-error" role="alert">{error}</div>}
+            <div className="gidc-registration-submit-row"><span>Submission creates an enquiry for review. It does not automatically create a student account.</span><button type="submit" className="gidc-registration-primary" disabled={busy}>{busy?'Submitting application…':'Submit application'}</button></div>
+          </form>}
+        </>}
+      </div>
+    </section>
   )
 }
 
