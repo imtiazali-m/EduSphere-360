@@ -262,11 +262,11 @@ begin
   from public.fee_payments
   where id=v_payment.payment_id;
 
-  select receipt_number
+  select r.receipt_number
     into v_formal_receipt_number
-  from public.fee_receipt_ledger
-  where institution_id=v_institution_id
-    and payment_id=v_payment.payment_id;
+  from public.fee_receipt_ledger r
+  where r.institution_id=v_institution_id
+    and r.payment_id=v_payment.payment_id;
 
   if v_formal_receipt_number is null then
     raise exception 'The payment was not accompanied by a formal receipt. The transaction has been cancelled.';
