@@ -193,7 +193,7 @@ check('Fee payments and formal receipts are issued atomically through the secure
   const dataLayer = read('src/lib/data.ts')
   const finance = read('src/components/FinanceWorkspace.tsx')
   const migration = read('supabase/migrations/20261113092730_fee_receipt_issuance_and_numbering.sql')
-  const atomicMigration = read('supabase/migrations/20261228123000_atomic_fee_payment_receipt_integration.sql')
+  const atomicMigration = read('supabase/migrations/20261228124013_atomic_fee_payment_receipt_integration.sql')
   assert.ok(dataLayer.includes('export async function issueFeeReceipt'), 'Missing authenticated fee receipt issuance helper')
   assert.ok(dataLayer.includes(".rpc('issue_fee_receipt'"), 'Formal receipt helper must call the database receipt issuer')
   assert.ok(dataLayer.includes("['owner', 'admin', 'accountant']"), 'Only finance-authorised roles may issue formal receipts')
