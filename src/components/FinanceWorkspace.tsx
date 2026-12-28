@@ -552,8 +552,8 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
        overview:[{key:'invoice_no',label:'Invoice number'},{key:'student_name',label:'Student'},{key:'fee_title',label:'Fee description'},{key:'amount',label:'Invoice amount'},{key:'paid_amount',label:'Paid amount'},{key:'balance',label:'Outstanding balance'},{key:'due_date',label:'Due date'},{key:'status',label:'Status'}],
        invoices:[{key:'invoice_no',label:'Invoice number'},{key:'student_name',label:'Student'},{key:'fee_title',label:'Fee description'},{key:'amount',label:'Invoice amount'},{key:'paid_amount',label:'Paid amount'},{key:'balance',label:'Outstanding balance'},{key:'due_date',label:'Due date'},{key:'status',label:'Status'}],
        receivables:[{key:'invoice_no',label:'Invoice number'},{key:'student_name',label:'Student'},{key:'amount',label:'Invoice amount'},{key:'paid_amount',label:'Paid amount'},{key:'balance',label:'Outstanding balance'},{key:'due_date',label:'Due date'},{key:'status',label:'Status'}],
-       payments:[{key:'receipt_no',label:'Receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
-       receipts:[{key:'receipt_no',label:'Receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
+       payments:[{key:'receipt_no',label:'Payment record reference'},{key:'formal_receipt_number',label:'Formal receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
+       receipts:[{key:'receipt_no',label:'Payment record reference'},{key:'formal_receipt_number',label:'Formal receipt number'},{key:'payment_date',label:'Payment date'},{key:'student_name',label:'Student'},{key:'invoice_no',label:'Invoice number'},{key:'payment_method',label:'Method'},{key:'payment_reference',label:'Payment reference'},{key:'amount',label:'Amount'},{key:'status',label:'Status'}],
        structures:[{key:'name',label:'Fee structure'},{key:'class_name',label:'Class'},{key:'frequency',label:'Frequency'},{key:'status',label:'Status'},{key:'effective_date',label:'Effective date'},{key:'expiry_date',label:'Expiry date'}],
        discounts:[{key:'name',label:'Discount scheme'},{key:'fee_category',label:'Fee category'},{key:'discount_type',label:'Discount type'},{key:'discount_value',label:'Discount value'},{key:'start_date',label:'Start date'},{key:'end_date',label:'End date'}],
        refunds:[{key:'refund_date',label:'Refund date'},{key:'invoice_no',label:'Invoice number'},{key:'receipt_no',label:'Receipt number'},{key:'reason',label:'Reason'},{key:'amount',label:'Refund amount'},{key:'status',label:'Status'}],
@@ -564,7 +564,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
      let rows:Record<string,unknown>[]=[]
      if(section==='invoices'||section==='overview')rows=visibleInvoices.map(row=>({...row,balance:outstandingInvoiceBalance(row)}))
      else if(section==='receivables')rows=visibleInvoices.filter(row=>outstandingInvoiceBalance(row)>0).map(row=>({...row,balance:outstandingInvoiceBalance(row)}))
-     else if(section==='payments'||section==='receipts')rows=visiblePayments.map(row=>({...row,student_name:invoices.find(invoice=>invoice.id===row.invoice_id)?.student_name??'',invoice_no:invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_no??''}))
+     else if(section==='payments'||section==='receipts')rows=visiblePayments.map(row=>({...row,formal_receipt_number:receiptLedgerRows.find(receipt=>receipt.payment_id===row.id)?.receipt_number??'',student_name:invoices.find(invoice=>invoice.id===row.invoice_id)?.student_name??'',invoice_no:invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_no??''}))
      else if(section==='structures')rows=structures
      else if(section==='discounts')rows=discounts
      else if(section==='refunds')rows=refunds.map(row=>({...row,invoice_no:invoices.find(invoice=>invoice.id===row.invoice_id)?.invoice_no??'',receipt_no:payments.find(payment=>payment.id===row.payment_id)?.receipt_no??''}))
@@ -665,8 +665,8 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     const pageRows=ordered.slice((currentPage-1)*financePageSize,currentPage*financePageSize)
     return <>
       <div className="table-scroll"><table><thead><tr>
-        {financeSortHeader(section==='receipts'?'Payment reference':'Receipt','receipt_no',paymentSortKey,paymentSortDirection,()=>sortPayments('receipt_no'))}
-        {section==='receipts'&&<th>Formal receipt</th>}
+        {financeSortHeader('Payment record','receipt_no',paymentSortKey,paymentSortDirection,()=>sortPayments('receipt_no'))}
+        <th>Formal receipt</th>
         {financeSortHeader('Invoice','invoice',paymentSortKey,paymentSortDirection,()=>sortPayments('invoice'))}
         {financeSortHeader('Payment date','payment_date',paymentSortKey,paymentSortDirection,()=>sortPayments('payment_date'))}
         {financeSortHeader('Method','payment_method',paymentSortKey,paymentSortDirection,()=>sortPayments('payment_method'))}
@@ -679,7 +679,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
         const ledger=receiptLedgerRows.find(receipt=>receipt.payment_id===row.id)
         return <tr key={row.id}>
           <td><b>{String(row.receipt_no??row.receipt_number??'—')}</b></td>
-          {section==='receipts'&&<td><b>{String(ledger?.receipt_number??'Not issued')}</b></td>}
+          <td><b>{String(ledger?.receipt_number??'Not issued')}</b></td>
           <td>{String(invoice?.invoice_no??'Invoice')}<small>{String(invoice?.student_name??'')}</small></td>
           <td>{dateLabel(row.payment_date)}</td>
           <td>{label(row.payment_method)}</td>
