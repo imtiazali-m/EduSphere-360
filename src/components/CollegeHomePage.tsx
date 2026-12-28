@@ -551,7 +551,7 @@ export function CollegeHomePage({ navigate, initialSection }: Props) {
 
 const publicNavGroups = [
   { id:'college', label:'The college', links:[{id:'about',label:'About the college'},{id:'principal',label:'Principal’s office'},{id:'faculty',label:'Faculty directory'},{id:'departments',label:'Departments'}] },
-  { id:'academics', label:'Academics', links:[{id:'academics',label:'Academic information'},{id:'student-registration',label:'Admissions guidance'},{id:'content',label:'Academic notices'}] },
+  { id:'academics', label:'Academics', links:[{id:'academics',label:'Academic information'},{id:'student-registration',label:'Admissions guidance'}] },
   { id:'campus', label:'Campus life', links:[{id:'campus',label:'Campus and facilities'},{id:'student-life',label:'Student life'},{id:'events',label:'Events and activities'},{id:'gallery',label:'Photo gallery'}] },
   { id:'information', label:'Information', links:[{id:'content',label:'News and announcements'},{id:'emagazine',label:'E-magazine and publications'},{id:'contact',label:'Contact and feedback'}] },
 ]
