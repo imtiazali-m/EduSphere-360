@@ -10,9 +10,30 @@ const titles:Record<string,string>={'receipt-templates':'Receipt Templates','rec
 const money=(v:unknown)=>'PKR '+Number(v??0).toLocaleString(undefined,{maximumFractionDigits:2})
 const val=(row:Record<string,unknown>,keys:string[],fallback='—')=>{for(const k of keys){const v=row[k];if(v!==undefined&&v!==null&&String(v)!=='')return String(v)}return fallback}
 const when=(v:unknown)=>v?new Date(String(v)).toLocaleString():'—'
-function printable(row:ReceiptRow,template?:Row){
+function printable(row:ReceiptRow,template?:Row,institutionFallback='Government Islamia Degree College Badin'){
  const snapshot=row.payment_snapshot??{}
- return {receipt:row.receipt_number,student:val(snapshot,['student_name','student_full_name','payer_name']),studentId:val(snapshot,['admission_no','student_admission_no']),paymentDate:val(snapshot,['payment_date','paid_at','created_at']),invoice:val(snapshot,['invoice_number','invoice_no']),amount:val(snapshot,['amount','paid_amount','payment_amount'],'0'),method:val(snapshot,['payment_method','method']),reference:val(snapshot,['transaction_reference','reference_number','transaction_id']),templateTitle:String(template?.payload?.heading??template?.title??'Official fee receipt'),templateFooter:String(template?.payload?.footer??'Thank you for your payment.'),showSignature:template?.payload?.show_signature!==false}
+ return {
+  receipt:row.receipt_number,
+  institution:val(snapshot,['institution_name'],institutionFallback),
+  institutionAddress:val(snapshot,['institution_address'],''),
+  institutionPhone:val(snapshot,['institution_phone'],''),
+  institutionEmail:val(snapshot,['institution_email'],''),
+  institutionWebsite:val(snapshot,['institution_website'],''),
+  student:val(snapshot,['student_name','student_full_name','payer_name']),
+  father:val(snapshot,['father_name','guardian_name'],''),
+  studentId:val(snapshot,['admission_no','student_admission_no']),
+  className:val(snapshot,['class_name'],''),
+  session:val(snapshot,['academic_session'],''),
+  paymentDate:val(snapshot,['payment_date','paid_at','created_at']),
+  invoice:val(snapshot,['invoice_number','invoice_no']),
+  feeTitle:val(snapshot,['fee_title','fee_category'],'Fee payment'),
+  amount:val(snapshot,['amount','paid_amount','payment_amount'],'0'),
+  method:val(snapshot,['payment_method','method']),
+  reference:val(snapshot,['transaction_reference','payment_reference','reference_number','transaction_id']),
+  templateTitle:String(template?.payload?.heading??template?.title??'Official fee receipt'),
+  templateFooter:String(template?.payload?.footer??'Thank you for your payment.'),
+  showSignature:template?.payload?.show_signature!==false
+ }
 }
 export function ReceiptWorkspace({workspaceKey,onToast}:{workspaceKey:string;onToast:(message:string,error?:boolean)=>void}){
  const {user}=useAuth()
@@ -100,16 +121,25 @@ export function ReceiptWorkspace({workspaceKey,onToast}:{workspaceKey:string;onT
  }
  function toggle(id:string,checked:boolean){setSelected(current=>checked?[...current,id]:current.filter(x=>x!==id))}
  function printReceipt(row:ReceiptRow){
-  const info=printable(row,templates.find(t=>t.record_type==='receipt-template'&&(t.id===row.template_key||t.title===row.template_key)))
+  const info=printable(row,templates.find(t=>t.record_type==='receipt-template'&&(t.id===row.template_key||t.title===row.template_key)),user?.institutionName??'Government Islamia Degree College Badin')
   const container=document.getElementById('ed360-print-receipt')
   if(!container)return
   container.innerHTML=''
   const card=document.createElement('article')
   card.className='ed360-print-receipt-card'
   const add=(tag:string,text:string)=>{const el=document.createElement(tag);el.textContent=text;card.appendChild(el)}
-  add('h1',info.templateTitle);add('h2',info.receipt)
-  add('p','Student: '+info.student);add('p','Admission ID: '+info.studentId)
-  add('p','Invoice: '+info.invoice);add('p','Payment date: '+info.paymentDate)
+  add('h1',info.institution)
+  if(info.institutionAddress)add('p',info.institutionAddress)
+  const institutionContact=[info.institutionPhone,info.institutionEmail,info.institutionWebsite].filter(Boolean).join(' · ')
+  if(institutionContact)add('p',institutionContact)
+  add('h2',info.templateTitle);add('h2',info.receipt)
+  add('p','Student: '+info.student)
+  if(info.father)add('p','Father / guardian: '+info.father)
+  add('p','Admission ID: '+info.studentId)
+  if(info.className)add('p','Class / programme: '+info.className)
+  if(info.session)add('p','Academic session: '+info.session)
+  add('p','Invoice: '+info.invoice);add('p','Fee description: '+info.feeTitle)
+  add('p','Payment date: '+info.paymentDate)
   add('p','Payment method: '+info.method);add('p','Reference: '+info.reference)
   add('h2','Amount received: '+money(info.amount));add('p',info.templateFooter)
   if(info.showSignature){add('p','');add('p','____________________________');add('p','Authorised signatory')}
