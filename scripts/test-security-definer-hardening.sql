@@ -1,7 +1,8 @@
 -- Read-only acceptance checks for SECURITY DEFINER hardening.
 -- Run after the migration. Each query should return the expected result noted above it.
 
--- 1) Must return zero: exposed SECURITY DEFINER functions with an unsafe public/temp path.
+-- 1) Must return zero: SECURITY DEFINER functions with public in search_path but
+-- without pg_catalog first and pg_temp explicitly last.
 select count(*) as unsafe_search_path_count
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace
@@ -11,7 +12,7 @@ where p.prosecdef
     select 1
     from unnest(coalesce(p.proconfig, array[]::text[])) setting
     where setting like 'search_path=%'
-      and setting ~ '(^|[, ])public([, ]|$)'
+      and setting ~ '(^|[=, ])public([, ]|$)'
       and (
         setting !~ '^search_path=pg_catalog'
         or setting !~ 'pg_temp$'
