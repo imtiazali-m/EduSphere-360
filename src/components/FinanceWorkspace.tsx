@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Download, Plus, RefreshCw, X, AlertTriangle } from 'lucide-react'
+import {
+  clearPendingFeePaymentAttempt,
+  readPendingFeePaymentAttempt,
+  sameFeePaymentAttemptPayload,
+  savePendingFeePaymentAttempt,
+} from '../lib/feePaymentAttempts'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { listRecords, createRecord, recordFeePayment, issueFeeReceipt } from '../lib/data'
@@ -76,6 +82,9 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
   const [journalLines,setJournalLines]=useState<FinanceRow[]>([])
   const [invoiceForm,setInvoiceForm]=useState(false)
   const [paymentTarget,setPaymentTarget]=useState<FinanceRow|null>(null)
+  const [paymentAttemptKey,setPaymentAttemptKey]=useState('')
+  const [paymentAttemptLocked,setPaymentAttemptLocked]=useState(false)
+  const [pendingPaymentInvoiceIds,setPendingPaymentInvoiceIds]=useState<Set<string>>(()=>new Set())
   const [structureForm,setStructureForm]=useState(false)
   const [discountForm,setDiscountForm]=useState(false)
   const [refundForm,setRefundForm]=useState(false)
@@ -211,6 +220,17 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     try{
       const invoiceRows=await listRecords(mode,user!,'fee_invoices') as FinanceRow[]
       setInvoices(invoiceRows)
+      const pendingInvoiceIds=new Set<string>()
+      for(const invoice of invoiceRows){
+        try{
+          if(readPendingFeePaymentAttempt(user!.institutionId,invoice.id))pendingInvoiceIds.add(invoice.id)
+        }catch{
+          // Keep the invoice actionable so a damaged retry marker is reported,
+          // not silently bypassed with a fresh payment attempt.
+          pendingInvoiceIds.add(invoice.id)
+        }
+      }
+      setPendingPaymentInvoiceIds(pendingInvoiceIds)
       if(!supabase)throw new Error('The cloud database is not configured.')
       const paymentRows=await listRecords(mode,user!,'fee_payments') as FinanceRow[]
       setPayments(paymentRows)
@@ -343,16 +363,94 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     window.setTimeout(()=>printWindow.print(),200)
   }
 
+  function openPayment(row:FinanceRow){
+    const institutionId=user?.institutionId
+    if(!institutionId){onToast('Your institution session is incomplete. Sign in again before collecting a payment.',true);return}
+    try{
+      let attempt=readPendingFeePaymentAttempt(institutionId,row.id)
+      if(!attempt){
+        attempt={idempotencyKey:crypto.randomUUID(),payload:null}
+        savePendingFeePaymentAttempt(institutionId,row.id,attempt)
+      }
+      setPaymentAttemptKey(attempt.idempotencyKey)
+      setPaymentAttemptLocked(Boolean(attempt.payload))
+      if(attempt.payload){
+        setPaymentAmount(String(attempt.payload.amount))
+        setPaymentMethod(attempt.payload.paymentMethod)
+        setPaymentReference(attempt.payload.paymentReference??'')
+        setPaymentDate(attempt.payload.paymentDate)
+        setPaymentNotes(attempt.payload.notes??'')
+      }else{
+        setPaymentAmount(String(outstandingInvoiceBalance(row)))
+        setPaymentMethod('cash')
+        setPaymentReference('')
+        setPaymentDate(today())
+        setPaymentNotes('')
+      }
+      setPendingPaymentInvoiceIds(current=>new Set(current).add(row.id))
+      setPaymentTarget(row)
+    }catch(err){
+      onToast(userFacingError(err,'A safe payment retry token could not be saved. No payment was submitted.'),true)
+    }
+  }
+
   async function savePayment(event:FormEvent){
     event.preventDefault()
     if(!selectedInvoice||!financeRole)return
+    const institutionId=user!.institutionId
     const amount=Number(paymentAmount)
-    if(!(amount>0)||!Number.isFinite(amount)||Math.round(amount*100)!==amount*100||amount>outstandingInvoiceBalance(selectedInvoice)){
-      onToast('Enter a valid positive payment to two decimal places that does not exceed the outstanding invoice balance.',true);return
+    const payload={
+      invoiceId:selectedInvoice.id,
+      amount,
+      paymentMethod,
+      paymentReference:paymentReference.trim()||null,
+      paymentDate,
+      notes:paymentNotes.trim()||null,
     }
+    let attempt
+    try{
+      attempt=readPendingFeePaymentAttempt(institutionId,selectedInvoice.id)
+    }catch(err){
+      onToast(userFacingError(err,'The saved payment attempt could not be read. No payment was submitted.'),true)
+      return
+    }
+    if(attempt?.payload){
+      if(!sameFeePaymentAttemptPayload(attempt.payload,payload)){
+        setPaymentAttemptKey(attempt.idempotencyKey)
+        setPaymentAttemptLocked(true)
+        setPaymentAmount(String(attempt.payload.amount))
+        setPaymentMethod(attempt.payload.paymentMethod)
+        setPaymentReference(attempt.payload.paymentReference??'')
+        setPaymentDate(attempt.payload.paymentDate)
+        setPaymentNotes(attempt.payload.notes??'')
+        onToast('A previous request is still pending. The original payment details have been restored; retry those exact details to avoid a duplicate.',true)
+        return
+      }
+    }else if(!(amount>0)||!Number.isFinite(amount)||Math.round(amount*100)!==amount*100||amount>outstandingInvoiceBalance(selectedInvoice)){
+      onToast('Enter a valid positive payment to two decimal places that does not exceed the outstanding invoice balance.',true)
+      return
+    }
+
+    const idempotencyKey=attempt?.idempotencyKey||paymentAttemptKey||crypto.randomUUID()
+    if(!attempt?.payload){
+      try{
+        savePendingFeePaymentAttempt(institutionId,selectedInvoice.id,{idempotencyKey,payload})
+      }catch(err){
+        onToast(userFacingError(err,'The exact payment details could not be saved for safe retry. No payment was submitted.'),true)
+        return
+      }
+    }
+    setPaymentAttemptKey(idempotencyKey)
+    setPaymentAttemptLocked(true)
+    setPendingPaymentInvoiceIds(current=>new Set(current).add(selectedInvoice.id))
     setSaving(true)
     try{
-      const result=await recordFeePayment(mode,user!,{invoiceId:selectedInvoice.id,amount,paymentMethod,paymentReference,paymentDate,notes:paymentNotes})
+      const result=await recordFeePayment(mode,user!,{...payload,idempotencyKey})
+      const retryMarkerCleared=clearPendingFeePaymentAttempt(institutionId,selectedInvoice.id)
+      if(retryMarkerCleared){
+        setPendingPaymentInvoiceIds(current=>{const next=new Set(current);next.delete(selectedInvoice.id);return next})
+      }
+      setPaymentAttemptLocked(false)
       let formalReceipt=''
       let receiptIssueError:unknown=null
       try{
@@ -360,13 +458,42 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
         formalReceipt=issued.receipt_number
       }catch(issueError){receiptIssueError=issueError}
       setPaymentTarget(null);setPaymentAmount('');setPaymentReference('');setPaymentNotes('')
-      if(receiptIssueError){
+      if(!retryMarkerCleared){
+        onToast('Payment recorded ('+result.receipt_no+'). The local retry marker could not be cleared; any retry remains safe and will return this same payment.',true)
+      }else if(receiptIssueError){
         onToast('Payment was recorded ('+result.receipt_no+'), but its formal receipt could not be issued: '+userFacingError(receiptIssueError,'Receipt service unavailable')+'. Open Receipt Register to retry.',true)
       }else{
         onToast('Payment recorded and formal receipt '+formalReceipt+' issued.')
       }
       await load(true)
-    }catch(err){onToast(userFacingError(err,'Payment could not be recorded.'),true)}finally{setSaving(false)}
+    }catch(err){
+      const code=err&&typeof err==='object'&&'code' in err?String((err as {code?:unknown}).code??''):''
+      const message=err&&typeof err==='object'&&'message' in err?String((err as {message?:unknown}).message??''):''
+      const conflictingKey=message.toLowerCase().includes('already linked to different payment details')
+      const definitiveRejection=(/^[0-9A-Z]{5}$/.test(code))&&!code.startsWith('08')&&code!=='40003'&&!code.startsWith('57')&&!conflictingKey
+      if(definitiveRejection){
+        const cleared=clearPendingFeePaymentAttempt(institutionId,selectedInvoice.id)
+        if(cleared){
+          const nextKey=crypto.randomUUID()
+          try{
+            savePendingFeePaymentAttempt(institutionId,selectedInvoice.id,{idempotencyKey:nextKey,payload:null})
+            setPaymentAttemptKey(nextKey)
+            setPaymentAttemptLocked(false)
+          }catch{
+            setPaymentAttemptKey('')
+            setPaymentAttemptLocked(true)
+          }
+        }else{
+          setPaymentAttemptLocked(true)
+        }
+      }else{
+        // Transport and unknown outcomes must preserve both payload and key.
+        setPaymentAttemptLocked(true)
+      }
+      setPendingPaymentInvoiceIds(current=>new Set(current).add(selectedInvoice.id))
+      onToast(userFacingError(err,'Payment result is not confirmed. Retry with the same saved details; do not create another payment.'),true)
+      await load(true)
+    }finally{setSaving(false)}
   }
 
   async function saveStructure(event:FormEvent){
@@ -643,7 +770,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
         <td><b>{money(outstandingInvoiceBalance(row))}</b></td>
         <td>{dateLabel(row.due_date)}</td>
         <td><span className={'fin-status '+String(row.status??'unpaid')}>{label(row.status)}</span></td>
-        {financeRole&&<td>{outstandingInvoiceBalance(row)>0&&<button className="fin-button primary" onClick={()=>{setPaymentTarget(row);setPaymentAmount(String(outstandingInvoiceBalance(row)));setPaymentDate(today())}}>Collect</button>}</td>}
+        {financeRole&&<td>{(outstandingInvoiceBalance(row)>0||pendingPaymentInvoiceIds.has(row.id))&&<button className="fin-button primary" onClick={()=>openPayment(row)}>{pendingPaymentInvoiceIds.has(row.id)?'Retry / continue':'Collect'}</button>}</td>}
       </tr>)}</tbody></table></div>
       {pageControls(ordered.length,currentPage,setInvoicePage)}
     </>
@@ -721,7 +848,7 @@ export function FinanceWorkspace({workspaceKey,initialWindow,onToast}:Props){
     {loading?<div className="fin-loading"><RefreshCw className="spin" size={20}/> Loading finance records…</div>:renderSection()}
     
     {invoiceForm&&<div className="modal-backdrop"><section className="modal-card fin-modal" role="dialog" aria-modal="true" aria-label="Create fee invoice" tabIndex={-1}><div className="modal-heading"><div><div className="eyebrow">FEE MANAGEMENT</div><h2>Create fee invoice</h2><p>Invoice will be attached to an existing student in this institution.</p></div><button className="icon-button" onClick={()=>setInvoiceForm(false)}><X size={18}/></button></div><form onSubmit={saveInvoice} className="fin-form-grid"><label>Student *<select required value={invoiceStudent} onChange={e=>setInvoiceStudent(e.target.value)}><option value="">Select student</option>{students.map(s=><option key={s.id} value={s.id}>{String(s.full_name)} · {String(s.admission_no??'')}</option>)}</select></label><label>Fee title *<input required value={invoiceTitle} onChange={e=>setInvoiceTitle(e.target.value)}/></label><label>Category<select value={invoiceCategory} onChange={e=>setInvoiceCategory(e.target.value)}><option value="tuition">Tuition</option><option value="admission">Admission</option><option value="examination">Examination</option><option value="transport">Transport</option><option value="library">Library</option><option value="other">Other</option></select></label><div className="fin-form-row"><label>Amount (PKR) *<input required type="number" min="0.01" step="0.01" value={invoiceAmount} onChange={e=>setInvoiceAmount(e.target.value)}/></label><label>Discount (PKR)<input type="number" min="0" step="0.01" value={invoiceDiscount} onChange={e=>setInvoiceDiscount(e.target.value)}/></label></div><label>Due date *<input type="date" min={today()} required value={invoiceDue} onChange={e=>setInvoiceDue(e.target.value)}/></label><label>Notes<textarea rows={2} value={invoiceNotes} onChange={e=>setInvoiceNotes(e.target.value)}/></label><div className="modal-actions"><button type="button" className="fin-button" onClick={()=>setInvoiceForm(false)}>Cancel</button><button className="fin-button primary" disabled={saving}>{saving?'Saving…':'Create invoice'}</button></div></form></section></div>}
-    {paymentTarget&&<div className="modal-backdrop"><section className="modal-card fin-modal" role="dialog" aria-modal="true" aria-label="Collect fee payment" tabIndex={-1}><div className="modal-heading"><div><div className="eyebrow">PAYMENT COLLECTION</div><h2>Collect fee payment</h2><p>{String(selectedInvoice?.student_name??'Student')} · {String(selectedInvoice?.invoice_no??'Invoice')} · Balance {money(outstandingInvoiceBalance(selectedInvoice??{}))}</p></div><button className="icon-button" onClick={()=>setPaymentTarget(null)}><X size={18}/></button></div><form onSubmit={savePayment} className="fin-form-grid"><label>Amount (PKR) *<input required type="number" min="0.01" max={outstandingInvoiceBalance(selectedInvoice??{})} step="0.01" value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></label><label>Payment method<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="online">Online</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Payment date *<input required type="date" max={today()} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label>Reference<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} placeholder="Bank, cheque or transaction reference"/></label><label>Notes<textarea rows={2} value={paymentNotes} onChange={e=>setPaymentNotes(e.target.value)}/></label><div className="modal-actions"><button type="button" className="fin-button" onClick={()=>setPaymentTarget(null)}>Cancel</button><button className="fin-button primary" disabled={saving}>{saving?'Recording…':'Record payment'}</button></div></form></section></div>}
+    {paymentTarget&&<div className="modal-backdrop"><section className="modal-card fin-modal" role="dialog" aria-modal="true" aria-label="Collect fee payment" tabIndex={-1}><div className="modal-heading"><div><div className="eyebrow">PAYMENT COLLECTION</div><h2>Collect fee payment</h2><p>{String(selectedInvoice?.student_name??'Student')} · {String(selectedInvoice?.invoice_no??'Invoice')} · Balance {money(outstandingInvoiceBalance(selectedInvoice??{}))}</p></div><button className="icon-button" onClick={()=>setPaymentTarget(null)}><X size={18}/></button></div><form onSubmit={savePayment} className="fin-form-grid">{paymentAttemptLocked&&<p className="fin-note">A previous request may have reached the server. Retry with these exact details; the system will return the original payment rather than create another.</p>}<label>Amount (PKR) *<input required disabled={paymentAttemptLocked} type="number" min="0.01" max={paymentAttemptLocked?undefined:outstandingInvoiceBalance(selectedInvoice??{})} step="0.01" value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></label><label>Payment method<select disabled={paymentAttemptLocked} value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="card">Card</option><option value="online">Online</option><option value="cheque">Cheque</option><option value="other">Other</option></select></label><label>Payment date *<input required disabled={paymentAttemptLocked} type="date" max={today()} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label>Reference<input disabled={paymentAttemptLocked} value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} placeholder="Bank, cheque or transaction reference"/></label><label>Notes<textarea disabled={paymentAttemptLocked} rows={2} value={paymentNotes} onChange={e=>setPaymentNotes(e.target.value)}/></label><div className="modal-actions"><button type="button" className="fin-button" onClick={()=>setPaymentTarget(null)}>Cancel</button><button className="fin-button primary" disabled={saving}>{saving?'Recording…':paymentAttemptLocked?'Retry same payment':'Record payment'}</button></div></form></section></div>}
     {structureForm&&<div className="modal-backdrop"><section className="modal-card fin-modal" role="dialog" aria-modal="true" aria-label="Create fee schedule" tabIndex={-1}><div className="modal-heading"><div><div className="eyebrow">FEE STRUCTURE</div><h2>Create fee schedule</h2><p>Define the class and session applicability first, then add fee components.</p></div><button className="icon-button" onClick={()=>setStructureForm(false)}><X size={18}/></button></div><form onSubmit={saveStructure} className="fin-form-grid"><label>Structure name *<input required value={structureName} onChange={e=>setStructureName(e.target.value)}/></label><label>Class / programme *<input required value={structureClass} onChange={e=>setStructureClass(e.target.value)}/></label><label>Academic session<input value={structureSession} onChange={e=>setStructureSession(e.target.value)}/></label><label>Frequency<select value={structureFrequency} onChange={e=>setStructureFrequency(e.target.value)}><option value="monthly">Monthly</option><option value="term">Term</option><option value="annual">Annual</option><option value="one_time">One time</option></select></label><div className="fin-form-row"><label>Effective from *<input type="date" required value={structureStart} onChange={e=>setStructureStart(e.target.value)}/></label><label>Expires<input type="date" min={structureStart} value={structureEnd} onChange={e=>setStructureEnd(e.target.value)}/></label></div><div className="fin-form-row"><label>Late fee (PKR)<input type="number" min="0" step="0.01" value={structureLateFee} onChange={e=>setStructureLateFee(e.target.value)}/></label><label>Late fee type<select value={structureLateType} onChange={e=>setStructureLateType(e.target.value)}><option value="fixed">Fixed</option><option value="percentage">Percentage</option></select></label></div><div className="modal-actions"><button type="button" className="fin-button" onClick={()=>setStructureForm(false)}>Cancel</button><button className="fin-button primary" disabled={saving}>Save fee structure</button></div></form></section></div>}
     {discountForm&&<div className="modal-backdrop"><section className="modal-card fin-modal" role="dialog" aria-modal="true" aria-label="Create discount scheme" tabIndex={-1}><div className="modal-heading"><div><div className="eyebrow">DISCOUNTS / SCHOLARSHIPS</div><h2>Create discount scheme</h2><p>The scheme is recorded here; invoice application is a separate approval step.</p></div><button className="icon-button" onClick={()=>setDiscountForm(false)}><X size={18}/></button></div><form onSubmit={saveDiscount} className="fin-form-grid"><label>Scheme name *<input required value={discountName} onChange={e=>setDiscountName(e.target.value)}/></label><label>Discount type<select value={discountType} onChange={e=>setDiscountType(e.target.value)}><option value="fixed">Fixed amount</option><option value="percentage">Percentage</option></select></label><label>{discountType==='percentage'?'Percentage (0–100)':'Amount (PKR)'} *<input required type="number" min="0.01" max={discountType==='percentage'?100:undefined} step="0.01" value={discountValue} onChange={e=>setDiscountValue(e.target.value)}/></label><label>Fee category<select value={discountCategory} onChange={e=>setDiscountCategory(e.target.value)}><option value="all">All categories</option><option value="tuition">Tuition</option><option value="admission">Admission</option><option value="examination">Examination</option><option value="transport">Transport</option><option value="other">Other</option></select></label><div className="fin-form-row"><label>Starts *<input type="date" value={discountStart} onChange={e=>setDiscountStart(e.target.value)}/></label><label>Ends<input type="date" min={discountStart} value={discountEnd} onChange={e=>setDiscountEnd(e.target.value)}/></label></div><div className="modal-actions"><button type="button" className="fin-button" onClick={()=>setDiscountForm(false)}>Cancel</button><button className="fin-button primary" disabled={saving}>Create scheme</button></div></form></section></div>}
     {discountApplicationForm&&<div className="modal-backdrop"><section className="modal-card fin-modal" role="dialog" aria-modal="true" aria-label="Apply invoice discount" tabIndex={-1}><div className="modal-heading"><div><div className="eyebrow">DISCOUNTS / SCHOLARSHIPS</div><h2>Apply a discount to an invoice</h2><p>The requested amount is checked against the scheme and current outstanding balance. Approval is required before the invoice changes.</p></div><button type="button" className="icon-button" onClick={()=>setDiscountApplicationForm(false)} aria-label="Close discount application"><X size={18}/></button></div><form onSubmit={submitDiscountApplication} className="fin-form-grid"><label>Invoice *<select required value={applicationInvoice} onChange={event=>{setApplicationInvoice(event.target.value);setApplicationAmount('')}}><option value="">Select outstanding invoice</option>{invoices.filter(row=>outstandingInvoiceBalance(row)>0).map(row=><option key={row.id} value={row.id}>{String(row.invoice_no??'Invoice')} · {String(row.student_name??'Student')} · {money(outstandingInvoiceBalance(row))}</option>)}</select></label><label>Discount scheme *<select required value={applicationDiscount} onChange={event=>{const next=event.target.value;setApplicationDiscount(next);const scheme=discounts.find(row=>row.id===next);const invoice=invoices.find(row=>row.id===applicationInvoice);if(scheme&&invoice){const base=Math.max(0,number(invoice.amount)+number(invoice.fine_amount)-number(invoice.discount_amount));const cap=scheme.discount_type==='percentage'?base*number(scheme.discount_value)/100:number(scheme.discount_value);setApplicationAmount(String(Math.min(cap,outstandingInvoiceBalance(invoice)).toFixed(2)))}}}><option value="">Select active scheme</option>{discounts.filter(row=>row.status==='active').map(row=><option key={row.id} value={row.id}>{String(row.name)} · {row.discount_type==='percentage'?String(row.discount_value)+'%':money(number(row.discount_value))}</option>)}</select></label><label>Requested discount (PKR) *<input type="number" required min="0.01" step="0.01" value={applicationAmount} onChange={event=>setApplicationAmount(event.target.value)}/></label><label>Reason / approval notes<textarea rows={3} value={applicationRemarks} onChange={event=>setApplicationRemarks(event.target.value)}/></label><div className="modal-actions"><button type="button" className="fin-button" onClick={()=>setDiscountApplicationForm(false)}>Cancel</button><button className="fin-button primary" disabled={saving}>{saving?'Submitting…':'Submit application'}</button></div></form></section></div>}

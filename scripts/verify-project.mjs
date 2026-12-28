@@ -202,6 +202,22 @@ check('Formal fee receipts are issued through the secured ledger and can be retr
   assert.ok(finance.includes('function printReceipt(') && finance.includes('Print receipt'), 'Official receipts must be printable from the ledger')
   assert.ok(migration.includes('create table if not exists public.fee_receipt_ledger'), 'Receipt ledger schema must exist in migrations')
 })
+check('Fee payments use idempotent requests and issue formal receipts from the canonical payment', () => {
+  const dataLayer = read('src/lib/data.ts')
+  const finance = read('src/components/FinanceWorkspace.tsx')
+  const recordModule = read('src/components/RecordModule.tsx')
+  const attempts = read('src/lib/feePaymentAttempts.ts')
+  const migration = read('supabase/migrations/20261228170000_fee_payment_idempotency.sql')
+  assert.ok(dataLayer.includes("rpc('record_fee_payment_idempotent'"), 'Payment writes must use the idempotent database RPC')
+  assert.ok(dataLayer.includes('p_idempotency_key: input.idempotencyKey'), 'Payment writes must pass the stable request key')
+  assert.ok(!dataLayer.includes("rpc('record_fee_payment'"), 'The frontend must not call the unkeyed legacy payment RPC')
+  assert.ok(attempts.includes('localStorage') && attempts.includes('idempotencyKey'), 'Payment retries must persist their stable key and immutable payload')
+  assert.ok(finance.includes('savePendingFeePaymentAttempt') && finance.includes('sameFeePaymentAttemptPayload'), 'Finance workspace must replay only the original payment attempt')
+  assert.ok(recordModule.includes('savePendingFeePaymentAttempt') && recordModule.includes('issueFeeReceipt'), 'Student Record payment entry must use the same retry-safe receipt workflow')
+  assert.ok(migration.includes('fee_payments_institution_idempotency_key_uq'), 'The database must enforce one payment per institution/request key')
+  assert.ok(migration.includes('record_fee_payment_idempotent'), 'The atomic idempotent payment RPC must be installed')
+  assert.ok(read('scripts/test-fee-payment-idempotency.sql').includes('adjusted_total_test'), 'Database regression tests must cover adjusted invoice totals')
+})
 check('Identity cards and certificates generate QR codes locally without sending identifiers to third-party QR services', () => {
   const qr = read('src/components/LocalQrCode.tsx')
   const attendance = read('src/components/AttendanceWorkspace.tsx')
@@ -1106,7 +1122,9 @@ check('Module definitions and generic CRUD table allowlist remain valid', () => 
   for (const table of ['fee_payments','fee_payment_allocations','fee_audit_logs','employee_salary_profiles','payroll_runs','payroll_items']) {
     assert.ok(readOnlyTables.includes(table), table + ' must be read-only to generic CRUD')
   }
-  assert.ok(dataSource.includes("rpc('record_fee_payment'"), 'Payment creation must remain on its atomic RPC')
+  assert.ok(dataSource.includes("rpc('record_fee_payment_idempotent'"), 'Payment creation must use the idempotent atomic RPC')
+  assert.ok(dataSource.includes('p_idempotency_key: input.idempotencyKey'), 'Payment creation must pass a stable retry key')
+  assert.ok(!dataSource.includes("rpc('record_fee_payment'"), 'Unkeyed legacy payment RPC calls must not remain in the data layer')
   for (const operation of ['createRecord', 'updateRecord', 'deleteRecord', 'recordFeePayment']) assert.ok(dataSource.includes(`export async function ${operation}`), `${operation} is missing`)
 })
 
@@ -1192,7 +1210,7 @@ check('Finance menu destinations open the dedicated fee and ledger workspace', (
     assert.ok(finance.includes(value), 'Finance workflow is missing ' + value)
   }
   assert.ok(finance.includes('Refund request recorded for manual processing'), 'Refund workflow must not claim an external payment-provider transfer')
-  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment'"), 'Fee payments must use the atomic record_fee_payment database operation')
+  assert.ok(read('src/lib/data.ts').includes("rpc('record_fee_payment_idempotent'"), 'Fee payments must use the idempotent atomic payment database operation')
 })
 
 check('Payroll routes use database salary, approval and payment workflows', () => {
