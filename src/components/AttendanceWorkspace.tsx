@@ -8,18 +8,19 @@ import type { RecordRow } from '../lib/types'
 import { LocalQrCode } from './LocalQrCode'
 import '../styles/attendance-enhancements.css'
 
-type AttendanceMark='present'|'absent'|'late'|'approved_leave'|'leave_pending'|'excused'|'unmarked'
-type Person={id:string;full_name:string;admission_no?:string|null;employee_no?:string|null;class_name?:string|null;section_name?:string|null;guardian_name?:string|null;employment_status?:string|null;employee_type?:string|null;department?:string|null;campus_id?:string|null}
-type AttendanceEntry={id?:string;student_id?:string;teacher_id?:string;status:string;notes?:string|null;attendance_date:string;period_label?:string;arrival_time?:string|null;departure_time?:string|null;check_in_time?:string|null;check_out_time?:string|null;minutes_late?:number;early_departure_minutes?:number}
+type AttendanceMark='present'|'absent'|'late'|'approved_leave'|'leave_pending'|'excused'|'remote'|'half_day'|'unmarked'
+type Person={id:string;full_name:string;admission_no?:string|null;fr_number?:string|null;father_name?:string|null;employee_no?:string|null;class_name?:string|null;section_name?:string|null;guardian_name?:string|null;employment_status?:string|null;employee_type?:string|null;department?:string|null;campus_id?:string|null}
+type AttendanceEntry={id?:string;student_id?:string;teacher_id?:string;status:string;notes?:string|null;attendance_date:string;period_label?:string;arrival_time?:string|null;departure_time?:string|null;check_in_time?:string|null;check_out_time?:string|null;minutes_late?:number;early_departure_minutes?:number;correction_reason?:string|null;corrected_by?:string|null;corrected_at?:string|null}
 type Props={initialWindow?:string;onToast:(message:string,error?:boolean)=>void}
-const today=()=>new Date().toLocaleDateString('en-CA')
+const today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
 const localEventDateTime=(value:string)=>{
  const d=new Date(value)
  if(Number.isNaN(d.getTime()))return {date:today(),time:'08:00'}
- const pad=(n:number)=>String(n).padStart(2,'0')
- return {date:`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`,time:`${pad(d.getHours())}:${pad(d.getMinutes())}`}
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Karachi',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(d)
+ const part=(key:Intl.DateTimeFormatPartTypes)=>parts.find(item=>item.type===key)?.value??'00'
+ return {date:`${part('year')}-${part('month')}-${part('day')}`,time:`${part('hour')}:${part('minute')}`}
 }
-const statusLabel=(value:string)=>({present:'P',absent:'A',late:'L',approved_leave:'LV',leave_pending:'NP',excused:'EX',unmarked:'—'} as Record<string,string>)[value]??'—'
+const statusLabel=(value:string)=>({present:'P',absent:'A',late:'L',approved_leave:'LV',leave_pending:'NP',excused:'EX',remote:'R',half_day:'HD',unmarked:'—'} as Record<string,string>)[value]??'—'
 
 export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  const {user}=useAuth()
@@ -57,6 +58,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  const [staff,setStaff]=useState<Person[]>([])
  const [marks,setMarks]=useState<Record<string,AttendanceMark>>({})
  const [notes,setNotes]=useState<Record<string,string>>({})
+ const [correctionReasons,setCorrectionReasons]=useState<Record<string,string>>({})
  const [existing,setExisting]=useState<AttendanceEntry[]>([])
  const [loading,setLoading]=useState(true)
  const [historyLoading,setHistoryLoading]=useState(false)
@@ -108,12 +110,45 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
   setLoading(true);setLoadingError('')
   try{
    const [studentResult,staffResult]=await Promise.all([
-    supabase.from('students').select('id,full_name,admission_no,class_name,section_name,guardian_name,status,campus_id').eq('institution_id',user.institutionId).eq('status','active').order('class_name').order('full_name'),
+    supabase.from('students').select('id,full_name,admission_no,fr_number,father_name,class_name,section_name,guardian_name,status,campus_id').eq('institution_id',user.institutionId).eq('status','active').order('class_name').order('full_name'),
     supabase.from('teachers').select('id,full_name,employee_no,employment_status,employee_type,department,campus_id').eq('institution_id',user.institutionId).eq('employment_status','active').order('full_name')
    ])
    if(studentResult.error && population==='students')throw studentResult.error
    if(staffResult.error && population!=='students' && (canManageStaff||isEmployeeSelf))throw staffResult.error
-   setStudents((studentResult.data??[]) as Person[])
+   let rosterStudents=(studentResult.data??[]) as Person[]
+   // Resolve effective class/section placement for the selected Pakistan-local attendance date.
+   // Student snapshot fields remain the fallback when no current placement is recorded.
+   if(population==='students'){
+    try{
+     const rosterDate=date
+     const [placementResult,classResult]=await Promise.all([
+      supabase.from('student_placements').select('student_id,class_id,effective_from,effective_to,status').eq('institution_id',user.institutionId).eq('status','active').lte('effective_from',rosterDate).or('effective_to.is.null,effective_to.gte.'+rosterDate).order('effective_from',{ascending:false}).limit(1000),
+      supabase.from('classes').select('id,name,section,is_active').eq('institution_id',user.institutionId).eq('is_active',true).limit(500)
+     ])
+     if(!placementResult.error&&!classResult.error){
+      const classById=new Map<string,{name:string|null;section:string|null}>(
+       (classResult.data??[]).map(row=>[String(row.id),{name:row.name,section:row.section}] as const)
+      )
+      const placementByStudent=new Map<string,string>()
+      for(const placement of placementResult.data??[]){
+       const studentId=String(placement.student_id)
+       if(!placementByStudent.has(studentId))placementByStudent.set(studentId,String(placement.class_id))
+      }
+      rosterStudents=rosterStudents.map(person=>{
+       const classId=placementByStudent.get(person.id)
+       const currentClass=classId?classById.get(classId):undefined
+       return {
+        ...person,
+        class_name:currentClass?.name??person.class_name,
+        section_name:currentClass?.section??person.section_name
+       }
+      })
+     }
+    }catch{
+     // Continue with the student row's class/section snapshot if placement lookup is unavailable.
+    }
+   }
+   setStudents(rosterStudents)
    setStaff((staffResult.data??[]) as Person[])
    const campusResult=await supabase.from('campuses').select('id,name').eq('institution_id',user.institutionId).order('name')
    if(campusResult.error)throw campusResult.error
@@ -121,7 +156,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
    if(canManageStaff){const shiftResult=await supabase.from('employee_shifts').select('*').eq('institution_id',user.institutionId).order('name');if(shiftResult.error)throw shiftResult.error;const allShifts=(shiftResult.data??[]) as RecordRow[];setShiftHistory(allShifts);setShifts(allShifts.filter(shift=>shift.is_active!==false))}
   }catch(error){setLoadingError(error instanceof Error?error.message:'The roster could not be loaded.');setStudents([]);setStaff([])}
   finally{setLoading(false)}
- },[user?.id,user?.institutionId,population,canManageStaff])
+ },[user?.id,user?.institutionId,population,canManageStaff,date])
 
  const loadAttendance=useCallback(async()=>{
   if(!supabase||!user)return
@@ -138,11 +173,12 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
    if(error)throw error
    const values=(data??[]) as AttendanceEntry[]
    setExisting(values)
+   setCorrectionReasons({})
    const initial:Record<string,AttendanceMark>={}
    const noteMap:Record<string,string>={}
    values.forEach(row=>{
     const id=population==='students'?row.student_id:row.teacher_id
-    if(id&&['present','absent','late','approved_leave','leave_pending','excused'].includes(row.status))initial[id]=row.status as AttendanceMark
+    if(id&&['present','absent','late','approved_leave','leave_pending','excused','remote','half_day'].includes(row.status))initial[id]=row.status as AttendanceMark
     if(id&&row.arrival_time)setArrivalTimes(v=>({...v,[id]:String(row.arrival_time).slice(0,5)}))
     if(id&&row.departure_time)setDepartureTimes(v=>({...v,[id]:String(row.departure_time).slice(0,5)}))
     if(id&&row.check_in_time)setArrivalTimes(v=>({...v,[id]:String(row.check_in_time).slice(0,5)}))
@@ -241,37 +277,52 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  async function setShiftActive(row:RecordRow,nextActive:boolean){if(!supabase||!user||!canManageStaff)return;if(!nextActive&&!window.confirm('Deactivate '+String(row.name)+'? It will no longer appear in new attendance choices. Existing attendance history will be preserved.'))return;setShiftBusy(true);const {error}=await supabase.from('employee_shifts').update({is_active:nextActive,updated_at:new Date().toISOString()}).eq('id',row.id).eq('institution_id',user.institutionId);setShiftBusy(false);if(error){onToast(error.message,true);return}if(!nextActive&&shiftId===String(row.id))setShiftId('');onToast(nextActive?'Employee shift reactivated.':'Employee shift deactivated.');await loadRoster()}
 
  async function saveRegister(){
-  if(!supabase||!user)return
-  if(population==='students'&&!canManageStudents){onToast('You do not have permission to record student attendance.',true);return}
-  if(population!=='students'&&!canManageStaff){onToast('Only owner and administrators can record employee attendance.',true);return}
-  if(population==='students'&&!className){onToast('Choose a class before saving attendance.',true);return}
-  if(!people.length){onToast('There are no active people in this roster.',true);return}
-  if(people.some(person=>effectiveMarks[person.id]==='unmarked')){onToast('Complete every attendance mark before saving. Unmarked people will not be treated as present.',true);return}
-  setSaving(true)
-  const rows=people.map(person=>population==='students'
-   ?{student_id:person.id,status:effectiveMarks[person.id],notes:notes[person.id]??null,arrival_time:arrivalTimes[person.id]??null,departure_time:departureTimes[person.id]??null,early_departure_minutes:Number(earlyMinutes[person.id]??0)}
-   :{teacher_id:person.id,status:effectiveMarks[person.id],notes:notes[person.id]??null,check_in_time:arrivalTimes[person.id]??null,check_out_time:departureTimes[person.id]??null})
-  try{
-   const result=population==='students'
-    ?await supabase.rpc('save_student_attendance_register',{p_institution_id:user.institutionId,p_attendance_date:date,p_class_name:className,p_section_name:sectionName||null,p_campus_id:campusId||null,p_period_label:period,p_rows:rows,p_late_after:'08:00'})
-    :await supabase.rpc('save_employee_attendance_register',{p_institution_id:user.institutionId,p_attendance_date:date,p_population:population==='teachers'?'teacher':'staff',p_campus_id:campusId||null,p_shift_id:shiftId||null,p_rows:rows})
-   if(result.error)throw result.error
-   const saved=result.data as {total:number;present:number;absent:number;late:number}
-   setLastSaved(new Date().toLocaleTimeString())
-   onToast('Attendance saved for '+saved.total+' '+(population==='students'?'students':population==='teachers'?'teachers':'staff')+'.')
-   await loadAttendance()
-  }catch(error){onToast(error instanceof Error?error.message:'Attendance could not be saved.',true)}
-  finally{setSaving(false)}
- }
-
+   if(!supabase||!user)return
+   if(population==='students'&&!canManageStudents){onToast('You do not have permission to record student attendance.',true);return}
+   if(population!=='students'&&!canManageStaff){onToast('Only owner and administrators can record employee attendance.',true);return}
+   if(population==='students'&&!className){onToast('Choose a class before saving attendance.',true);return}
+   if(!people.length){onToast('There are no active people in this roster.',true);return}
+   if(people.some(person=>effectiveMarks[person.id]==='unmarked')){onToast('Complete every attendance mark before saving. Unmarked people will not be treated as present.',true);return}
+   const personId=(entry:AttendanceEntry)=>population==='students'?entry.student_id:entry.teacher_id
+   const changedExisting=people.filter(person=>{
+     const saved=existing.find(entry=>personId(entry)===person.id)
+     if(!saved)return false
+     const oldArrival=population==='students'?saved.arrival_time:saved.check_in_time
+     const oldDeparture=population==='students'?saved.departure_time:saved.check_out_time
+     return saved.status!==effectiveMarks[person.id]
+       ||(oldArrival!=null&&String(oldArrival).slice(0,5)!==(arrivalTimes[person.id]??''))
+       ||(oldDeparture!=null&&String(oldDeparture).slice(0,5)!==(departureTimes[person.id]??''))
+    })
+    if(changedExisting.some(person=>(correctionReasons[person.id]??'').trim().length<5)){
+     onToast('Enter a correction reason of at least five characters for every previously saved attendance entry you change.',true)
+     return
+    }
+    const actionText=existing.length?'update the saved register and preserve its correction history':'save the complete attendance register'
+   if(!window.confirm('Confirm '+actionText+' for '+people.length+' '+(population==='students'?'students':population==='teachers'?'teachers':'staff')+' on '+date+'?'))return
+   setSaving(true)
+   const rows=people.map(person=>population==='students'
+    ?{student_id:person.id,status:effectiveMarks[person.id],notes:notes[person.id]??null,correction_reason:correctionReasons[person.id]??null,arrival_time:arrivalTimes[person.id]??null,departure_time:departureTimes[person.id]??null,early_departure_minutes:Number(earlyMinutes[person.id]??0)}
+    :{teacher_id:person.id,status:effectiveMarks[person.id],notes:notes[person.id]??null,correction_reason:correctionReasons[person.id]??null,check_in_time:arrivalTimes[person.id]??null,check_out_time:departureTimes[person.id]??null})
+   try{
+    const result=population==='students'
+     ?await supabase.rpc('save_student_attendance_register',{p_institution_id:user.institutionId,p_attendance_date:date,p_class_name:className,p_section_name:sectionName||null,p_campus_id:campusId||null,p_period_label:period,p_rows:rows,p_late_after:'08:00'})
+     :await supabase.rpc('save_employee_attendance_register',{p_institution_id:user.institutionId,p_attendance_date:date,p_population:population==='teachers'?'teacher':'staff',p_campus_id:campusId||null,p_shift_id:shiftId||null,p_rows:rows})
+    if(result.error)throw result.error
+    const saved=result.data as {total:number;present:number;absent:number;late:number}
+    setLastSaved(new Intl.DateTimeFormat('en-PK',{timeZone:'Asia/Karachi',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(new Date())+' PKT')
+    onToast('Attendance saved for '+saved.total+' '+(population==='students'?'students':population==='teachers'?'teachers':'staff')+'.')
+    await loadAttendance()
+   }catch(error){onToast(error instanceof Error?error.message:'Attendance could not be saved.',true)}
+   finally{setSaving(false)}
+  }
  function attendanceExportData(){
   const rows=people.map(p=>({
-   identifier:p.admission_no??p.employee_no??'',name:p.full_name,class_name:p.class_name??(population==='staff'?'Staff':''),
-   date,period,section:p.section_name??'',guardian:p.guardian_name??'',status:effectiveMarks[p.id],notes:notes[p.id]??''
+   identifier:p.admission_no??p.employee_no??'',fr_number:p.fr_number??'',name:p.full_name,class_name:p.class_name??(population==='staff'?'Staff':''),
+   date,period,section:p.section_name??'',guardian:p.father_name??p.guardian_name??'',status:effectiveMarks[p.id],notes:notes[p.id]??'',correction_reason:existing.find(entry=>(population==='students'?entry.student_id:entry.teacher_id)===p.id)?.correction_reason??correctionReasons[p.id]??''
   }))
   const columns:OfficeColumn[]=[
-   {key:'identifier',label:'ID'},{key:'name',label:'Name'},{key:'guardian',label:'Father / Guardian'},{key:'class_name',label:'Class / Department'},{key:'section',label:'Section'},
-   {key:'date',label:'Date'},{key:'period',label:'Period'},{key:'status',label:'Status'},{key:'notes',label:'Notes'}
+   {key:'identifier',label:'Admission / Employee ID'},{key:'fr_number',label:'F.R. Number'},{key:'name',label:'Name'},{key:'guardian',label:'Father / Guardian'},{key:'class_name',label:'Class / Department'},{key:'section',label:'Section'},
+   {key:'date',label:'Date'},{key:'period',label:'Period'},{key:'status',label:'Status'},{key:'notes',label:'Notes'},{key:'correction_reason',label:'Correction reason'}
   ]
   return {rows,columns,title:(population==='students'?'Student':population==='teachers'?'Teacher':'Staff')+' Attendance Register'}
  }
@@ -448,7 +499,8 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
  if(!user)return null
  const attendanceTitles:Record<string,string>={students:'Student Attendance',teachers:'Teacher Attendance',staff:'Staff Attendance',devices:'Automatic Attendance',history:'Attendance History','qr-scan':'QR / Barcode Attendance',biometric:'Biometric Attendance','cards-students':'Student Attendance Cards','cards-teachers':'Teacher Attendance Cards','cards-staff':'Staff Attendance Cards'}
  const attendanceTitle=autoTab==='register'?attendanceTitles[population]:attendanceTitles[autoTab]
- const registerStats=(()=>{const rows=people.map(person=>effectiveMarks[person.id]??'unmarked');const count=(status:AttendanceMark)=>rows.filter(value=>value===status).length;const marked=rows.filter(value=>value!=='unmarked').length;return {total:rows.length,present:count('present'),absent:count('absent'),approvedLeave:count('approved_leave'),leavePending:count('leave_pending'),unmarked:count('unmarked'),marked,completion:rows.length?Math.round(marked/rows.length*100):0}})()
+ const attendanceStatusOptions:AttendanceMark[]=population==='students'?['present','late','absent','approved_leave','leave_pending','excused']:['present','late','absent','approved_leave','excused','remote','half_day']
+ const registerStats=(()=>{const rows=people.map(person=>effectiveMarks[person.id]??'unmarked');const count=(status:AttendanceMark)=>rows.filter(value=>value===status).length;const marked=rows.filter(value=>value!=='unmarked').length;return {total:rows.length,present:count('present'),absent:count('absent'),late:count('late'),approvedLeave:count('approved_leave'),leavePending:count('leave_pending'),remote:count('remote'),halfDay:count('half_day'),unmarked:count('unmarked'),marked,completion:rows.length?Math.round(marked/rows.length*100):0}})()
  return <main className="page-content ed360-module-page ed360-attendance-workspace">
   <header className="ed360-attendance-hero">
    <div><span>{(user.institutionName?.trim()||'GOVERNMENT ISLAMIA DEGREE COLLEGE').toUpperCase()} / ATTENDANCE / {attendanceTitle.toUpperCase()}</span><h1>{attendanceTitle}</h1></div>
@@ -466,9 +518,9 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
     <div className="ed360-attendance-summary-top"><div><span>DAILY REGISTER OVERVIEW</span><strong>{registerStats.total} <small>{population==='students'?'students':population==='teachers'?'teachers':'staff'} in selected roster</small></strong></div><div className="ed360-attendance-completion"><div><span>Register completion</span><b>{registerStats.completion}%</b></div><div className="ed360-attendance-progress" role="progressbar" aria-valuenow={registerStats.completion} aria-valuemin={0} aria-valuemax={100}><i style={{width:registerStats.completion+'%'}}/></div></div></div>
     <div className="ed360-attendance-summary-metrics">
      <article className="is-present"><span>Present</span><strong>{registerStats.present}</strong><small>Marked present</small></article>
-     <article className="is-absent"><span>Absent</span><strong>{registerStats.absent}</strong><small>Marked absent</small></article>
+     <article className="is-absent"><span>Absent</span><strong>{registerStats.absent}</strong><small>Marked absent</small></article><article className="is-late"><span>Late</span><strong>{registerStats.late}</strong><small>Late arrivals</small></article>
      <article className="is-leave"><span>Approved leave</span><strong>{registerStats.approvedLeave}</strong><small>Authorised leave</small></article>
-     <article className="is-pending"><span>Leave pending</span><strong>{registerStats.leavePending}</strong><small>Awaiting approval</small></article>
+     {population==='students'?<article className="is-pending"><span>Leave pending</span><strong>{registerStats.leavePending}</strong><small>Awaiting approval</small></article>:<><article className="is-pending"><span>Remote</span><strong>{registerStats.remote}</strong><small>Off-site attendance</small></article><article className="is-pending"><span>Half day</span><strong>{registerStats.halfDay}</strong><small>Partial attendance</small></article></>}
      <article className="is-unmarked"><span>Not marked</span><strong>{registerStats.unmarked}</strong><small>Requires action</small></article>
     </div>
    </section>
@@ -484,27 +536,27 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
      {canManageStaff&&population!=='students'&&<button type="button" className="button button-outline" onClick={()=>setShowShiftForm(v=>!v)}>Manage shifts</button>}
      <label className="ed360-attendance-search"><Search size={15}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Find name or ID"/></label>
     </div>
-    <div className="ed360-attendance-roster-meta"><div><strong>{population==='students'?className||'Choose a class':'Employee register'}</strong><span>{date} · {population==='students'?period:'Daily'}{shiftId?' · '+String(shifts.find(s=>s.id===shiftId)?.name??'Shift'):''}</span></div><div className="ed360-attendance-bulk">{!readOnly&&<><button type="button" onClick={()=>markAll('present')}><i className="mark-p">P</i> All present</button><button type="button" onClick={()=>markAll('absent')}><i className="mark-a">A</i> All absent</button><button type="button" onClick={()=>markAll('approved_leave')}><i className="mark-leave">LV</i> All on approved leave</button><button type="button" onClick={()=>markAll('leave_pending')}><i className="mark-pending">NP</i> All leave not approved</button></>}</div></div>
+    <div className="ed360-attendance-roster-meta"><div><strong>{population==='students'?className||'Choose a class':'Employee register'}</strong><span>{date} · {population==='students'?period:'Daily'}{shiftId?' · '+String(shifts.find(s=>s.id===shiftId)?.name??'Shift'):''}</span></div><div className="ed360-attendance-bulk">{!readOnly&&<><button type="button" onClick={()=>markAll('present')}><i className="mark-p">P</i> All present</button><button type="button" onClick={()=>markAll('late')}><i className="mark-late">L</i> All late</button><button type="button" onClick={()=>markAll('absent')}><i className="mark-a">A</i> All absent</button><button type="button" onClick={()=>markAll('approved_leave')}><i className="mark-leave">LV</i> All on approved leave</button>{population==='students'?<button type="button" onClick={()=>markAll('leave_pending')}><i className="mark-pending">NP</i> All leave not approved</button>:<><button type="button" onClick={()=>markAll('excused')}><i className="mark-leave">EX</i> All excused</button><button type="button" onClick={()=>markAll('remote')}><i className="mark-late">R</i> All remote</button><button type="button" onClick={()=>markAll('half_day')}><i className="mark-pending">HD</i> All half day</button></>}</>}</div></div>
    </section>
    <section className="ed360-attendance-board">
     <div className="ed360-attendance-board-head"><div><span>REGISTER CHART</span><h2>{population==='students'?'Class attendance register':population==='teachers'?'Teacher attendance register':'Staff attendance register'}</h2><p>Each row is one person. Use the status controls in the row or bulk-mark the whole roster above.</p></div></div>
     {loading?<div className="ed360-attendance-empty">Loading the institution roster…</div>:loadingError?<div className="ed360-attendance-empty error">{loadingError}</div>:visiblePeople.length===0?<div className="ed360-attendance-empty">{people.length?'No matching names. Clear your search.':'No active people were found in this roster.'}</div>:
-    <div className="ed360-attendance-grid-table"><div className="attendance-grid-head"><span>Roll / Employee ID</span><span>Name</span><span>Father / Guardian</span><span>Section / Department</span><span>Attendance mark</span><span>Note (optional)</span></div>
-     {visiblePeople.map((person,index)=><div className="attendance-grid-row" key={person.id}><span className="attendance-grid-id">{person.admission_no??person.employee_no??String(index+1).padStart(2,'0')}</span><strong>{person.full_name}</strong><span>{person.guardian_name??'—'}</span><span>{[person.class_name,person.section_name,person.department].filter(Boolean).join(' / ')||(population==='teachers'?'Teacher':'Employee')}</span>
+    <div className="ed360-attendance-grid-table"><div className="attendance-grid-head"><span>F.R. / Admission ID</span><span>Name</span><span>Father / Guardian</span><span>Section / Department</span><span>Attendance mark</span><span>Note (optional)</span></div>
+     {visiblePeople.map((person,index)=>{const savedEntry=existing.find(entry=>(population==='students'?entry.student_id:entry.teacher_id)===person.id);const oldArrival=savedEntry?(population==='students'?savedEntry.arrival_time:savedEntry.check_in_time):null;const oldDeparture=savedEntry?(population==='students'?savedEntry.departure_time:savedEntry.check_out_time):null;const changedSavedStatus=Boolean(savedEntry&&(savedEntry.status!==effectiveMarks[person.id]||(oldArrival!=null&&String(oldArrival).slice(0,5)!==(arrivalTimes[person.id]??''))||(oldDeparture!=null&&String(oldDeparture).slice(0,5)!==(departureTimes[person.id]??''))));return <div className="attendance-grid-row" key={person.id}><span className="attendance-grid-id">{person.fr_number?'F.R. '+person.fr_number+' · ':''}{person.admission_no??person.employee_no??String(index+1).padStart(2,'0')}</span><strong>{person.full_name}</strong><span>{person.father_name??person.guardian_name??'—'}</span><span>{[person.class_name,person.section_name,person.department].filter(Boolean).join(' / ')||(population==='teachers'?'Teacher':'Employee')}</span>
       <div className="attendance-mark-options">
-       {(['present','absent','approved_leave','leave_pending'] as AttendanceMark[]).map(s=><button type="button" disabled={readOnly} key={s} title={s==='leave_pending'?'Leave not approved':s==='approved_leave'?'Approved leave':s==='present'?'Present':'Absent'} aria-label={person.full_name+': '+(s==='leave_pending'?'Leave not approved':s==='approved_leave'?'Approved leave':s)} aria-pressed={effectiveMarks[person.id]===s} className={'attendance-mark-button mark-'+(s==='approved_leave'?'leave':s==='leave_pending'?'pending':s.charAt(0))} onClick={()=>markOne(person.id,s)}>{statusLabel(s)}</button>)}
+       {attendanceStatusOptions.map(s=><button type="button" disabled={readOnly} key={s} title={s.replaceAll('_',' ')} aria-label={person.full_name+': '+s.replaceAll('_',' ')} aria-pressed={effectiveMarks[person.id]===s} className={'attendance-mark-button mark-'+(s==='approved_leave'?'leave':s==='leave_pending'?'pending':s==='late'?'late':s==='remote'?'remote':s==='half_day'?'half-day':s==='excused'?'excused':s.charAt(0))} onClick={()=>markOne(person.id,s)}>{statusLabel(s)}</button>)}
       </div>
-      <div className="attendance-time-fields"><input aria-label="Arrival or check-in time" type="time" value={arrivalTimes[person.id]??''} onChange={e=>setArrivalTimes(v=>({...v,[person.id]:e.target.value}))} disabled={readOnly} title="Arrival / check-in"/><input aria-label="Departure or check-out time" type="time" value={departureTimes[person.id]??''} onChange={e=>setDepartureTimes(v=>({...v,[person.id]:e.target.value}))} disabled={readOnly} title="Departure / check-out"/>{population==='students'&&<input aria-label="Early departure minutes" type="number" min="0" max="1440" value={earlyMinutes[person.id]??'0'} onChange={e=>setEarlyMinutes(v=>({...v,[person.id]:e.target.value}))} disabled={readOnly} placeholder="Early min"/>}<input className="attendance-note-input" value={notes[person.id]??''} onChange={e=>setNotes(current=>({...current,[person.id]:e.target.value}))} disabled={readOnly} placeholder="Reason / note"/></div>
-     </div>)}
+      <div className="attendance-time-fields"><input aria-label="Arrival or check-in time" type="time" value={arrivalTimes[person.id]??''} onChange={e=>setArrivalTimes(v=>({...v,[person.id]:e.target.value}))} disabled={readOnly} title="Arrival / check-in"/><input aria-label="Departure or check-out time" type="time" value={departureTimes[person.id]??''} onChange={e=>setDepartureTimes(v=>({...v,[person.id]:e.target.value}))} disabled={readOnly} title="Departure / check-out"/>{population==='students'&&<input aria-label="Early departure minutes" type="number" min="0" max="1440" value={earlyMinutes[person.id]??'0'} onChange={e=>setEarlyMinutes(v=>({...v,[person.id]:e.target.value}))} disabled={readOnly} placeholder="Early min"/>}<input className="attendance-note-input" value={notes[person.id]??''} onChange={e=>setNotes(current=>({...current,[person.id]:e.target.value}))} disabled={readOnly} placeholder="Reason / note"/>{changedSavedStatus&&<input className="attendance-note-input attendance-correction-reason" value={correctionReasons[person.id]??''} onChange={e=>setCorrectionReasons(current=>({...current,[person.id]:e.target.value}))} disabled={readOnly} placeholder="Correction reason (required)"/>}</div>
+      </div>})}
     </div>}
-    <div className="ed360-attendance-board-footer"><div><span className="attendance-legend"><i className="mark-p">P</i> Present</span><span className="attendance-legend"><i className="mark-a">A</i> Absent</span><span className="attendance-legend"><i className="mark-leave">LV</i> Approved leave</span><span className="attendance-legend"><i className="mark-pending">NP</i> Leave not approved</span></div><div>{lastSaved&&<span className="ed360-last-saved"><Check size={13}/> Last saved {lastSaved}</span>}<div className="ed360-attendance-export-actions" aria-label="Export attendance register">
+    <div className="ed360-attendance-board-footer"><div><span className="attendance-legend"><i className="mark-p">P</i> Present</span><span className="attendance-legend"><i className="mark-a">A</i> Absent</span><span className="attendance-legend"><i className="mark-late">L</i> Late</span><span className="attendance-legend"><i className="mark-leave">LV</i> Approved leave</span><span className="attendance-legend"><i className="mark-pending">NP</i> Leave not approved</span></div><div>{lastSaved&&<span className="ed360-last-saved"><Check size={13}/> Last saved {lastSaved}</span>}<div className="ed360-attendance-export-actions" aria-label="Export attendance register">
     <button type="button" className="button button-outline" onClick={()=>exportRegister('csv')}><Download size={14}/> CSV</button>
     <button type="button" className="button button-outline" onClick={()=>exportRegister('xlsx')}>Excel</button>
     <button type="button" className="button button-outline" onClick={()=>exportRegister('docx')}>Word</button>
     <button type="button" className="button button-outline" onClick={()=>exportRegister('print')}><Printer size={14}/> Print / PDF</button>
    </div>{!readOnly&&<button type="button" className="button button-primary" disabled={saving||loading||!people.length||(population==='students'&&!canManageStudents)||(population==='staff'&&!canManageStaff)} onClick={()=>void saveRegister()}>{saving?'Saving whole register…':'Save whole register'}</button>}</div></div>
    </section>
-   <p className="ed360-attendance-method-note">Unmarked people remain pending and must be assigned a status before the register can be saved. Record arrival/check-in and departure/check-out times for late-arrival and early-departure reporting. No person is silently marked present. Legacy Late and Excused entries remain readable in history; new registers do not offer Late marking.</p>
+   <p className="ed360-attendance-method-note">Unmarked people remain pending and must be assigned a status before the register can be saved. Record arrival/check-in and departure/check-out times for late-arrival and early-departure reporting. No person is silently marked present. Late marking is available directly in the register. Changes to previously saved student attendance marks require a correction reason and retain the audit history.</p>
   </>}
   {autoTab==='history'&&<section className="ed360-attendance-board">
    <div className="ed360-attendance-board-head">
@@ -524,7 +576,7 @@ export function AttendanceWorkspace({initialWindow='students',onToast}:Props){
     return <div key={entry.id??index}>
      <span><b>{person?.full_name??'Person record unavailable'}</b><small>{person?.admission_no??person?.employee_no??String(personId??'—')}{person?.class_name?' · '+person.class_name:''}</small></span>
      <b className={'attendance-history-status status-'+entry.status}>{entry.status.toUpperCase()}</b>
-     <small>{entry.notes||'No note'}</small>
+     <small>{entry.notes||'No note'}{entry.correction_reason?' · Correction: '+entry.correction_reason:''}{entry.corrected_at?' · Corrected '+new Intl.DateTimeFormat('en-PK',{timeZone:'Asia/Karachi',dateStyle:'medium',timeStyle:'short'}).format(new Date(entry.corrected_at))+' PKT':''}</small>
     </div>
    })}</div>}
    {!loading&&loadingError&&<p className="ed360-attendance-empty error">{loadingError}</p>}

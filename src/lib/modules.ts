@@ -9,7 +9,9 @@ export const modules: ModuleConfig[] = [
     key: 'students', title: 'Student Record', description: 'Admissions, profiles, class placement and learner records.', table: 'students', icon: 'GraduationCap', roles: ['owner', 'admin', 'teacher', 'student', 'parent'],
     fields: [
       { name: 'admission_no', label: 'Admission number', required: true },
+      { name: 'fr_number', label: 'F.R. / official register number' },
       { name: 'full_name', label: 'Student full name', required: true },
+      { name: 'father_name', label: 'Father name' },
       { name: 'email', label: 'Student email', type: 'email' },
       { name: 'class_name', label: 'Class / program', required: true },
       { name: 'guardian_name', label: 'Parent / guardian name' },
@@ -21,8 +23,8 @@ export const modules: ModuleConfig[] = [
       ] },
     ],
     columns: [
-      { key: 'admission_no', label: 'Admission ID' }, { key: 'full_name', label: 'Student' },
-      { key: 'class_name', label: 'Class / program' }, { key: 'guardian_name', label: 'Guardian' },
+      { key: 'admission_no', label: 'Admission ID' }, { key: 'fr_number', label: 'F.R. Number' }, { key: 'full_name', label: 'Student' },
+      { key: 'father_name', label: 'Father name' }, { key: 'class_name', label: 'Class / program' }, { key: 'guardian_name', label: 'Guardian' },
       { key: 'status', label: 'Status' },
     ],
   },
