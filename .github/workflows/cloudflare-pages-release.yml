@@ -71,6 +71,9 @@ jobs:
       - name: Test user-facing error handling
         run: npm run test:user-errors
 
+      - name: Verify attendance roster student identity fields
+        run: npm run test:attendance-roster-identity
+
       - name: Test signed attendance device requests
         run: npm run test:device-signature
 
