@@ -1075,7 +1075,7 @@ export function Dashboard({ onToast }: Props) {
         </div>
 
         <div className="pro-topbar-right">
-          {['owner', 'admin'].includes(user!.role) && <button type="button" className="cwm-open-button" onClick={() => navigate('governance:website-content', { title: 'Public Website Content' })}><Globe2 size={16}/> Public website</button>}
+          {['owner', 'admin'].includes(user!.role) && <button type="button" className="cwm-open-button" onClick={() => navigate('governance:website-content', { title: 'Public Website Content' })}><Globe2 size={16}/> Website Studio</button>}
           <div className="ed360-display-controls">
             <button ref={displaySettingsTriggerRef} type="button" className="ed360-display-settings-trigger" aria-expanded={displaySettingsOpen} aria-controls="ed360-display-settings" onClick={() => setDisplaySettingsOpen(open => !open)}>
               <Settings size={16}/><span>Display</span>
