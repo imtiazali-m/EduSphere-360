@@ -106,6 +106,7 @@ async function inspect({ name, width, height }) {
     for (const [route, headingPattern] of pages) {
       await frame.evaluate(routeName => { location.hash = '#/' + routeName }, route)
       await frame.waitForFunction(routeName => location.hash === '#/' + routeName, route)
+      if (route !== 'home') await frame.locator('#app .page-hero-inner.in-view').waitFor({ state: 'visible' })
       const selector = route === 'home' ? '#app .hero h1' : '#app .page-hero h1'
       const heading = (await frame.locator(selector).innerText()).replace(/\s+/g, ' ').trim()
       assert.match(heading, headingPattern, `${name}: wrong heading for /${route}`)
