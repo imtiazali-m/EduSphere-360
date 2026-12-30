@@ -57,6 +57,7 @@ const pages = [
   ['faculty', /Faculty directory/i],
   ['departments', /Departments/i],
   ['campus', /Campus and facilities/i],
+  ['student-entry', /Student entry point/i],
   ['student-life', /Student life/i],
   ['events', /Events and activities/i],
   ['gallery', /Photo gallery/i],
@@ -78,6 +79,15 @@ async function inspect({ name, width, height }) {
     await frame.locator('.site-header').waitFor({ state: 'visible' })
     await frame.locator('#app .hero h1').waitFor({ state: 'visible' })
     assert.match(await frame.locator('.brand').getAttribute('aria-label'), /Government Islamia Degree College Badin/i)
+    if (width <= 1180) {
+      const entryActions = frame.locator('.mobile-entry-actions')
+      await entryActions.waitFor({ state: 'visible' })
+      assert.equal(await entryActions.locator('a[href="#/register"]:visible').count(), 1, `${name}: mobile Student Registration CTA is not visible`)
+      assert.equal(await entryActions.locator('a[href="#/login"]:visible').count(), 1, `${name}: mobile Portal Access CTA is not visible`)
+    } else {
+      assert.equal(await frame.locator('.nav-actions .register-link:visible').count(), 1, `${name}: desktop Student Registration CTA is not visible`)
+      assert.equal(await frame.locator('.nav-actions .portal-button:visible').count(), 1, `${name}: desktop Portal Access CTA is not visible`)
+    }
     await noOverflow(frame, `${name} home`)
     await mkdir(artifactDir, { recursive: true })
     await page.screenshot({ path: `${artifactDir}/${name}-home.png`, fullPage: true, animations: 'disabled' })
@@ -100,6 +110,9 @@ async function inspect({ name, width, height }) {
       const heading = (await frame.locator(selector).innerText()).replace(/\s+/g, ' ').trim()
       assert.match(heading, headingPattern, `${name}: wrong heading for /${route}`)
       await noOverflow(frame, `${name} /${route}`)
+      if (route === 'about' || route === 'publications') {
+        assert.equal(await frame.locator('.site-footer:visible').count(), 0, `${name}: footer should be hidden on /${route}`)
+      }
       await page.screenshot({ path: `${artifactDir}/${name}-${route}.png`, fullPage: true, animations: 'disabled' })
     }
 
@@ -156,6 +169,7 @@ try {
   for (const viewport of [
     { name: 'desktop', width: 1440, height: 1000 },
     { name: 'small-desktop', width: 1024, height: 900 },
+    { name: 'mobile-desktop-site', width: 980, height: 900 },
     { name: 'tablet', width: 768, height: 1024 },
     { name: 'mobile', width: 390, height: 844 },
     { name: 'small-mobile', width: 360, height: 800 },
