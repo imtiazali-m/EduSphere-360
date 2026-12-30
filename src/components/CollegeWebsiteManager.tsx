@@ -188,6 +188,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [internalAnnouncements, setInternalAnnouncements] = useState<InternalAnnouncement[]>([])
   const [recordId, setRecordId] = useState<string | null>(null)
+  const [draftRecordId, setDraftRecordId] = useState<string | null>(null)
   const [published, setPublished] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -216,12 +217,18 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       setLoading(true)
       setLoadError('')
       try {
-        const [settingsResult, teachersResult, announcementsResult] = await Promise.all([
+        const [publishedResult, draftResult, teachersResult, announcementsResult] = await Promise.all([
           supabase.from('institution_settings')
             .select('id,setting_value,is_public')
             .eq('institution_id', user.institutionId)
             .eq('category', 'website')
             .eq('setting_key', 'public_site')
+            .maybeSingle(),
+          supabase.from('institution_settings')
+            .select('id,setting_value,is_public')
+            .eq('institution_id', user.institutionId)
+            .eq('category', 'website')
+            .eq('setting_key', 'public_site_draft')
             .maybeSingle(),
           supabase.from('teachers')
             .select('id,full_name,department,subject,employment_status,is_public_profile,is_principal,public_designation,public_qualification,public_bio,public_photo_url,public_profile_order')
@@ -233,12 +240,15 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             .order('created_at', { ascending: false })
             .limit(50),
         ])
-        if (settingsResult.error) throw settingsResult.error
+        if (publishedResult.error) throw publishedResult.error
+        if (draftResult.error) throw draftResult.error
         if (teachersResult.error) throw teachersResult.error
         if (announcementsResult.error) throw announcementsResult.error
-        if (settingsResult.data) {
-          setRecordId(String(settingsResult.data.id))
-          const savedContent = settingsResult.data.setting_value as Partial<SiteContent>
+        if (publishedResult.data) setRecordId(String(publishedResult.data.id))
+        if (draftResult.data) setDraftRecordId(String(draftResult.data.id))
+        const contentSource = draftResult.data ?? publishedResult.data
+        if (contentSource) {
+          const savedContent = contentSource.setting_value as Partial<SiteContent>
           const savedGallery = Array.isArray(savedContent.gallery) ? savedContent.gallery : []
           setContent({
             ...emptyContent,
@@ -251,8 +261,8 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
               ...emptyContent.gallery.filter(seed => !savedGallery.some(item => item.id === seed.id)),
             ],
           })
-          setPublished(Boolean(settingsResult.data.is_public))
         }
+        setPublished(Boolean(publishedResult.data?.is_public))
         setTeachers((teachersResult.data ?? []) as Teacher[])
         setInternalAnnouncements((announcementsResult.data ?? []) as InternalAnnouncement[])
       } catch (error) {
@@ -531,14 +541,34 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     }
   }
 
-  async function persistWebsiteContent(nextContent: SiteContent, makePublic: boolean) {
+  async function saveWebsiteDraft() {
+    if (!supabase || !user) throw new Error('The public website service is not available.')
+    const payload = {
+      institution_id: user.institutionId,
+      category: 'website',
+      setting_key: 'public_site_draft',
+      setting_value: content,
+      is_public: false,
+      updated_by: user.id,
+    }
+    if (draftRecordId) {
+      const { error } = await supabase.from('institution_settings').update(payload).eq('id', draftRecordId)
+      if (error) throw error
+    } else {
+      const { data, error } = await supabase.from('institution_settings').insert(payload).select('id').single()
+      if (error) throw error
+      setDraftRecordId(String(data.id))
+    }
+  }
+
+  async function publishWebsite() {
     if (!supabase || !user) throw new Error('The public website service is not available.')
     const payload = {
       institution_id: user.institutionId,
       category: 'website',
       setting_key: 'public_site',
-      setting_value: nextContent,
-      is_public: makePublic,
+      setting_value: content,
+      is_public: true,
       updated_by: user.id,
     }
     if (recordId) {
@@ -549,18 +579,42 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       if (error) throw error
       setRecordId(String(data.id))
     }
-    setPublished(makePublic)
+    if (draftRecordId) {
+      const { error } = await supabase.from('institution_settings').update({
+        setting_value: content,
+        is_public: false,
+        updated_by: user.id,
+      }).eq('id', draftRecordId)
+      if (error) throw error
+    }
+    setPublished(true)
   }
 
   async function saveWebsite() {
     setSaving(true)
     setStatusMessage('')
     try {
-      await persistWebsiteContent(content, published)
-      setStatusMessage(published ? 'Website content saved and published.' : 'Draft saved. Public visitors will not see these changes until publication is enabled.')
-      onToast(published ? 'Public website updated.' : 'Website draft saved.')
+      await saveWebsiteDraft()
+      setStatusMessage('Draft saved. The currently published website is unchanged.')
+      onToast('Website draft saved. The live website was not changed.')
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Website changes could not be saved.'
+      const message = error instanceof Error ? error.message : 'Website draft could not be saved.'
+      setStatusMessage(message)
+      onToast(message, true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function publishWebsiteChanges() {
+    setSaving(true)
+    setStatusMessage('')
+    try {
+      await publishWebsite()
+      setStatusMessage('Website content saved and published.')
+      onToast('Public website updated.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Website changes could not be published.'
       setStatusMessage(message)
       onToast(message, true)
     } finally {
@@ -719,7 +773,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     <div className="cwm-page">
       <div className="cwm-header">
         <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE CONTROL</span><h1>Website & Public Content</h1><p>Manage information that appears on the college's external website.</p></div>
-        <div className="cwm-header-actions"><label className="cwm-header-publish-toggle"><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)}/><span>{published ? 'Publish changes' : 'Save as draft'}</span></label><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published mode' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading || uploading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish' : 'Save draft'}</button></div>
+        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Live website' : 'Not published'}</span><button type="button" className="cwm-save cwm-save-draft" onClick={() => void saveWebsite()} disabled={saving || loading || uploading}><Save size={16}/>{saving ? 'Saving…' : 'Save draft'}</button><button type="button" className="cwm-save" onClick={() => void publishWebsiteChanges()} disabled={saving || loading || uploading}><Globe2 size={16}/>{saving ? 'Working…' : 'Publish changes'}</button></div>
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
       {statusMessage && <div className="cwm-status" role="status"><CheckCircle2 size={16}/>{statusMessage}</div>}
@@ -923,7 +977,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
         </AdminSection>
       )}
 
-        <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish website'}</button></div>
+        <div className="cwm-bottom-save"><div><b>{published ? 'The live website is protected until you publish changes' : 'Draft changes are private'}</b><span>Save a draft without changing the public site, or publish explicitly when content is approved.</span></div><div className="cwm-bottom-save-actions"><button type="button" className="cwm-save cwm-save-draft" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={16}/>{saving ? 'Saving…' : 'Save draft'}</button><button type="button" className="cwm-save" onClick={() => void publishWebsiteChanges()} disabled={saving || uploading}><Globe2 size={16}/>{saving ? 'Working…' : 'Publish changes'}</button></div></div>
       </>}
         </main>
       </div>
