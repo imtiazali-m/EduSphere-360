@@ -443,9 +443,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       const doneCount = photoItems.length + (importedPoster ? 1 : 0)
       const summary = `Imported ${doneCount} approved college image(s). ${skipped} logo/identity reference image(s) were skipped. The fifth teacher-guidance photograph was placed under Events.`
       if (doneCount > 0) {
-        await persistWebsiteContent(nextContent, true)
-        setStatusMessage(failures.length ? summary + ' Some files failed: ' + failures.join('; ') : summary + ' The public website has been saved and published.')
-        onToast(failures.length ? 'Images imported; some files need attention.' : 'College photographs and the approved poster are published.', failures.length > 0)
+        await saveWebsiteDraft(nextContent)
+        setStatusMessage(failures.length ? summary + ' Some files failed: ' + failures.join('; ') : summary + ' The import is saved as a draft; the live website was not changed.')
+        onToast(failures.length ? 'Images imported; some files need attention.' : 'College photographs and the approved poster are saved as a draft.', failures.length > 0)
       } else {
         setStatusMessage(failures.length ? summary + ' ' + failures.join('; ') : summary)
         onToast(failures.length ? 'No images were imported.' : summary, failures.length > 0)
@@ -541,13 +541,13 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     }
   }
 
-  async function saveWebsiteDraft() {
+  async function saveWebsiteDraft(nextContent: SiteContent = content) {
     if (!supabase || !user) throw new Error('The public website service is not available.')
     const payload = {
       institution_id: user.institutionId,
       category: 'website',
       setting_key: 'public_site_draft',
-      setting_value: content,
+      setting_value: nextContent,
       is_public: false,
       updated_by: user.id,
     }
