@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { ChangeEvent } from 'react'
 import {
   AlertCircle, BookMarked, Building2, Check, CheckCircle2, ExternalLink, Facebook, Globe2,
-  ImagePlus, Megaphone, Plus, Save, ShieldCheck, Trash2, Upload, Users, X,
+  ImagePlus, Megaphone, Plus, Save, ShieldCheck, Sparkles, Trash2, Upload, Users, X,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -49,6 +49,7 @@ type InternalAnnouncement = {
   published_at: string | null
   image_url: string | null
 }
+type WebsiteTextField = 'heroHeading' | 'heroText' | 'aboutText' | 'aboutMission' | 'principalMessage' | 'campusIntro'
 type Teacher = {
   id: string
   full_name: string
@@ -195,6 +196,11 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   const [loadError, setLoadError] = useState('')
   const [newFacility, setNewFacility] = useState('')
   const [activeStudioSection, setActiveStudioSection] = useState('overview')
+  const [aiStatus, setAiStatus] = useState<'checking' | 'ready' | 'not-configured' | 'error'>('checking')
+  const [aiTarget, setAiTarget] = useState<WebsiteTextField>('aboutText')
+  const [aiInstruction, setAiInstruction] = useState('Improve the wording while preserving every fact. Do not add unverified claims.')
+  const [aiDraft, setAiDraft] = useState('')
+  const [aiWorking, setAiWorking] = useState(false)
 
   const allowedInstitution = Boolean(user?.institutionId && GIDC_IDS.includes(user.institutionId))
   const canManage = Boolean(user && ['owner', 'admin'].includes(user.role))
@@ -258,6 +264,29 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     void loadManagerData()
     return () => { live = false }
   }, [user?.id, user?.institutionId, user?.role, canManage, allowedInstitution])
+
+  useEffect(() => {
+    let live = true
+    async function checkWebsiteAI() {
+      if (!user || !canManage || !allowedInstitution || !supabase) {
+        setAiStatus('not-configured')
+        return
+      }
+      setAiStatus('checking')
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: { action: 'status', institutionId: user.institutionId },
+      })
+      if (!live) return
+      if (error) {
+        setAiStatus('error')
+        return
+      }
+      setAiStatus(data?.providers?.openai?.configured ? 'ready' : 'not-configured')
+    }
+    void checkWebsiteAI()
+    return () => { live = false }
+  }, [user?.id, user?.institutionId, user?.role, canManage, allowedInstitution])
+
 
   const approvedCount = content.approvedFacebookPhotoIds.length
   const principalCount = teachers.filter(person => person.is_public_profile && person.is_principal).length
@@ -539,6 +568,63 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     }
   }
 
+  async function generateWebsiteDraft() {
+    if (!supabase || !user || aiStatus !== 'ready' || !aiInstruction.trim()) return
+    setAiWorking(true)
+    setAiDraft('')
+    try {
+      const targetLabels: Record<WebsiteTextField, string> = {
+        heroHeading: 'Welcome page headline',
+        heroText: 'Welcome page introduction',
+        aboutText: 'About the college',
+        aboutMission: 'College mission or institutional statement',
+        principalMessage: 'Principal message',
+        campusIntro: 'Campus introduction',
+      }
+      const currentText = String(content[aiTarget] ?? '')
+      const request = [
+        'Prepare a proposed public-website text update for Government Islamia Degree College Badin.',
+        'Target field: ' + targetLabels[aiTarget],
+        'Administrator instruction: ' + aiInstruction.trim(),
+        'Existing text: ' + (currentText || '[No existing text]'),
+        'Use only facts present in the existing text or supplied website content. Do not invent people, dates, history, qualifications, facilities, achievements, statistics, or official claims. If required facts are missing, keep them out and mention the missing information separately. Return only the proposed replacement text, followed by a short "Verification needed" note only if necessary.',
+      ].join('\n\n')
+      const { data, error } = await supabase.functions.invoke('ai-assistant', {
+        body: {
+          action: 'generate',
+          institutionId: user.institutionId,
+          provider: 'openai',
+          page: 'chat',
+          messages: [{ role: 'user', content: request }],
+          context: {
+            institution: 'Government Islamia Degree College Badin',
+            currentWebsiteText: content,
+            targetField: aiTarget,
+          },
+        },
+      })
+      if (error) throw error
+      const result = String(data?.text ?? '').trim()
+      if (!result) throw new Error('The AI service returned no draft text.')
+      setAiDraft(result)
+      onToast('AI draft prepared. Review it before applying.')
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'AI writing assistance is unavailable.'
+      onToast(message, true)
+    } finally {
+      setAiWorking(false)
+    }
+  }
+
+  function applyWebsiteAIDraft() {
+    if (!aiDraft.trim()) return
+    const cleanDraft = aiDraft.replace(/\n\nVerification needed:[\s\S]*$/i, '').trim()
+    if (!cleanDraft) return
+    set(aiTarget, cleanDraft)
+    setAiDraft('')
+    onToast('AI draft applied to the selected field. Save it when ready.')
+  }
+
   function toggleApprovedCover(id: string, approve: boolean) {
     setContent(current => {
       const nextIds = approve
@@ -664,7 +750,18 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <p>Choose a page from the left. Update its content, save a draft, and publish only when it is ready. Existing academic and financial records are kept separate.</p>
             <div className="cwm-studio-welcome-actions"><button type="button" onClick={() => setActiveStudioSection('welcome')}>Edit welcome page <ExternalLink size={15}/></button><button type="button" className="is-secondary" onClick={() => window.open('/','_blank','noopener,noreferrer')}>Open public website <ExternalLink size={15}/></button></div>
           </section>
-                  <div className="cwm-summary-grid">
+                  <section className="cwm-ai-helper">
+            <div className="cwm-ai-helper-heading"><span><Sparkles size={18}/></span><div><h3>AI writing assistant</h3><p>Use the configured OpenAI connection to improve draft wording. Review every suggestion before applying or publishing it.</p></div><span className={aiStatus === 'ready' ? 'cwm-ai-state is-ready' : 'cwm-ai-state'}>{aiStatus === 'ready' ? 'OpenAI configured' : aiStatus === 'checking' ? 'Checking connection…' : aiStatus === 'error' ? 'Connection unavailable' : 'Not configured'}</span></div>
+            {aiStatus === 'ready' ? <>
+              <div className="cwm-fields-two">
+                <label className="cwm-field"><span>Content field to improve</span><select value={aiTarget} onChange={event => { setAiTarget(event.target.value as WebsiteTextField); setAiDraft('') }}><option value="heroHeading">Welcome page headline</option><option value="heroText">Welcome page introduction</option><option value="aboutText">About the college</option><option value="aboutMission">Mission statement</option><option value="principalMessage">Principal message</option><option value="campusIntro">Campus introduction</option></select></label>
+                <TextArea label="Instruction for AI" value={aiInstruction} onChange={setAiInstruction} rows={2} placeholder="Describe the improvement you want"/>
+              </div>
+              <div className="cwm-ai-actions"><button type="button" className="cwm-add" onClick={() => void generateWebsiteDraft()} disabled={aiWorking || !aiInstruction.trim()}><Sparkles size={15}/>{aiWorking ? 'Preparing draft…' : 'Generate suggested text'}</button><span>AI suggestions do not publish automatically.</span></div>
+              {aiDraft && <div className="cwm-ai-result"><b>Review suggested text</b><p>{aiDraft}</p><div><button type="button" className="cwm-save" onClick={applyWebsiteAIDraft}>Apply to selected field</button><button type="button" className="cwm-ai-discard" onClick={() => setAiDraft('')}>Discard</button></div></div>}
+            </> : <p className="cwm-ai-unavailable">{aiStatus === 'checking' ? 'Checking the existing GIDC AI connection securely…' : aiStatus === 'error' ? 'The AI status check could not be completed. You can still edit and save every page manually.' : 'OpenAI is not confirmed as configured for this account. Manual editing remains fully available; no API key is exposed here.'}</p>}
+          </section>
+          <div className="cwm-summary-grid">
           <div><span><Users size={20}/></span><strong>{teachers.length}</strong><small>Internal faculty records</small></div>
           <div><span><CheckCircle2 size={20}/></span><strong>{publicFacultyCount}</strong><small>Published faculty profiles</small></div>
           <div><span><ShieldCheck size={20}/></span><strong>{principalCount}</strong><small>Published principal profiles</small></div>
