@@ -773,7 +773,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   return (
     <div className="cwm-page">
       <div className="cwm-header">
-        <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE CONTROL</span><h1>Website & Public Content</h1><p>Manage information that appears on the college's external website.</p></div>
+        <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE STUDIO</span><h1>Public Website Studio</h1><p>Manage information that appears on the college's external website.</p></div>
         <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Live website' : 'Not published'}</span><button type="button" className="cwm-save cwm-save-draft" onClick={() => void saveWebsite()} disabled={saving || loading || uploading}><Save size={16}/>{saving ? 'Saving…' : 'Save draft'}</button><button type="button" className="cwm-save" onClick={() => void publishWebsiteChanges()} disabled={saving || loading || uploading}><Globe2 size={16}/>{saving ? 'Working…' : 'Publish changes'}</button></div>
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
