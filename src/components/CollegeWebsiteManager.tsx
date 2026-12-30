@@ -633,7 +633,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
     <div className="cwm-page">
       <div className="cwm-header">
         <div><span className="cwm-eyebrow"><Globe2 size={15}/> PUBLIC WEBSITE CONTROL</span><h1>Website & Public Content</h1><p>Manage information that appears on the college's external website.</p></div>
-        <div className="cwm-header-actions"><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published content' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish'}</button></div>
+        <div className="cwm-header-actions"><label className="cwm-header-publish-toggle"><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)}/><span>{published ? 'Publish changes' : 'Save as draft'}</span></label><span className={published ? 'cwm-publish-status is-live' : 'cwm-publish-status'}>{published ? 'Published mode' : 'Draft mode'}</span><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || loading || uploading}><Save size={17}/>{saving ? 'Saving…' : published ? 'Save & publish' : 'Save draft'}</button></div>
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
       {statusMessage && <div className="cwm-status" role="status"><CheckCircle2 size={16}/>{statusMessage}</div>}
@@ -645,7 +645,8 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             { key: 'welcome', label: 'Welcome page', icon: ImagePlus, hint: 'Hero & photographs' },
             { key: 'about', label: 'About the college', icon: BookMarked, hint: 'Profile & mission' },
             { key: 'academics', label: 'Academics', icon: BookMarked, hint: 'Programmes & streams' },
-            { key: 'leadership', label: 'Principal & faculty', icon: Users, hint: 'Public profiles' },
+            { key: 'principal', label: 'Principal profile', icon: ShieldCheck, hint: 'Leadership details' },
+            { key: 'faculty', label: 'Faculty directory', icon: Users, hint: 'Public staff profiles' },
             { key: 'campus', label: 'Campus', icon: Building2, hint: 'Facilities & location' },
             { key: 'gallery', label: 'Gallery', icon: ImagePlus, hint: 'Photos & categories' },
             { key: 'news', label: 'News & notices', icon: Megaphone, hint: 'Announcements' },
@@ -660,7 +661,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           <section className="cwm-studio-welcome">
             <span className="cwm-eyebrow">GIDC 360 · CONTENT WORKSPACE</span>
             <h2>Manage your public website without editing code.</h2>
-            <p>Choose a page from the left. Update its content, save a draft, preview it, and publish only when it is ready. Existing academic and financial records are kept separate.</p>
+            <p>Choose a page from the left. Update its content, save a draft, and publish only when it is ready. Existing academic and financial records are kept separate.</p>
             <div className="cwm-studio-welcome-actions"><button type="button" onClick={() => setActiveStudioSection('welcome')}>Edit welcome page <ExternalLink size={15}/></button><button type="button" className="is-secondary" onClick={() => window.open('/','_blank','noopener,noreferrer')}>Open public website <ExternalLink size={15}/></button></div>
           </section>
                   <div className="cwm-summary-grid">
@@ -708,7 +709,6 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           <TextArea label="Mission or institutional statement (optional)" value={content.aboutMission} onChange={value => set('aboutMission', value)} rows={3}/>
           <div className="cwm-fields-two">
             <label className="cwm-field"><span>Website accent colour</span><div className="cwm-color-field"><input type="color" value={content.accentColor} onChange={event => set('accentColor', event.target.value)}/><code>{content.accentColor}</code></div></label>
-            <div className="cwm-field"><span>Public display</span><label className="cwm-switch"><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)}/><i/><b>{published ? 'Website content is published' : 'Keep these changes as a draft'}</b></label></div>
           </div>
         </AdminSection>
       )}
@@ -724,12 +724,19 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
         </AdminSection>
       )}
 
-        {activeStudioSection === 'leadership' && (
-        <AdminSection icon={Users} title="Principal & faculty directory" description="Profiles are drawn from the internal Faculty & Staff register. Publish only approved profiles; the public website will update automatically after saving.">
-          <div className="cwm-notice-inline"><ShieldCheck size={17}/><span>Internal employee email, phone, employee ID and private records are not shown on the public website.</span></div>
-          <TextArea label="Principal's message" value={content.principalMessage} onChange={value => set('principalMessage', value)} rows={4} placeholder="Message from the principal"/>
-          {teachers.length === 0 ? <div className="cwm-empty"><Users size={25}/><b>No faculty records found</b><span>Add faculty in the internal Faculty & Staff register. They will appear here for publication settings.</span></div> :
-            <div className="cwm-teacher-list">{teachers.map(person => <FacultyEditor key={person.id} person={person} onChange={changes => updateFacultyDraft(person.id, changes)} onSave={() => void saveFaculty(person)} onUpload={event => void handleImageUpload(event, 'faculty', url => updateFacultyDraft(person.id, { public_photo_url: url }))}/>)}</div>}
+        {activeStudioSection === 'principal' && (
+        <AdminSection icon={ShieldCheck} title="Principal profile" description="Manage the public Principal profile and message. Select the correct principal from the internal Faculty & Staff register; only approved public fields are displayed.">
+          <div className="cwm-notice-inline"><ShieldCheck size={17}/><span>Private employee email, phone, employee ID and internal records are never displayed publicly.</span></div>
+          <TextArea label="Principal's message" value={content.principalMessage} onChange={value => set('principalMessage', value)} rows={4} placeholder="Enter an approved message from the Principal"/>
+          {teachers.filter(person => person.is_principal).length === 0 ? <div className="cwm-empty"><ShieldCheck size={25}/><b>No principal record is assigned yet</b><span>Add or designate the Principal in the internal Faculty & Staff register. The profile will appear here for public approval.</span></div> :
+            <div className="cwm-teacher-list">{teachers.filter(person => person.is_principal).map(person => <FacultyEditor key={person.id} person={person} onChange={changes => updateFacultyDraft(person.id, changes)} onSave={() => void saveFaculty(person)} onUpload={event => void handleImageUpload(event, 'faculty', url => updateFacultyDraft(person.id, { public_photo_url: url }))}/>)}</div>}
+        </AdminSection>
+      )}
+        {activeStudioSection === 'faculty' && (
+        <AdminSection icon={Users} title="Faculty directory" description="Select which active faculty profiles are approved for the public website. Profiles remain linked to the internal Faculty & Staff records.">
+          <div className="cwm-notice-inline"><ShieldCheck size={17}/><span>Only public profile fields are shown. Internal employee email, phone, employee ID and private records stay protected.</span></div>
+          {teachers.filter(person => !person.is_principal).length === 0 ? <div className="cwm-empty"><Users size={25}/><b>No faculty records found</b><span>Add faculty in the internal Faculty & Staff register. They will appear here for publication settings.</span></div> :
+            <div className="cwm-teacher-list">{teachers.filter(person => !person.is_principal).map(person => <FacultyEditor key={person.id} person={person} onChange={changes => updateFacultyDraft(person.id, changes)} onSave={() => void saveFaculty(person)} onUpload={event => void handleImageUpload(event, 'faculty', url => updateFacultyDraft(person.id, { public_photo_url: url }))}/>)}</div>}
         </AdminSection>
       )}
 
