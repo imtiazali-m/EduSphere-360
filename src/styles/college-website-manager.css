@@ -231,3 +231,9 @@
 .cwm-ai-discard { min-height:38px; padding:0 12px; border:1px solid #dce5d9; border-radius:8px; background:#fff; color:#596c5e; font-size:10px; font-weight:850; }
 .cwm-ai-unavailable { margin:0; color:#748075; font-size:10px; line-height:1.6; }
 @media(max-width:650px) { .cwm-ai-helper-heading { align-items:flex-start; flex-wrap:wrap; } .cwm-ai-state { margin-left:49px; } }
+
+.cwm-header-actions .cwm-save-draft,.cwm-bottom-save-actions .cwm-save-draft { border:1px solid #d5e3d2; background:#f0f6ed; color:#1e6240; box-shadow:none; }
+.cwm-header-actions .cwm-save-draft:hover,.cwm-bottom-save-actions .cwm-save-draft:hover { background:#e5f0e1; }
+.cwm-bottom-save-actions { display:flex; align-items:center; gap:9px; flex:0 0 auto; }
+@media(max-width:800px) { .cwm-bottom-save-actions { display:grid; grid-template-columns:1fr 1fr; } }
+@media(max-width:560px) { .cwm-bottom-save-actions { display:grid; grid-template-columns:1fr; } }
