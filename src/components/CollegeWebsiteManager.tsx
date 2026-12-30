@@ -194,6 +194,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
   const [statusMessage, setStatusMessage] = useState('')
   const [loadError, setLoadError] = useState('')
   const [newFacility, setNewFacility] = useState('')
+  const [activeStudioSection, setActiveStudioSection] = useState('overview')
 
   const allowedInstitution = Boolean(user?.institutionId && GIDC_IDS.includes(user.institutionId))
   const canManage = Boolean(user && ['owner', 'admin'].includes(user.role))
@@ -636,15 +637,43 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
       </div>
       {loadError && <div className="cwm-alert"><AlertCircle size={17}/>{loadError}</div>}
       {statusMessage && <div className="cwm-status" role="status"><CheckCircle2 size={16}/>{statusMessage}</div>}
+      <div className="cwm-studio-layout">
+        <aside className="cwm-studio-sidebar" aria-label="Public website editing windows">
+          <div className="cwm-studio-sidebar-heading"><Globe2 size={18}/><span>Website pages</span></div>
+          {[
+            { key: 'overview', label: 'Overview', icon: Globe2, hint: 'Content status' },
+            { key: 'welcome', label: 'Welcome page', icon: ImagePlus, hint: 'Hero & photographs' },
+            { key: 'about', label: 'About the college', icon: BookMarked, hint: 'Profile & mission' },
+            { key: 'academics', label: 'Academics', icon: BookMarked, hint: 'Programmes & streams' },
+            { key: 'leadership', label: 'Principal & faculty', icon: Users, hint: 'Public profiles' },
+            { key: 'campus', label: 'Campus', icon: Building2, hint: 'Facilities & location' },
+            { key: 'gallery', label: 'Gallery', icon: ImagePlus, hint: 'Photos & categories' },
+            { key: 'news', label: 'News & notices', icon: Megaphone, hint: 'Announcements' },
+            { key: 'publications', label: 'Publications', icon: BookMarked, hint: 'E-magazine PDFs' },
+            { key: 'contact', label: 'Contact', icon: ExternalLink, hint: 'Official details' },
+          ].map(item => { const Icon = item.icon; return <button type="button" key={item.key} className={activeStudioSection === item.key ? 'cwm-studio-nav is-active' : 'cwm-studio-nav'} aria-current={activeStudioSection === item.key ? 'page' : undefined} onClick={() => setActiveStudioSection(item.key)}><Icon size={17}/><span><b>{item.label}</b><small>{item.hint}</small></span></button> })}
+          <div className="cwm-studio-sidebar-foot"><ShieldCheck size={15}/><span>Changes are saved to GIDC cloud records.</span></div>
+        </aside>
+        <main className="cwm-studio-content">
       {loading ? <div className="cwm-loading">Loading website settings and faculty records…</div> : <>
-        <div className="cwm-summary-grid">
+        {activeStudioSection === 'overview' && <>
+          <section className="cwm-studio-welcome">
+            <span className="cwm-eyebrow">GIDC 360 · CONTENT WORKSPACE</span>
+            <h2>Manage your public website without editing code.</h2>
+            <p>Choose a page from the left. Update its content, save a draft, preview it, and publish only when it is ready. Existing academic and financial records are kept separate.</p>
+            <div className="cwm-studio-welcome-actions"><button type="button" onClick={() => setActiveStudioSection('welcome')}>Edit welcome page <ExternalLink size={15}/></button><button type="button" className="is-secondary" onClick={() => window.open('/','_blank','noopener,noreferrer')}>Open public website <ExternalLink size={15}/></button></div>
+          </section>
+                  <div className="cwm-summary-grid">
           <div><span><Users size={20}/></span><strong>{teachers.length}</strong><small>Internal faculty records</small></div>
           <div><span><CheckCircle2 size={20}/></span><strong>{publicFacultyCount}</strong><small>Published faculty profiles</small></div>
           <div><span><ShieldCheck size={20}/></span><strong>{principalCount}</strong><small>Published principal profiles</small></div>
           <div><span><ImagePlus size={20}/></span><strong>{approvedCount}</strong><small>Approved Facebook sources</small></div>
           <div><span><Megaphone size={20}/></span><strong>{publicAnnouncementCount}</strong><small>Internal notices published publicly</small></div>
         </div>
+        </>}
 
+
+        {activeStudioSection === 'welcome' && (
         <AdminSection icon={ImagePlus} title="Homepage photographs — approval required" description="Four exact photo posts listed by the official GIDC Badin Facebook Photos tab. Open each original to inspect it, then mark Yes or No. The image is published only after you upload the same approved photo.">
           <div className="cwm-source-line"><Facebook size={17}/><span>Source: <a href="https://www.facebook.com/GIDCBadin/photos" target="_blank" rel="noreferrer">GIDC Badin official Facebook Photos</a> → public photo stream</span></div>
           <div className="cwm-cover-grid">
@@ -666,7 +695,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           <TextInput label="Source link for homepage image" value={content.heroPhotoSource} onChange={value => set('heroPhotoSource', value)} placeholder="Original Facebook post or album link"/>
           <label className="cwm-upload"><Upload size={17}/><span>{uploading ? 'Uploading…' : 'Upload an approved campus image'}</span><input type="file" accept="image/*" disabled={uploading} onChange={event => void handleImageUpload(event, 'homepage', url => set('heroPhotoUrl', url))}/></label>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'about' && (
         <AdminSection icon={Globe2} title="Homepage, identity & college introduction" description="The official crest is already installed. It is displayed as a horizontal logo lockup without a square badge.">
           <div className="cwm-logo-preview"><img src="/gidc-badin-official-logo.svg" alt="GIDC Badin official logo"/><div><strong>GOVERNMENT ISLAMIA</strong><b>DEGREE COLLEGE BADIN</b><small>BADIN · SINDH · PAKISTAN</small></div><span>HORIZONTAL LOGO</span></div>
           <div className="cwm-fields-two">
@@ -680,7 +711,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div className="cwm-field"><span>Public display</span><label className="cwm-switch"><input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)}/><i/><b>{published ? 'Website content is published' : 'Keep these changes as a draft'}</b></label></div>
           </div>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'academics' && (
         <AdminSection icon={BookMarked} title="Academic information" description="Add or update academic streams and programme information.">
           {content.programs.map((program, index) => <div className="cwm-repeat-card" key={program.id}>
             <div className="cwm-repeat-top"><b>Academic item {index + 1}</b><button type="button" aria-label="Remove academic item" onClick={() => set('programs', content.programs.filter(item => item.id !== program.id))}><Trash2 size={15}/></button></div>
@@ -689,14 +722,18 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           </div>)}
           <button type="button" className="cwm-add" onClick={addProgram}><Plus size={16}/> Add academic programme</button>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'leadership' && (
         <AdminSection icon={Users} title="Principal & faculty directory" description="Profiles are drawn from the internal Faculty & Staff register. Publish only approved profiles; the public website will update automatically after saving.">
           <div className="cwm-notice-inline"><ShieldCheck size={17}/><span>Internal employee email, phone, employee ID and private records are not shown on the public website.</span></div>
           <TextArea label="Principal's message" value={content.principalMessage} onChange={value => set('principalMessage', value)} rows={4} placeholder="Message from the principal"/>
           {teachers.length === 0 ? <div className="cwm-empty"><Users size={25}/><b>No faculty records found</b><span>Add faculty in the internal Faculty & Staff register. They will appear here for publication settings.</span></div> :
             <div className="cwm-teacher-list">{teachers.map(person => <FacultyEditor key={person.id} person={person} onChange={changes => updateFacultyDraft(person.id, changes)} onSave={() => void saveFaculty(person)} onUpload={event => void handleImageUpload(event, 'faculty', url => updateFacultyDraft(person.id, { public_photo_url: url }))}/>)}</div>}
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'news' && (
         <AdminSection icon={Megaphone} title="Internal announcements → public website" description="Notices created in the internal Announcements module are listed here. Turn on public display only after the college approves them; edits to the internal record are reflected on the website automatically.">
           {internalAnnouncements.length === 0 ? <div className="cwm-empty"><Megaphone size={25}/><b>No internal announcements yet</b><span>Create a notice in the internal Announcements module. It will appear here for public-release approval.</span></div> :
             <div className="cwm-internal-announcement-list">{internalAnnouncements.map(item => (
@@ -713,7 +750,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             ))}</div>}
           <p className="cwm-help">The external News & Announcements page reads these same records from the database. Internal changes to a published title or message flow through on the next automatic refresh.</p>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'campus' && (
         <AdminSection icon={Building2} title="Campus, location & facilities" description="Use the college's verified location and add each facility only after the college confirms it.">
           <TextArea label="Campus introduction" value={content.campusIntro} onChange={value => set('campusIntro', value)} rows={3}/>
           <TextInput label="Campus address for the website" value={content.contactAddress} onChange={value => set('contactAddress', value)} placeholder="Badin, Sindh, Pakistan"/>
@@ -721,7 +760,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div className="cwm-facility-chips">{content.facilities.map(item => <span key={item}>{item}<button type="button" aria-label={'Remove ' + item} onClick={() => set('facilities', content.facilities.filter(value => value !== item))}><X size={12}/></button></span>)}</div>
           </div>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'gallery' && (
         <AdminSection icon={ImagePlus} title="Campus photographs & gallery" description="Upload or link authentic college photographs and assign each one to its correct gallery category.">
           <div className="cwm-bulk-upload">
             <div><b>Import the approved GIDC image ZIP</b><span>One archive upload imports classrooms, campus, student-life, facilities, Events and the Pakistan Navy poster. The poster becomes a public internal announcement. The unidentified office portrait and logo reference are skipped automatically.</span></div>
@@ -740,7 +781,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           </div>)}
           <button type="button" className="cwm-add" onClick={addPhoto}><Plus size={16}/> Add gallery photograph</button>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'news' && (
         <AdminSection icon={Megaphone} title="Additional website notices" description="Use this for special website-only posts or image-led notices that are not created in the internal Announcements module.">
           {content.news.map((notice, index) => <div className="cwm-repeat-card" key={notice.id}>
             <div className="cwm-repeat-top"><b>Announcement {index + 1}</b><button type="button" aria-label="Remove announcement" onClick={() => set('news', content.news.filter(item => item.id !== notice.id))}><Trash2 size={15}/></button></div>
@@ -752,7 +795,9 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           </div>)}
           <button type="button" className="cwm-add" onClick={addNotice}><Plus size={16}/> Add college announcement</button>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'publications' && (
         <AdminSection icon={BookMarked} title="E-magazine" description="Prepare the e-magazine section now. Add PDF issues and cover artwork when each issue is ready.">
           {content.magazines.map((issue, index) => <div className="cwm-repeat-card" key={issue.id}>
             <div className="cwm-repeat-top"><b>Magazine issue {index + 1}</b><button type="button" aria-label="Remove magazine issue" onClick={() => set('magazines', content.magazines.filter(item => item.id !== issue.id))}><Trash2 size={15}/></button></div>
@@ -764,15 +809,20 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           </div>)}
           <button type="button" className="cwm-add" onClick={addMagazine}><Plus size={16}/> Add e-magazine issue</button>
         </AdminSection>
+      )}
 
+        {activeStudioSection === 'contact' && (
         <AdminSection icon={ShieldCheck} title="Official contact details" description="Enter the correct college phone number and email. Only publish the details after the college confirms them.">
           <div className="cwm-fields-two"><TextInput label="Official telephone" value={content.contactPhone} onChange={value => set('contactPhone', value)} placeholder="Add verified phone number"/><TextInput label="Official email" value={content.contactEmail} onChange={value => set('contactEmail', value)} placeholder="Add verified college email" type="email"/></div>
           <TextInput label="Official website (optional)" value={content.contactWebsite} onChange={value => set('contactWebsite', value)} placeholder="https://"/>
           <p className="cwm-help">The public Contact page displays phone and email only when you enter and publish them here. The address field is managed in the Campus section above.</p>
         </AdminSection>
+      )}
 
         <div className="cwm-bottom-save"><div><b>{published ? 'Ready to publish the latest approved information' : 'Draft changes are private'}</b><span>Saving here updates the connected public website. No local code changes are needed.</span></div><button type="button" className="cwm-save" onClick={() => void saveWebsite()} disabled={saving || uploading}><Save size={17}/>{saving ? 'Saving…' : 'Save & publish website'}</button></div>
       </>}
+        </main>
+      </div>
     </div>
   )
 }
