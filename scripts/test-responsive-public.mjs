@@ -78,6 +78,8 @@ async function inspect({ name, width, height }) {
     await frame.locator('.site-header').waitFor({ state: 'visible' })
     await frame.locator('#app .hero h1').waitFor({ state: 'visible' })
     assert.match(await frame.locator('.brand').getAttribute('aria-label'), /Government Islamia Degree College Badin/i)
+    assert.equal(await frame.locator('a.register-link:visible').count(), 1, `${name}: student registration must remain visible in the public header`)
+    assert.equal(await frame.locator('a.portal-button:visible').count(), 1, `${name}: portal access must remain visible in the public header`)
     await noOverflow(frame, `${name} home`)
     await mkdir(artifactDir, { recursive: true })
     await page.screenshot({ path: `${artifactDir}/${name}-home.png`, fullPage: true, animations: 'disabled' })
@@ -99,6 +101,8 @@ async function inspect({ name, width, height }) {
       const selector = route === 'home' ? '#app .hero h1' : '#app .page-hero h1'
       const heading = (await frame.locator(selector).innerText()).replace(/\s+/g, ' ').trim()
       assert.match(heading, headingPattern, `${name}: wrong heading for /${route}`)
+      if (route === 'home') assert.equal(await frame.locator('.site-footer:visible').count(), 1, `${name}: homepage footer should remain visible`)
+      if (route === 'about' || route === 'publications') assert.equal(await frame.locator('.site-footer:visible').count(), 0, `${name}: footer must be hidden on /${route}`)
       await noOverflow(frame, `${name} /${route}`)
       await page.screenshot({ path: `${artifactDir}/${name}-${route}.png`, fullPage: true, animations: 'disabled' })
     }
