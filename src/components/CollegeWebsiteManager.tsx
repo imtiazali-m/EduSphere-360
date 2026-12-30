@@ -652,7 +652,8 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
           messages: [{ role: 'user', content: request }],
           context: {
             institution: 'Government Islamia Degree College Badin',
-            currentWebsiteText: content,
+            currentText: String(content[aiTarget] ?? ''),
+            relatedAcademicStreams: aiTarget === 'aboutText' || aiTarget === 'aboutMission' ? content.programs.map(item => ({ title: item.title, detail: item.detail })) : [],
             targetField: aiTarget,
           },
         },
@@ -805,7 +806,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
             <div className="cwm-studio-welcome-actions"><button type="button" onClick={() => setActiveStudioSection('welcome')}>Edit welcome page <ExternalLink size={15}/></button><button type="button" className="is-secondary" onClick={() => window.open('/','_blank','noopener,noreferrer')}>Open public website <ExternalLink size={15}/></button></div>
           </section>
                   <section className="cwm-ai-helper">
-            <div className="cwm-ai-helper-heading"><span><Sparkles size={18}/></span><div><h3>AI writing assistant</h3><p>Use the configured OpenAI connection to improve draft wording. Review every suggestion before applying or publishing it.</p></div><span className={aiStatus === 'ready' ? 'cwm-ai-state is-ready' : 'cwm-ai-state'}>{aiStatus === 'ready' ? 'OpenAI configured' : aiStatus === 'checking' ? 'Checking connection…' : aiStatus === 'error' ? 'Connection unavailable' : 'Not configured'}</span></div>
+            <div className="cwm-ai-helper-heading"><span><Sparkles size={18}/></span><div><h3>AI writing assistant</h3><p>Use the existing OpenAI connection, if its key is configured, to improve draft wording. Review every suggestion before applying or publishing it.</p></div><span className={aiStatus === 'ready' ? 'cwm-ai-state is-ready' : 'cwm-ai-state'}>{aiStatus === 'ready' ? 'OpenAI key found' : aiStatus === 'checking' ? 'Checking connection…' : aiStatus === 'error' ? 'Connection unavailable' : 'Not configured'}</span></div>
             {aiStatus === 'ready' ? <>
               <div className="cwm-fields-two">
                 <label className="cwm-field"><span>Content field to improve</span><select value={aiTarget} onChange={event => { setAiTarget(event.target.value as WebsiteTextField); setAiDraft('') }}><option value="heroHeading">Welcome page headline</option><option value="heroText">Welcome page introduction</option><option value="aboutText">About the college</option><option value="aboutMission">Mission statement</option><option value="principalMessage">Principal message</option><option value="campusIntro">Campus introduction</option></select></label>
@@ -813,7 +814,7 @@ export function CollegeWebsiteManager({ onToast }: { onToast: (message: string, 
               </div>
               <div className="cwm-ai-actions"><button type="button" className="cwm-add" onClick={() => void generateWebsiteDraft()} disabled={aiWorking || !aiInstruction.trim()}><Sparkles size={15}/>{aiWorking ? 'Preparing draft…' : 'Generate suggested text'}</button><span>AI suggestions do not publish automatically.</span></div>
               {aiDraft && <div className="cwm-ai-result"><b>Review suggested text</b><p>{aiDraft}</p><div><button type="button" className="cwm-save" onClick={applyWebsiteAIDraft}>Apply to selected field</button><button type="button" className="cwm-ai-discard" onClick={() => setAiDraft('')}>Discard</button></div></div>}
-            </> : <p className="cwm-ai-unavailable">{aiStatus === 'checking' ? 'Checking the existing GIDC AI connection securely…' : aiStatus === 'error' ? 'The AI status check could not be completed. You can still edit and save every page manually.' : 'OpenAI is not confirmed as configured for this account. Manual editing remains fully available; no API key is exposed here.'}</p>}
+            </> : <p className="cwm-ai-unavailable">{aiStatus === 'checking' ? 'Checking the existing GIDC AI connection securely…' : aiStatus === 'error' ? 'The AI status check could not be completed. You can still edit and save every page manually.' : 'An OpenAI API key has not been confirmed for this account. Manual editing remains fully available; no API key is exposed here.'}</p>}
           </section>
           <div className="cwm-summary-grid">
           <div><span><Users size={20}/></span><strong>{teachers.length}</strong><small>Internal faculty records</small></div>
