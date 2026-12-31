@@ -408,6 +408,63 @@ export function GidcPublicDesign() {
       const childDocument = frame.contentDocument
       if (!childWindow || !childDocument) return
 
+      // Keep portal and student-registration entry points visible on tablet
+      // and phone. The approved static page hides both header links at smaller
+      // breakpoints, so provide a compact two-action row below the nav bar.
+      const siteHeader = childDocument.querySelector<HTMLElement>('.site-header')
+      if (siteHeader && !siteHeader.querySelector('.mobile-access-actions')) {
+        const accessRow = childDocument.createElement('div')
+        accessRow.className = 'wrap mobile-access-actions'
+
+        const registrationLink = childDocument.createElement('a')
+        registrationLink.className = 'btn btn-secondary mobile-register-link'
+        registrationLink.href = '#/register'
+        registrationLink.textContent = 'Student registration'
+        registrationLink.setAttribute('aria-label', 'Open student registration')
+
+        const portalLink = childDocument.createElement('a')
+        portalLink.className = 'btn btn-primary mobile-portal-link'
+        portalLink.href = '#/login'
+        portalLink.textContent = 'Portal access'
+        portalLink.setAttribute('aria-label', 'Open the college portal login')
+
+        accessRow.append(registrationLink, portalLink)
+        siteHeader.append(accessRow)
+      }
+
+      if (!childDocument.getElementById('gidc-mobile-access-overrides')) {
+        const accessStyles = childDocument.createElement('style')
+        accessStyles.id = 'gidc-mobile-access-overrides'
+        accessStyles.textContent = `
+          .mobile-access-actions { display: none !important; }
+          @media (max-width: 1180px) {
+            .site-header .nav-actions > .register-link,
+            .site-header .nav-actions > .portal-button { display: none !important; }
+            .site-header > .mobile-access-actions {
+              display: flex !important;
+              align-items: center;
+              justify-content: center;
+              gap: 10px;
+              padding-top: 0;
+              padding-bottom: 12px;
+            }
+            .mobile-access-actions a {
+              min-width: 0;
+              min-height: 42px;
+              flex: 1 1 0;
+              padding-inline: 12px;
+              white-space: nowrap;
+              text-align: center;
+            }
+          }
+          @media (max-width: 380px) {
+            .site-header > .mobile-access-actions { gap: 7px; padding-bottom: 10px; }
+            .mobile-access-actions a { padding-inline: 7px; font-size: 12px; }
+          }
+        `
+        childDocument.head.append(accessStyles)
+      }
+
       const goToApplication = (route: string) => {
         const target = APP_ROUTES[route]
         if (target) window.location.hash = target
