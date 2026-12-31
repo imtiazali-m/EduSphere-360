@@ -20,6 +20,7 @@ import './styles/clean-blue-workspace-system.css'
 import './styles/gidc-motion-identity.css'
 import './styles/gidc-complete-redesign.css'
 import './styles/gidc-360-interface.css'
+import './styles/gidc-campus-os-system.css'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
