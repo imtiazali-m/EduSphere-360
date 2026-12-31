@@ -1,4 +1,4 @@
-name: GIDC — encrypted Supabase source backup and Neon preflight
+name: GIDC — encrypted Supabase backup and Neon preflight
 
 on:
   workflow_dispatch:
@@ -13,19 +13,22 @@ concurrency:
 
 jobs:
   backup-and-preflight:
-    name: Verify both databases and create encrypted source backup
+    name: Verify databases and create encrypted database-plus-files backup
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_URL: https://osqhgsqrqhollxxtwrgy.supabase.co
       NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
       GIDC_BACKUP_ENCRYPTION_KEY: ${{ secrets.GIDC_BACKUP_ENCRYPTION_KEY }}
     steps:
-      - name: Require private connection and backup secrets
+      - name: Require private connection, storage and encryption secrets
         shell: bash
         run: |
           set -euo pipefail
           : "${SUPABASE_DB_URL:?Add repository secret SUPABASE_DB_URL}"
+          : "${SUPABASE_SERVICE_ROLE_KEY:?Add repository secret SUPABASE_SERVICE_ROLE_KEY}"
           : "${NEON_DATABASE_URL:?Add repository secret NEON_DATABASE_URL}"
           : "${GIDC_BACKUP_ENCRYPTION_KEY:?Add repository secret GIDC_BACKUP_ENCRYPTION_KEY}"
           if [ "${#GIDC_BACKUP_ENCRYPTION_KEY}" -lt 24 ]; then
@@ -47,11 +50,16 @@ jobs:
           pg_dump --version
           pg_restore --version
 
+      - name: Set up Node for secure storage-object transfer
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Verify Supabase source and write non-sensitive inventory
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p migration-backup
+          mkdir -p migration-backup backup-content/storage
           psql "$SUPABASE_DB_URL" --no-psqlrc -X -v ON_ERROR_STOP=1 -At <<'SQL' > migration-backup/source-inventory.json
           SELECT jsonb_pretty(jsonb_build_object(
             'captured_at_utc', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
@@ -107,6 +115,7 @@ jobs:
             )
           ));
           SQL
+          cp migration-backup/source-inventory.json backup-content/source-inventory.json
 
       - name: Verify new Neon database connection without changing it
         shell: bash
@@ -125,48 +134,108 @@ jobs:
             )
           ));
           SQL
+          cp migration-backup/neon-preflight.json backup-content/neon-preflight.json
 
-      - name: Create full PostgreSQL source dump
+      - name: Create complete PostgreSQL database dump
         shell: bash
         run: |
           set -euo pipefail
-          DUMP_FILE="$RUNNER_TEMP/gidc-supabase-full.dump"
-          pg_dump --format=custom --file="$DUMP_FILE" "$SUPABASE_DB_URL"
-          test -s "$DUMP_FILE"
-          pg_restore --list "$DUMP_FILE" > migration-backup/source-dump-toc.txt
-          echo "Encrypted backup prepared from the complete source database."
-          echo "Archive size: $(stat -c '%s' "$DUMP_FILE") bytes"
+          pg_dump --format=custom --file="backup-content/gidc-supabase-full.dump" "$SUPABASE_DB_URL"
+          test -s backup-content/gidc-supabase-full.dump
+          pg_restore --list backup-content/gidc-supabase-full.dump > migration-backup/source-dump-toc.txt
+          cp migration-backup/source-dump-toc.txt backup-content/source-dump-toc.txt
+          echo "Database archive created and catalogued."
+          echo "Archive size: $(stat -c '%s' backup-content/gidc-supabase-full.dump') bytes"
 
-      - name: Encrypt backup and verify encrypted copy
+      - name: Export every Supabase Storage object through the authenticated API
         shell: bash
         run: |
           set -euo pipefail
-          DUMP_FILE="$RUNNER_TEMP/gidc-supabase-full.dump"
-          ENCRYPTED_FILE="migration-backup/gidc-supabase-full.dump.gpg"
-          VERIFY_FILE="$RUNNER_TEMP/gidc-supabase-verify.dump"
+          psql "$SUPABASE_DB_URL" --no-psqlrc -X -v ON_ERROR_STOP=1 -At \
+            -c "SELECT coalesce(json_agg(json_build_object('bucket', bucket_id, 'name', name)), '[]'::json)::text FROM storage.objects" \
+            > backup-content/storage-objects.json
 
+          SUPABASE_URL="$SUPABASE_URL" \
+          SUPABASE_SERVICE_ROLE_KEY="$SUPABASE_SERVICE_ROLE_KEY" \
+          STORAGE_OBJECTS_FILE="$GITHUB_WORKSPACE/backup-content/storage-objects.json" \
+          STORAGE_OUTPUT_DIR="$GITHUB_WORKSPACE/backup-content/storage" \
+          node <<'NODE'
+          const fs = require('node:fs/promises')
+          const path = require('node:path')
+
+          async function main() {
+            const base = process.env.SUPABASE_URL.replace(/\/$/, '')
+            const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+            const items = JSON.parse(await fs.readFile(process.env.STORAGE_OBJECTS_FILE, 'utf8'))
+            const root = process.env.STORAGE_OUTPUT_DIR
+
+            for (let index = 0; index < items.length; index++) {
+              const item = items[index]
+              if (!/^[a-zA-Z0-9._-]+$/.test(item.bucket) || typeof item.name !== 'string' || !item.name) {
+                throw new Error('Storage manifest contains an invalid bucket or object path.')
+              }
+              const segments = item.name.split('/')
+              if (segments.some(segment => !segment || segment === '.' || segment === '..')) {
+                throw new Error('Storage manifest contains an unsafe object path.')
+              }
+              const encodedPath = segments.map(encodeURIComponent).join('/')
+              const encodedBucket = encodeURIComponent(item.bucket)
+              const url = `${base}/storage/v1/object/${encodedBucket}/${encodedPath}`
+              const response = await fetch(url, {
+                headers: { apikey: key, Authorization: `Bearer ${key}` },
+                signal: AbortSignal.timeout(60000),
+              })
+              if (!response.ok) {
+                throw new Error(`Storage export failed with HTTP ${response.status} for object ${index + 1} of ${items.length}.`)
+              }
+              const destination = path.join(root, item.bucket, ...segments)
+              await fs.mkdir(path.dirname(destination), { recursive: true })
+              await fs.writeFile(destination, Buffer.from(await response.arrayBuffer()), { mode: 0o600 })
+            }
+            console.log(`Storage export completed: ${items.length} objects downloaded.`)
+          }
+
+          main().catch(error => {
+            console.error(error.message)
+            process.exitCode = 1
+          })
+          NODE
+
+      - name: Encrypt database, storage files and inventories
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAR_FILE="$RUNNER_TEMP/gidc-supabase-full-backup.tar.gz"
+          VERIFY_FILE="$RUNNER_TEMP/gidc-supabase-backup-verify.tar.gz"
+          ENCRYPTED_FILE="migration-backup/gidc-supabase-full-backup.tar.gz.gpg"
+
+          tar -czf "$TAR_FILE" -C backup-content .
           gpg --batch --yes --quiet --pinentry-mode loopback \
             --passphrase "$GIDC_BACKUP_ENCRYPTION_KEY" \
             --symmetric --cipher-algo AES256 \
-            --output "$ENCRYPTED_FILE" "$DUMP_FILE"
+            --output "$ENCRYPTED_FILE" "$TAR_FILE"
 
           gpg --batch --yes --quiet --pinentry-mode loopback \
             --passphrase "$GIDC_BACKUP_ENCRYPTION_KEY" \
             --output "$VERIFY_FILE" --decrypt "$ENCRYPTED_FILE"
 
-          pg_restore --list "$VERIFY_FILE" > "$RUNNER_TEMP/verified-dump-toc.txt"
-          cmp migration-backup/source-dump-toc.txt "$RUNNER_TEMP/verified-dump-toc.txt"
+          tar -tzf "$VERIFY_FILE" > "$RUNNER_TEMP/verified-backup-files.txt"
+          grep -q 'gidc-supabase-full.dump' "$RUNNER_TEMP/verified-backup-files.txt"
+          grep -q 'storage-objects.json' "$RUNNER_TEMP/verified-backup-files.txt"
           sha256sum "$ENCRYPTED_FILE" > migration-backup/SHA256SUMS.txt
           chmod 600 "$ENCRYPTED_FILE"
-          shred -u "$DUMP_FILE" "$VERIFY_FILE"
-          echo "Encrypted backup decrypted and archive-validated successfully."
+          echo "Encrypted backup verified; encrypted archive size: $(stat -c '%s' "$ENCRYPTED_FILE") bytes."
 
-      - name: Upload encrypted backup and inventory
+          shred -u "$TAR_FILE" "$VERIFY_FILE"
+          find backup-content -type f -exec shred -u {} +
+          rm -rf backup-content
+
+      - name: Upload encrypted backup and non-sensitive inventory
         uses: actions/upload-artifact@v4
         with:
           name: gidc-supabase-encrypted-backup-${{ github.run_id }}
           path: |
-            migration-backup/gidc-supabase-full.dump.gpg
+            migration-backup/gidc-supabase-full-backup.tar.gz.gpg
             migration-backup/source-inventory.json
             migration-backup/neon-preflight.json
             migration-backup/source-dump-toc.txt
