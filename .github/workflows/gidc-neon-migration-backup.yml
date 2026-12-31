@@ -1,0 +1,175 @@
+name: GIDC — encrypted Supabase source backup and Neon preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: gidc-neon-source-backup
+  cancel-in-progress: false
+
+jobs:
+  backup-and-preflight:
+    name: Verify both databases and create encrypted source backup
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+      GIDC_BACKUP_ENCRYPTION_KEY: ${{ secrets.GIDC_BACKUP_ENCRYPTION_KEY }}
+    steps:
+      - name: Require private connection and backup secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_DB_URL:?Add repository secret SUPABASE_DB_URL}"
+          : "${NEON_DATABASE_URL:?Add repository secret NEON_DATABASE_URL}"
+          : "${GIDC_BACKUP_ENCRYPTION_KEY:?Add repository secret GIDC_BACKUP_ENCRYPTION_KEY}"
+          if [ "${#GIDC_BACKUP_ENCRYPTION_KEY}" -lt 24 ]; then
+            echo "GIDC_BACKUP_ENCRYPTION_KEY must be at least 24 characters."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client and GPG
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo install -d /usr/share/keyrings
+          curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc |
+            sudo gpg --dearmor --yes -o /usr/share/keyrings/postgresql.gpg
+          echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" |
+            sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -y
+          sudo apt-get install -y postgresql-client-17 gnupg
+          pg_dump --version
+          pg_restore --version
+
+      - name: Verify Supabase source and write non-sensitive inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p migration-backup
+          psql "$SUPABASE_DB_URL" --no-psqlrc -X -v ON_ERROR_STOP=1 -At <<'SQL' > migration-backup/source-inventory.json
+          SELECT jsonb_pretty(jsonb_build_object(
+            'captured_at_utc', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+            'server_version', current_setting('server_version'),
+            'database_name', current_database(),
+            'database_size_bytes', pg_database_size(current_database()),
+            'schemas', (
+              SELECT jsonb_object_agg(schema_name, object_counts)
+              FROM (
+                SELECT n.nspname AS schema_name,
+                       jsonb_build_object(
+                         'tables', count(*) FILTER (WHERE c.relkind IN ('r','p')),
+                         'views', count(*) FILTER (WHERE c.relkind IN ('v','m')),
+                         'sequences', count(*) FILTER (WHERE c.relkind = 'S')
+                       ) AS object_counts
+                FROM pg_class c
+                JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname NOT IN ('pg_catalog','information_schema')
+                  AND n.nspname NOT LIKE 'pg_toast%'
+                GROUP BY n.nspname
+              ) schema_counts
+            ),
+            'auth_user_count', (SELECT count(*) FROM auth.users),
+            'public_rls_policy_count', (SELECT count(*) FROM pg_policies WHERE schemaname='public'),
+            'public_function_count', (
+              SELECT count(*) FROM pg_proc p
+              JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public'
+            ),
+            'public_security_definer_function_count', (
+              SELECT count(*) FROM pg_proc p
+              JOIN pg_namespace n ON n.oid=p.pronamespace
+              WHERE n.nspname='public' AND p.prosecdef
+            ),
+            'storage_object_count', (SELECT count(*) FROM storage.objects),
+            'storage_object_bytes', (
+              SELECT coalesce(sum(nullif(metadata->>'size','')::bigint),0)
+              FROM storage.objects
+            ),
+            'storage_buckets', (
+              SELECT coalesce(jsonb_agg(jsonb_build_object(
+                'name', b.name,
+                'public', b.public,
+                'object_count', (SELECT count(*) FROM storage.objects o WHERE o.bucket_id=b.id)
+              ) ORDER BY b.name), '[]'::jsonb)
+              FROM storage.buckets b
+            ),
+            'installed_extensions', (
+              SELECT coalesce(jsonb_agg(jsonb_build_object(
+                'name', extname, 'version', extversion
+              ) ORDER BY extname), '[]'::jsonb)
+              FROM pg_extension
+            )
+          ));
+          SQL
+
+      - name: Verify new Neon database connection without changing it
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$NEON_DATABASE_URL" --no-psqlrc -X -v ON_ERROR_STOP=1 -At <<'SQL' > migration-backup/neon-preflight.json
+          SELECT jsonb_pretty(jsonb_build_object(
+            'checked_at_utc', to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+            'server_version', current_setting('server_version'),
+            'database_name', current_database(),
+            'database_size_bytes', pg_database_size(current_database()),
+            'public_table_count', (
+              SELECT count(*) FROM pg_class c
+              JOIN pg_namespace n ON n.oid=c.relnamespace
+              WHERE n.nspname='public' AND c.relkind IN ('r','p')
+            )
+          ));
+          SQL
+
+      - name: Create full PostgreSQL source dump
+        shell: bash
+        run: |
+          set -euo pipefail
+          DUMP_FILE="$RUNNER_TEMP/gidc-supabase-full.dump"
+          pg_dump --format=custom --file="$DUMP_FILE" "$SUPABASE_DB_URL"
+          test -s "$DUMP_FILE"
+          pg_restore --list "$DUMP_FILE" > migration-backup/source-dump-toc.txt
+          echo "Encrypted backup prepared from the complete source database."
+          echo "Archive size: $(stat -c '%s' "$DUMP_FILE") bytes"
+
+      - name: Encrypt backup and verify encrypted copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          DUMP_FILE="$RUNNER_TEMP/gidc-supabase-full.dump"
+          ENCRYPTED_FILE="migration-backup/gidc-supabase-full.dump.gpg"
+          VERIFY_FILE="$RUNNER_TEMP/gidc-supabase-verify.dump"
+
+          gpg --batch --yes --quiet --pinentry-mode loopback \
+            --passphrase "$GIDC_BACKUP_ENCRYPTION_KEY" \
+            --symmetric --cipher-algo AES256 \
+            --output "$ENCRYPTED_FILE" "$DUMP_FILE"
+
+          gpg --batch --yes --quiet --pinentry-mode loopback \
+            --passphrase "$GIDC_BACKUP_ENCRYPTION_KEY" \
+            --output "$VERIFY_FILE" --decrypt "$ENCRYPTED_FILE"
+
+          pg_restore --list "$VERIFY_FILE" > "$RUNNER_TEMP/verified-dump-toc.txt"
+          cmp migration-backup/source-dump-toc.txt "$RUNNER_TEMP/verified-dump-toc.txt"
+          sha256sum "$ENCRYPTED_FILE" > migration-backup/SHA256SUMS.txt
+          chmod 600 "$ENCRYPTED_FILE"
+          shred -u "$DUMP_FILE" "$VERIFY_FILE"
+          echo "Encrypted backup decrypted and archive-validated successfully."
+
+      - name: Upload encrypted backup and inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: gidc-supabase-encrypted-backup-${{ github.run_id }}
+          path: |
+            migration-backup/gidc-supabase-full.dump.gpg
+            migration-backup/source-inventory.json
+            migration-backup/neon-preflight.json
+            migration-backup/source-dump-toc.txt
+            migration-backup/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
