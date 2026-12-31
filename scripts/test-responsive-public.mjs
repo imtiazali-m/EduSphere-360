@@ -82,6 +82,13 @@ async function inspect({ name, width, height }) {
     await mkdir(artifactDir, { recursive: true })
     await page.screenshot({ path: `${artifactDir}/${name}-home.png`, fullPage: true, animations: 'disabled' })
 
+    if (width <= 1180) {
+      const accessRow = frame.locator('.mobile-access-actions')
+      await accessRow.waitFor({ state: 'visible' })
+      assert.equal(await accessRow.locator('a[href="#/login"]').isVisible(), true, `${name}: mobile portal access link is hidden`)
+      assert.equal(await accessRow.locator('a[href="#/register"]').isVisible(), true, `${name}: mobile student registration link is hidden`)
+    }
+
     const mobileToggle = frame.locator('#menuToggle')
     if (await mobileToggle.isVisible()) {
       await mobileToggle.click()
