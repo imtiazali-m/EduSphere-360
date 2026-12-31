@@ -5,7 +5,7 @@ import {
   ClipboardCheck, ClipboardList, Database, DoorOpen, FileQuestion, FileText,
   GraduationCap, HeartHandshake, Landmark, LayoutDashboard, Library, Menu,
   MessageSquare, PanelLeftClose, PanelLeftOpen, School, Search, ShieldCheck,
-  Sparkles, Users, UserRound, Wallet, X, Boxes, BrainCircuit,
+  Sparkles, Users, UserRound, Wallet, X, Boxes, BrainCircuit, Settings,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { WorkspaceRole } from '../lib/institutionalCatalog'
