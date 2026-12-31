@@ -96,7 +96,7 @@ async function inspectMobile() {
     await page.locator('.gidc-prototype').waitFor({ state: 'visible' })
     await page.getByRole('button', { name: 'Open navigation' }).click()
     await page.locator('.gidc-prototype.mobile-open .gp-sidebar').waitFor({ state: 'visible' })
-    await page.getByRole('button', { name: /Finance & Payments/ }).click()
+    await page.locator('.gp-nav').getByRole('button', { name: /Finance & Payments/ }).click()
     await page.locator('.gp-submenu-grid').waitFor({ state: 'visible' })
     await assertNoHorizontalOverflow(page, 'Mobile prototype')
     await page.getByLabel('Search pages and workspaces').fill('Payment Collection')
