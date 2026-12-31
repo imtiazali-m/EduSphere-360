@@ -1128,3 +1128,119 @@
   .pro-app-shell .pro-dashboard-heading h1,
   .pro-app-shell .rd-heading-main h1 { font-size: 23px; }
 }
+
+
+/* Signed-in entry screens belong to the same operating-system identity. */
+.es-auth-page.gidc-login-page,
+.es-auth-page.gidc-signup-page,
+.es-auth-page.es-auth-page-signup {
+  min-height: 100vh;
+  color: #1b1a22;
+  background:
+    radial-gradient(ellipse at 78% 8%, rgba(151,24,59,.065), transparent 34%),
+    #f7f6f8;
+}
+.es-auth-visual { display: none !important; }
+.es-auth-main {
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 28px 20px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+}
+.es-auth-main .es-auth-topline,
+.es-auth-main .es-auth-form-wrap {
+  width: min(100%, 470px);
+}
+.es-auth-main .es-auth-topline {
+  margin: 0 auto 18px;
+}
+.es-auth-form-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.es-auth-card {
+  width: 100%;
+  padding: clamp(24px, 4vw, 38px);
+  border: 1px solid rgba(42,26,36,.12);
+  border-radius: 22px;
+  background: rgba(255,255,255,.96);
+  box-shadow: 0 24px 64px rgba(22,10,17,.1);
+  backdrop-filter: blur(16px);
+}
+.es-auth-overline,
+.es-auth-kicker {
+  color: #76112d;
+}
+.es-auth-form-heading h2 {
+  color: #121218;
+}
+.es-auth-form-heading p,
+.es-auth-secure-note,
+.es-auth-main-foot {
+  color: #77737f;
+}
+.es-auth-avatar,
+.es-auth-avatar > span,
+.es-auth-brand-mark {
+  border-color: rgba(118,17,45,.14);
+  color: #76112d;
+  background: #fdf5f8;
+}
+.es-auth-avatar i {
+  color: #fff;
+  background: #76112d;
+}
+.es-auth-field label,
+.es-auth-field > span {
+  color: #42404b;
+}
+.es-auth-input,
+.es-auth-field input,
+.es-auth-field select {
+  color: #1b1a22;
+  border-color: #e2dee4;
+  background: #fff;
+}
+.es-auth-input:focus,
+.es-auth-field input:focus,
+.es-auth-field select:focus {
+  border-color: rgba(118,17,45,.48);
+  box-shadow: 0 0 0 3px rgba(151,24,59,.09);
+}
+.es-auth-submit,
+.es-auth-card button[type="submit"] {
+  color: #fff;
+  border-color: #76112d;
+  background: linear-gradient(115deg, #76112d, #3f0619);
+  box-shadow: 0 9px 20px rgba(89,11,34,.17);
+}
+.es-auth-submit:hover,
+.es-auth-card button[type="submit"]:hover {
+  background: linear-gradient(115deg, #97183b, #590b22);
+}
+.es-account-type {
+  border-color: #e2dee4;
+  background: #f7f6f8;
+}
+.es-account-type button {
+  color: #66636f;
+}
+.es-account-type button.is-active {
+  color: #76112d;
+  border-color: rgba(118,17,45,.2);
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(22,10,17,.06);
+}
+.es-auth-main a {
+  color: #76112d;
+}
+@media (max-width: 560px) {
+  .es-auth-main { padding: 20px 14px 28px; }
+  .es-auth-card { border-radius: 17px; }
+}
