@@ -31,7 +31,7 @@ jobs:
           : "${SUPABASE_SERVICE_ROLE_KEY:?Add repository secret SUPABASE_SERVICE_ROLE_KEY}"
           : "${NEON_DATABASE_URL:?Add repository secret NEON_DATABASE_URL}"
           : "${GIDC_BACKUP_ENCRYPTION_KEY:?Add repository secret GIDC_BACKUP_ENCRYPTION_KEY}"
-          if [ "${#GIDC_BACKUP_ENCRYPTION_KEY}" -lt 24 ]; then
+          if [ "${#GIDC_BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
             echo "GIDC_BACKUP_ENCRYPTION_KEY must be at least 24 characters."
             exit 1
           fi
