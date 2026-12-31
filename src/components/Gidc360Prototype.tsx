@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react'
 import {
-  Activity, ArrowLeft, ArrowRight, Award, BarChart3, Bell, BookOpen, Building2,
-  CalendarCheck, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
-  ClipboardCheck, FileText, GraduationCap, LayoutDashboard, Library, Menu,
-  MessageSquare, Search, Settings, ShieldCheck, Users, Wallet, X, Database,
-  Bus, Boxes, DoorOpen, BrainCircuit, School, ClipboardList, FileQuestion,
-  HeartHandshake, UserRound, BookOpenCheck, Landmark, Sparkles, PanelLeftClose,
-  PanelLeftOpen,
+  Activity, ArrowLeft, ArrowRight, Award, BarChart3, BookOpen, Building2,
+  Bus, CalendarCheck, CalendarDays, CheckCircle2, ChevronDown, ChevronRight,
+  ClipboardCheck, ClipboardList, Database, DoorOpen, FileQuestion, FileText,
+  GraduationCap, HeartHandshake, Landmark, LayoutDashboard, Library, Menu,
+  MessageSquare, PanelLeftClose, PanelLeftOpen, School, Search, ShieldCheck,
+  Sparkles, Users, UserRound, Wallet, X, Boxes, BrainCircuit,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import type { WorkspaceRole, WorkspaceMenuItem } from '../lib/institutionalCatalog'
+import type { WorkspaceRole } from '../lib/institutionalCatalog'
 import { roleNavigationSections } from '../lib/navigationCatalog'
 import { getWorkspaceExperience, getWorkspaceFields } from '../lib/workspaceExperience'
 import type { NavigationSourceItem, RoleNavigationGroup } from '../lib/navigationCatalog'
