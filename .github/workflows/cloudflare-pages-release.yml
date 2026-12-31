@@ -121,6 +121,11 @@ jobs:
           PLAYWRIGHT_MODULE_PATH: /tmp/edusphere-playwright/node_modules/playwright
         run: npm run test:responsive:public
 
+      - name: Test integrated GIDC 360 prototype across desktop and mobile
+        env:
+          PLAYWRIGHT_MODULE_PATH: /tmp/edusphere-playwright/node_modules/playwright
+        run: npm run test:gidc360-prototype
+
       - name: Upload responsive QA screenshots
         if: always()
         uses: actions/upload-artifact@v7
