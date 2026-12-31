@@ -145,7 +145,7 @@ jobs:
           pg_restore --list backup-content/gidc-supabase-full.dump > migration-backup/source-dump-toc.txt
           cp migration-backup/source-dump-toc.txt backup-content/source-dump-toc.txt
           echo "Database archive created and catalogued."
-          echo "Archive size: $(stat -c '%s' backup-content/gidc-supabase-full.dump') bytes"
+          echo "Archive size: $(stat -c '%s' backup-content/gidc-supabase-full.dump) bytes"
 
       - name: Export every Supabase Storage object through the authenticated API
         shell: bash
