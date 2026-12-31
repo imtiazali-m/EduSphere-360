@@ -182,7 +182,6 @@ export function Gidc360Prototype() {
   const experience=activeItem?getWorkspaceExperience(activeItem.groupKey,activeItem.sourceLabel):null
   const fieldDefinitions=activeItem?getWorkspaceFields(activeItem.groupKey,activeItem.sourceLabel):[]
   const activeMode=activeItem?modeFor(activeItem.groupKey):'general'
-  const roleLabel=roleChoices.find(choice=>choice.key===role)?.label??role
 
   function openGroup(group:RoleNavigationGroup) {
     setActiveGroup(group.key)
